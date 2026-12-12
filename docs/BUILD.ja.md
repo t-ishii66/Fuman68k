@@ -1,0 +1,91 @@
+# UbuntuでFuman68kをビルドする
+
+ビルド対象環境は **Ubuntu 24.04 LTS／x86_64（amd64）** です。
+[English instructions](BUILD.md)
+
+このガイドはUbuntu向けです。この版では他のOSやCPUアーキテクチャ向けの手順は提供していません。
+Docker、x68k-devel、Human68kシステムファイル、ROMはビルドに不要です。
+SDKは公式GitHubから別途取得します。
+
+## 1. Ubuntuの必要パッケージ
+
+管理者権限のあるアカウントで実行します。
+
+```sh
+sudo apt-get update
+sudo apt-get install -y git make python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+```
+
+Pythonは3.10以降を使用します。pipによるパッケージ追加は不要です。
+
+## 2. SDKをユーザーディレクトリへ導入
+
+```sh
+mkdir -p "$HOME/fuman-build"
+cd "$HOME/fuman-build"
+wget -O elf2x68k-Linux-20260602.tar.bz2 https://github.com/yunkya2/elf2x68k/releases/download/20260602/elf2x68k-Linux-20260602.tar.bz2
+printf '%s  %s\n' 625968297d140b5b5a47edbc67d69a0b505b0891adb152b45adeee5329fd9832 elf2x68k-Linux-20260602.tar.bz2 | sha256sum -c -
+python3 -m tarfile -e elf2x68k-Linux-20260602.tar.bz2 .
+export PATH="$PWD/m68k-xelf/bin:$PATH"
+m68k-xelf-gcc --version
+```
+
+チェックサムが`OK`になった場合だけ先へ進んでください。コンパイラの版は13.4.0です。
+SDKにはSHELLのビルドに必要なNewlibが含まれます。`install-xclib.sh`の実行は不要です。
+SDKのライセンス表示は保持してください。[外部コンポーネントの条件](../THIRD_PARTY.md)も参照してください。
+
+PATHの設定は現在の端末だけに有効です。新しい端末では次を実行します。
+
+```sh
+export PATH="$HOME/fuman-build/m68k-xelf/bin:$PATH"
+```
+
+## 3. Fuman68kを取得してビルド
+
+```sh
+cd "$HOME/fuman-build"
+git clone https://github.com/t-ishii66/Fuman68k.git
+cd Fuman68k
+make
+ls -l build/fuman68k.xdf
+```
+
+GitHubのソースアーカイブを取得した場合は、展開後のMakefileがあるディレクトリで`make`を実行してください。
+
+出力は`build/fuman68k.xdf`（1,261,568バイト）。Fuman68kとSHELLが入ります。
+イメージの生成にはエミュレータやfirmwareは不要です。
+起動する場合はX68000エミュレータのフロッピードライブ0へ挿入し、
+必要なfirmwareはそれぞれの条件に従って別途用意してください。
+ビルドの成功だけで、全Human68kアプリの動作を保証するものではありません。
+
+## 任意：ホスト側テスト
+
+XDFのビルドにはClangは不要です。付属テストを実行する場合だけ追加します。
+
+```sh
+sudo apt-get install -y clang libclang-rt-dev
+make test HOST_CC=clang
+```
+
+## 任意：自作アプリを入れた起動ディスク
+
+Fuman68kのソースディレクトリで実行します。
+
+```sh
+make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
+```
+
+アプリはMC68000対応のHuman68k HU形式実行ファイルで、名前はASCIIの8.3形式とします。
+現在のFumanカーネルと指定アプリがXDFへ格納されます。
+アプリのライセンスはFumanとは別です。[ライセンスの範囲](../THIRD_PARTY.md)を参照してください。
+
+`make clean`はローカルの中間生成物を削除します。外部に指定したOUTPUTは削除しません。
+`TOOL`は任意の実行コマンド接頭辞で、標準では空です。
+
+## 困った場合
+
+- `m68k-xelf-gcc: not found`：同じ端末で上記PATHを設定してください。
+- `Exec format error`：`uname -m`を確認してください。このSDKはx86_64 Linux用です。
+- 共有ライブラリがない：手順1のパッケージを導入してください。
+
+SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)を参照してください。

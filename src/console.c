@@ -1,0 +1,306 @@
+#include "console.h"
+#include "line_input.h"
+#include "monitor_input.h"
+#include "function_keys.h"
+#include "function_queue.h"
+#include "function_row.h"
+#include "keyboard_control.h"
+#include "hendsp_core.h"
+
+static unsigned char function_key_definitions[712];
+static struct function_queue function_input;
+static int key_lookahead_valid,key_lookahead;
+static unsigned function_mode, function_columns=96;
+/* Public BREAKCK is global across EXEC and process exit. Invalid setting
+ * words leave it unchanged; only the -1 query result is a defined D0 ABI. */
+static unsigned break_setting;
+unsigned dos_break_mode(void) { return break_setting; }
+int dos_breakck(unsigned requested)
+{
+    requested &= 65535U;
+    if (requested < 3U) break_setting = requested;
+    return (int)break_setting;
+}
+
+static void function_row_redraw(void)
+{
+    function_row_draw(function_mode,function_columns,function_key_definitions,console_putmes);
+}
+
+/* Public IOCS TEXTGET/TEXTPUT bitmaps, not a private OS work-area layout.
+ * A 1024x16 two-plane pattern needs 4096 bytes (XC20 pp.290-292).
+ * Opening the mode window saves the entire row, including input space. */
+struct hendsp_row_bitmap { unsigned short width,height;unsigned char data[4096]; };
+static struct hendsp_state conversion_row;
+static struct hendsp_row_bitmap conversion_mode;
+static struct hendsp_row_bitmap conversion_candidate;
+static void conversion_get(void *buffer,unsigned x,unsigned width)
+{
+    unsigned short *header=(unsigned short *)buffer;
+    header[0]=(unsigned short)(width*8);header[1]=16;
+    console_control_iocs(0x1a,x*8,496,(const char *)buffer);
+}
+static void conversion_put(const void *buffer,unsigned x)
+{ console_control_iocs(0x1b,x*8,496,(const char *)buffer); }
+static void conversion_save(unsigned slot,unsigned x,unsigned width)
+{
+    if(slot==0) conversion_get(&conversion_mode,x,width);
+    else conversion_get(&conversion_candidate,x,width);
+}
+static void conversion_restore(unsigned slot,unsigned x,unsigned width)
+{
+    (void)width;
+    if(slot==0) conversion_put(&conversion_mode,x);
+    else conversion_put(&conversion_candidate,x);
+}
+static void conversion_text(unsigned attribute,unsigned x,unsigned width,const char *text)
+{ if(width) console_putmes(attribute,x,31,width-1,text); }
+static unsigned conversion_key_limit;
+static void conversion_key_put(unsigned attribute,unsigned x,unsigned y,unsigned width_minus_one,const char *text)
+{
+    unsigned width=width_minus_one+1;
+    if(x>=conversion_key_limit) return;
+    if(width>conversion_key_limit-x) width=conversion_key_limit-x;
+    console_putmes(attribute,x,y,width-1,text);
+}
+static void conversion_function_keys(unsigned width)
+{
+    conversion_key_limit=width;
+    function_row_draw(function_mode,function_columns,function_key_definitions,conversion_key_put);
+}
+static const struct hendsp_ops conversion_ops={conversion_save,conversion_restore,
+    conversion_text,conversion_function_keys};
+int console_hendsp_control(unsigned mode,unsigned position,const unsigned char *text,unsigned process)
+{
+    return hendsp_control(&conversion_row,mode,position,text,process,
+        function_columns,&conversion_ops);
+}
+void console_hendsp_finish(unsigned process,int keep)
+{ hendsp_finish(&conversion_row,process,keep,&conversion_ops); }
+static int console_read_key(int blocking);
+int dos_fnckey(unsigned mode, unsigned char *buffer)
+{
+    int result=function_keys_transfer(mode, buffer, function_key_definitions);
+    if(!result && ((mode>>8)&255U)==1 && function_mode<2)function_row_redraw();
+    return result;
+}
+
+int dos_console_fgetc(void)
+{
+    int character;
+    /* IOCS modifier/scan-only events have no character byte. Human68k CON
+       FGETC skips these before returning Ctrl-C as data (not a break). */
+    do { character = console_read_raw(); } while (!character);
+    return character;
+}
+
+/* Public READ on CON output endpoints is byte-oriented and does not echo,
+   edit BS/CR or route Ctrl-C through the process cancellation vector. */
+int dos_console_read_raw(unsigned char *buffer, unsigned count)
+{
+    unsigned i;
+    if (count > 0x7fffffffU) return -12;
+    for (i = 0; i < count; ++i) buffer[i] = (unsigned char)dos_console_fgetc();
+    return (int)count;
+}
+
+void console_read_reset(struct console_read_state *state)
+{
+    state->position = state->length = 0;
+}
+void console_flush_input(struct console_read_state *state)
+{
+    console_read_reset(state);
+    function_queue_clear(&function_input);
+    key_lookahead_valid=0;
+    while (console_peekkey()) (void)console_getkey();
+}
+
+int dos_console_read(struct console_read_state *state, unsigned char *buffer, unsigned count)
+{
+    unsigned i, available;
+    if (!count) return 0;
+    if (count > 0x7fffffffU) return -12;
+    if (state->length > 257 || state->position > state->length) return -13;
+    if (state->position == state->length) {
+        unsigned n = (unsigned)console_read_line((char *)state->line, 255, CONSOLE_LINE_READ);
+        state->line[n++] = '\r';
+        state->line[n++] = '\n';
+        state->position = 0; state->length = (unsigned short)n;
+        console_puts("\r\n");
+    }
+    available = state->length - state->position;
+    if (count > available) count = available;
+    for (i = 0; i < count; ++i) buffer[i] = state->line[state->position + i];
+    state->position += count;
+    if (state->position == state->length) console_read_reset(state);
+    return (int)count;
+}
+
+int dos_console_write(const unsigned char *buffer, unsigned count)
+{
+    unsigned i;
+    if (count > 0x7fffffffU) return -12;
+    for (i = 0; i < count; ++i) console_putchar(buffer[i]);
+    return (int)count;
+}
+
+int console_pending(void)
+{
+    return key_lookahead_valid || function_queue_peek(&function_input)>=0 || console_peekkey()!=0;
+}
+
+int console_peek_raw(void)
+{
+    /* Public FE transfers IOCS input into the shared DOS lookahead. */
+    return dos_keyctrl(1,0);
+}
+
+int console_poll_raw(void)
+{
+    int c=console_pending() ? console_read_key(0) : -1;
+    return c<0 ? 0 : c;
+}
+
+int dos_console_keysns(void)
+{
+    return console_pending() ? -1 : 0;
+}
+
+int dos_console_inpout(unsigned int mode)
+{
+    unsigned character = mode & 255;
+    if (character == 0xfe) return console_peek_raw();
+    if (character == 0xff) return console_poll_raw();
+    console_putchar(character);
+    return 0;
+}
+
+static int console_read_key(int blocking)
+{
+    for (;;) {
+        int c;
+        if(key_lookahead_valid){key_lookahead_valid=0;return key_lookahead;}
+        c=function_queue_pop(&function_input);
+        unsigned raw,scan;
+        if(c>=0)return c;
+        if(!blocking&&!console_peekkey())return -1; /* No event, distinct from a real low-byte zero. */
+        raw=(unsigned)console_getkey();scan=(raw>>8)&255U;
+        if(!(raw&255U)) {
+            unsigned shift=(scan>=0x63&&scan<=0x6c)?(unsigned)console_control_iocs(2,0,0,0):0;
+            if(function_queue_start(&function_input,raw,shift,function_key_definitions))continue; /* Empty definitions consume the key, then wait/poll again. */
+        }
+        return (int)(raw&255U);
+    }
+}
+int console_read_raw(void)
+{
+    return console_read_key(1);
+}
+
+int console_read_echo(void)
+{
+    int character = console_read_raw();
+    console_putchar((unsigned)character);
+    return character;
+}
+
+int console_read_line(char *line, unsigned limit, int allow_cancel)
+{
+    unsigned length = 0;
+    line[0] = 0;
+    for (;;) {
+        unsigned before = length;
+        int monitor = allow_cancel == CONSOLE_LINE_SHELL;
+        int pending_before = monitor && monitor_line_pending(line,length);
+        unsigned char key = (unsigned char)console_read_raw();
+        /* Public GETS and CON READ terminate through the process Ctrl-C vector.
+           Raw FGETC and shell line cancellation retain separate contracts. */
+        if ((allow_cancel == CONSOLE_LINE_GETS || allow_cancel == CONSOLE_LINE_READ) && key == 3) {
+            if (break_setting == 2U) {
+                /* Unlike GETC, the edited input APIs retain byte03 and echo
+                 * its caret notation when BREAKCK disables cancellation. */
+                if (length < limit) {
+                    line[length++] = 3; line[length] = 0;
+                    console_puts("^C");
+                }
+                continue;
+            }
+            console_puts("^C\r\n");
+            dos_console_break();
+        }
+        unsigned erased_cells = !monitor && length && line[length-1] == 3 ? 2U : 1U;
+        int action = monitor ? monitor_line_edit(line,&length,limit,key) :
+            line_edit(line, &length, limit, key, 0);
+        if (action == 1 || action == 2) {
+            return action == 2 ? -1 : (int)length;
+        }
+        if (action < 0) continue;
+        if (length < before) {
+            unsigned cells = monitor && pending_before ? 0 : before-length;
+            if (!monitor && erased_cells == 2U && cells) ++cells;
+            while(cells--) console_puts("\b \b");
+        } else if(monitor && pending_before) {
+            char pair[3]={line[length-2],line[length-1],0};console_puts(pair);
+        } else if(!monitor || !monitor_line_pending(line,length)) console_putchar(key);
+    }
+}
+
+int dos_console_gets(unsigned char *buffer)
+{
+    unsigned limit = buffer[0], i;
+    char line[256];
+    int length;
+    buffer[1] = 0;
+    /* Public GETS stages partial input until Return, including capacity zero. */
+    length = console_read_line(line, limit, CONSOLE_LINE_GETS);
+    for (i = 0; i <= (unsigned)length; ++i) buffer[2 + i] = (unsigned char)line[i];
+    buffer[1] = (unsigned char)length;
+    /* Observed short ASCII lines return to column zero without line feed. */
+    console_puts("\r");
+    return length;
+}
+
+unsigned console_function_mode(void){return function_mode;}
+void console_function_screen(unsigned columns)
+{
+    function_columns=columns;
+    if(function_mode<3)function_row_redraw();
+}
+int console_function_control(unsigned requested)
+{
+    unsigned previous=function_mode,size;
+    requested&=65535U;
+    if(requested>3 || (requested==3&&previous==3))return (int)previous;
+    function_mode=requested;
+    function_row_redraw();
+    size=console_region_size();
+    if((previous==3)!=(requested==3) || (size&65535U)!=(requested==3?31U:30U))
+        console_control_iocs(0x2e,0,(size&0xffff0000U)|(requested==3?31U:30U),0);
+    return (int)previous;
+}
+void console_initialize(void)
+{
+    unsigned size=console_region_size();
+    console_control_iocs(0x2e,0,(size&0xffff0000U)|30U,0);
+    console_control_iocs(0x2a,2,0,0);
+    function_row_redraw();
+}
+
+int dos_keyctrl(unsigned mode,unsigned argument)
+{
+    if(mode==0)return console_read_raw();
+    if(mode==1){
+        if(key_lookahead_valid){
+            /* A real zero remains consumable while no later input exists.
+             * New pending input advances zero; ordinary characters stay FIFO. */
+            if(key_lookahead || (function_queue_peek(&function_input)<0 &&
+                                !console_peekkey()))return key_lookahead;
+            key_lookahead_valid=0;
+        }
+        if(!console_pending())return 0;
+        key_lookahead=console_read_key(0);key_lookahead_valid=key_lookahead>=0;
+        return key_lookahead_valid ? key_lookahead : 0;
+    }
+    return keyboard_control_status(mode,argument,console_control_iocs);
+}

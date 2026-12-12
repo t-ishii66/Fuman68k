@@ -1,0 +1,6 @@
+# Bare-metal kernel link; do not inject Human68k application's x68k.ld/ld.x.
+*linker:
+ld
+
+*link:
+-z max-page-size=2

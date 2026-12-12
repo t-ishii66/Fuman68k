@@ -1,0 +1,17 @@
+/build/
+*.o
+*.elf
+*.map
+*.X
+*.SYS
+*.xdf
+*.XDF
+*.hds
+*.HDS
+*.chd
+*.dat
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.env.*

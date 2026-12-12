@@ -1,0 +1,157 @@
+# Standalone Fuman68k v0.01 source build. Requires an existing Human68k-target SDK.
+# TOOL is an optional execution prefix; default executes tools on this host.
+INDOS_OBJECTS := build/indos-bridge.o
+WRITEBACK_OBJECTS_BOOT_MEMORY := build/device-memory.o build/os-work.o
+# CONFIG DEVICE support is shared by normal and fault candidates.
+WRITEBACK_OBJECTS_DEVICE := build/device-chars.o build/device-loader.o build/config-devices.o build/device-runtime.o build/external-volume.o
+WRITEBACK_OBJECTS := $(WRITEBACK_OBJECTS_BOOT_MEMORY) $(WRITEBACK_OBJECTS_DEVICE) build/file-ctty-runtime.o build/sector_writeback.o build/pending_fat.o build/file_writeback.o build/file_deferred.o
+WRITEBACK_COMPILE = m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/sector_writeback.o src/sector_writeback.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/pending_fat.o src/pending_fat.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file_writeback.o src/file_writeback.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file_deferred.o src/file_deferred.c
+WRITEBACK_SOURCES := src/copy_forward.h src/direct_clean_cache.h src/sector_writeback.c src/sector_writeback.h src/pending_fat.c src/pending_fat.h src/file_writeback.c src/file_writeback.h src/file_deferred.c src/file_deferred.h
+# The existing common-object hook is shared by normal and fault kernels.
+WRITEBACK_OBJECTS += build/fefunc-integer.o
+WRITEBACK_COMPILE += && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/fefunc-integer.o src/fefunc_integer.c
+WRITEBACK_SOURCES += src/fefunc_integer.c src/fefunc_integer.h
+TOOL ?=
+AS := m68k-xelf-as
+LD := m68k-xelf-ld
+# LTO deduplicates independently implemented core helpers across C units.
+# Assembly must precede all C inputs to keep MC68000 PC16 branches in range.
+KERNEL_LTO ?= -flto
+# Development tools nest SHELL/make/compiler and preserve standard descriptors.
+KERNEL_CAPACITY := -DFUMAN_FILE_HANDLE_COUNT=59
+KERNEL_LD = m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -nostdlib -specs=src/kernel.specs -Wl,--gc-sections,-e,_start,-T,src/kernel.ld
+OBJCOPY := m68k-xelf-objcopy
+
+OUTPUT ?= build/fuman68k.xdf
+.PHONY: all clean test test-shell test-tools
+.DEFAULT_GOAL := all
+all: $(OUTPUT)
+
+# Build the standalone shell from source with the existing Human-target SDK.
+PROGRAM ?= build/SHELL.X
+ROOT_USER_ENTRY ?= 1
+ifeq ($(ROOT_USER_ENTRY),1)
+ROOT_ENTRY_FLAGS := --user-entry
+else ifeq ($(ROOT_USER_ENTRY),0)
+ROOT_ENTRY_FLAGS :=
+else
+$(error ROOT_USER_ENTRY must be 0 or 1)
+endif
+# Independent HDD FAT16 object is linked by normal and every fault recipe.
+WRITEBACK_OBJECTS += build/hdd-fat16-read.o
+WRITEBACK_SOURCES += src/hdd_fat16_read.c src/hdd_fat16_read.h src/hdd_files_bridge.h
+WRITEBACK_COMPILE += && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/hdd-fat16-read.o src/hdd_fat16_read.c
+
+SHELL_DIR ?= userland/shell-v7-script-v1
+SHELL_SOURCES := $(SHELL_DIR)/shell.c $(wildcard $(SHELL_DIR)/*.h)
+
+$(OUTPUT): build/boot.bin build/loader.bin $(PROGRAM) tools/mkxdf128.py tools/fatjournal.py
+	python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin $(PROGRAM) $@ $(ROOT_ENTRY_FLAGS)
+
+build/SHELL.X: $(SHELL_SOURCES) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os -funsigned-char -Wall -Wextra -Werror $(SHELL_DIR)/shell.c -Wl,-Map=build/SHELL.map -o $@
+
+build/boot.bin: src/boot.s src/layout.inc
+	mkdir -p build
+	$(TOOL) sh -c '$(AS) -m68000 -o build/boot.o src/boot.s && $(LD) -Ttext 0x2000 -o build/boot.elf build/boot.o && $(OBJCOPY) -O binary build/boot.elf $@'
+
+build/loader.bin: $(wildcard src/*) tools/check_kernel_boundaries.py tools/check_workbank_kernel.py Makefile
+	mkdir -p build
+	$(TOOL) sh -c '$(AS) -m68000 -o build/loader.o src/loader.s && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/cpu-error-ui.o src/cpu_error.c && $(AS) -m68000 -o build/cpu-error.o src/cpu_error.s && $(AS) -m68000 -o build/dos.o src/dos.s && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/loader_core.o src/loader_core.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/exec.o src/exec.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/dos-vectors.o src/dos_vectors.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/ximage.o src/ximage.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/shell.o src/shell.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/console.o src/console.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/legacy.o src/legacy.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/memory.o src/memory.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/block.o src/block.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/files.o src/files.c && $(WRITEBACK_COMPILE) && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/fat-write.o src/fat_write.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/write-session.o src/write_session.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o build/file-inplace.o src/file_inplace.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/directory-edit.o src/directory_edit.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-create.o src/file_create.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-grow.o src/file_grow.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-truncate.o src/file_truncate.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-stamp.o src/file_stamp.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/clock.o src/clock.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-metadata.o src/file_metadata.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-attribute.o src/file_attribute.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-delete.o src/file_delete.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/file-rename.o src/file_rename.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/directory-lifecycle.o src/directory_lifecycle.c && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o build/fat-journal.o src/fat_journal.c && $(KERNEL_LD) -o build/loader.elf build/loader.o build/cpu-error.o build/dos.o build/block-driver-entry.o build/loader_core.o build/ximage.o build/exec.o build/dos-vectors.o build/cpu-error-ui.o build/shell.o build/console.o build/legacy.o build/memory.o build/block.o build/files.o build/block-units.o build/readonly-volume.o build/secondary-write.o build/disk-media.o build/block-driver.o $(WRITEBACK_OBJECTS) $(INDOS_OBJECTS) build/fat-write.o build/fat-journal.o build/write-session.o build/directory-edit.o build/file-create.o build/file-truncate.o build/file-grow.o build/file-inplace.o build/file-stamp.o build/clock.o build/file-metadata.o build/file-attribute.o build/file-delete.o build/file-rename.o build/directory-lifecycle.o && $(OBJCOPY) -O binary build/loader.elf $@ && m68k-xelf-nm -n build/loader.elf > build/loader.symbols && m68k-xelf-objdump -h build/loader.elf > build/loader.sections'
+	python3 -B tools/check_kernel_boundaries.py build/loader.symbols
+	python3 -B tools/check_workbank_kernel.py build/loader.symbols build/loader.sections build/loader.bin
+
+HOST_CC ?= clang
+HOST_TEST_FLAGS ?= -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined
+SHELL_TESTS := parse standard_io environment shell ls echo script
+
+test: test-shell test-tools
+
+test-shell:
+	mkdir -p build/tests
+	@set -eu; for name in $(SHELL_TESTS); do \
+	  $(HOST_CC) $(HOST_TEST_FLAGS) $(SHELL_DIR)/test_$$name.c -o build/tests/test_$$name; \
+	  ./build/tests/test_$$name; \
+	done
+
+test-tools:
+	python3 -B tests/test_public_build.py
+
+clean:
+	rm -f build/boot.o build/boot.elf build/boot.bin build/loader.bin build/loader.elf build/loader.symbols build/loader.sections build/SHELL.X build/SHELL.X.elf build/SHELL.map
+	rm -f build/*.o build/tests/test_parse build/tests/test_standard_io build/tests/test_environment build/tests/test_shell build/tests/test_ls build/tests/test_echo build/tests/test_script
+# OUTPUT can name an external artifact; clean intentionally never deletes it.
+
+# Standalone object rules also belong to the normal kernel closure.
+WRITEBACK_OBJECTS += build/verify.o build/common.o
+build/loader.bin: build/block-units.o build/readonly-volume.o build/secondary-write.o build/disk-media.o build/block-driver-entry.o build/block-driver.o build/verify.o build/common.o build/file-ctty-runtime.o build/indos-bridge.o build/device-loader.o build/config-devices.o build/device-runtime.o build/external-volume.o build/device-chars.o build/device-memory.o build/os-work.o
+
+build/block-units.o: src/block_units.c src/block.h src/block_write_status.h Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o $@ src/block_units.c
+
+build/readonly-volume.o: src/readonly_volume.c src/readonly_volume.h src/file_core.h src/fat12.h Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o $@ src/readonly_volume.c
+
+build/secondary-write.o: src/secondary_write.c src/secondary_writer.h src/readonly_volume.h Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ src/secondary_write.c
+
+build/disk-media.o: src/disk_media.c src/disk_media.h src/block.h Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ src/disk_media.c
+
+build/block-driver-entry.o: src/block_driver_entry.s Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) $(AS) -m68000 -o $@ src/block_driver_entry.s
+
+build/block-driver.o: src/block_driver.c src/block_driver.h src/block_driver_core.h src/dpb.h Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ src/block_driver.c
+
+build/verify.o: src/verify.c Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o $@ src/verify.c
+
+build/common.o: src/common.c src/common.h src/common_core.h src/common_config.h src/files.h Makefile $(wildcard src/*.h)
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o $@ $<
+
+build/file-ctty-runtime.o: src/file_ctty_runtime.c $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -fno-common -c -o $@ $<
+
+build/indos-bridge.o: src/indos_bridge.c src/indos_view.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) sh -c 'm68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ src/indos_bridge.c'
+
+build/device-loader.o: src/device_loader.c src/device_loader.h src/ximage.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+build/config-devices.o: src/config_devices.c src/config_devices.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+build/device-runtime.o: src/device_runtime.c src/device_runtime.h src/device_loader.h src/config_devices.h src/files.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+build/external-volume.o: src/external_volume.c src/external_volume.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+build/device-chars.o: src/device_chars.c src/device_chars.h src/device_loader.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+build/device-memory.o: src/device_memory.c src/device_memory.h src/memory_core.h src/memory_owner.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+build/os-work.o: src/os_work.c src/os_work.h src/layout.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
