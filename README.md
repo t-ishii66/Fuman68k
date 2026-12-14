@@ -40,13 +40,33 @@ Use an MC68000-compatible Human68k HU-format `.X` program with an ASCII 8.3 name
 The original packager embeds the current Fuman kernel and your executable.
 Applications remain separate works; see [licensing](THIRD_PARTY.md).
 
+## Startup configuration
+
+To load device drivers at boot, place `CONFIG.SYS` in the root directory of the
+boot drive and specify one driver per `DEVICE=` line. For example:
+
+```ini
+; Example driver name; supply your own compatible driver.
+DEVICE=MYDRV.SYS
+```
+
+Place the driver on the disk too. `MYDRV.SYS` is a placeholder, not a bundled
+driver. Arguments may follow the filename, as required by that driver's
+instructions. DEVICE loading currently accepts Human68k HU-format driver files;
+raw driver images are not supported. Compatibility with every Human68k driver
+or every CONFIG.SYS directive is not guaranteed. CONFIG.SYS may be omitted when
+no drivers need to be loaded.
+
+Interactive startup executes `A:\AUTOEXEC.SH` if present, using SHELL script
+syntax. PATH, environment and working-directory changes remain available at the
+prompt. See the [shell reference](docs/shell.md) for examples and disk packaging.
+CONFIG.SYS driver initialization runs before the shell's startup script.
+
 ## Scope
 
 The source includes the OS, a standalone shell, original disk-image tools,
 and selected host tests. The shell supports basic commands and a finite script
 subset including variables, arguments, if/for, and exit status.
-Interactive startup executes `A:\AUTOEXEC.SH` if present, using the same
-script syntax. Settings remain available at the prompt.
 See the [shell reference](docs/shell.md) and [known limitations](docs/LIMITATIONS.md).
 
 GCC, make, Vim, MicroPython, SX-WINDOW, Human68k and firmware are **not bundled**.
