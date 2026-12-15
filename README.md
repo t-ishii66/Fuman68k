@@ -1,8 +1,26 @@
+---
+title: "Fuman68k — Free Disk Operating System inspired by Human68k"
+description: "Fuman68k is a free, MIT-licensed disk operating system for the Sharp X680x0 / X68000Z that targets the public Human68k DOS ABI. Early development version."
+keywords: "Fuman68k, Human68k, X68000, X680x0, X68000Z, Sharp X68000, MC68000, 68000, m68k, operating system, DOS, disk operating system, Human68k compatible, DOS ABI, DOSCALL, IOCS, CONFIG.SYS, device driver, shell, XDF, floppy image, MAME, retro computing, homebrew, elf2x68k, cross compiler, open source, MIT, GitHub"
+permalink: /
+---
+
 # Fuman68k 0.01 — development
 
 **Free Disk Operating System inspired by Human68k** for X680x0 / X68000Z.
 An independently implemented OS targeting the public Human68k DOS ABI.
 This is an early development version, not complete Human68k compatibility.
+
+<!-- SEO intro added by setup-github-pages; review and adjust -->
+
+Fuman68k is for people who want to **boot their own X68000 program** without a
+Human68k system disk, or who want to see how a **Human68k-compatible DOS** can be
+implemented from scratch for the **MC68000**. The source covers the kernel,
+the **DOS call** interface, **CONFIG.SYS** device-driver loading, a standalone
+**shell**, and a tool that builds a bootable **XDF floppy image** for
+**MAME**.
+
+<!-- /SEO intro -->
 
 **Fuman68k is under development. Use it at your own risk.** Bugs may cause crashes,
 data loss or disk-image corruption. Back up your data and use disposable copies
@@ -77,5 +95,5 @@ GCC, make, Vim, MicroPython, SX-WINDOW, Human68k and firmware are **not bundled*
 
 Original Fuman68k OS, SHELL and tools: **MIT**, see [LICENSE](LICENSE).
 External SDK runtime code linked into generated SHELL binaries retains its own
-licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [LICENSES/](LICENSES/).
+licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [license notices](LICENSES/index.md).
 The project is not affiliated with or endorsed by Sharp or the Human68k rights holders.

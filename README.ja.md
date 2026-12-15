@@ -1,7 +1,23 @@
+---
+title: "Fuman68k — Human68k互換を目指すX68000用フリーDOS"
+description: "Fuman68kは、Human68kの公開DOS ABIとの互換を目指す、X680x0 / X68000Z用の独立実装OSです。MITライセンス。開発中の版です。"
+keywords: "Fuman68k, Human68k, Human68k互換, X68000, X680x0, X68000Z, シャープ, MC68000, 68000, OS, 自作OS, DOS, DOSコール, IOCS, CONFIG.SYS, デバイスドライバ, シェル, XDF, フロッピーディスクイメージ, MAME, レトロPC, elf2x68k, クロス開発, オープンソース, MIT"
+lang: ja
+---
+
 # Fuman68k 0.01（開発中）
 
 Free Disk Operating System inspired by Human68k。
 Human68kの公開DOS ABIとの互換を目指す独立実装OSです。完全互換版ではありません。
+
+<!-- SEO intro added by setup-github-pages; review and adjust -->
+
+Human68kのシステムディスクを使わずに**X68000用の自作プログラムを起動**したい人や、
+**Human68k互換のDOS**を**MC68000**向けにどう実装するかを知りたい人向けのOSです。
+ソースには、カーネル、**DOSコール**、**CONFIG.SYS**によるデバイスドライバの組み込み、
+単体の**シェル**、**MAME**で起動できる**XDF**フロッピーディスクイメージの作成ツールが含まれます。
+
+<!-- /SEO intro -->
 
 **Fuman68kは開発中です。ご利用は自己責任でお願いします。**
 不具合により、動作停止、データ消失、ディスクイメージの破損が起きる可能性があります。
