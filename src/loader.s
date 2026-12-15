@@ -396,6 +396,10 @@ dos_console_break:
 | Non-local return from the DOS exception. D0 is the process result.
 finish_x:
 	move.l %d0,-(%sp)
+	tst.l 0x3074
+	bne finish_synchronous_process
+	jsr tasks_abort_current
+finish_synchronous_process:
 	jsr indos_reset
 	move.l (%sp)+,%d0
 	clr.l FUMAN_DOS_FRAME

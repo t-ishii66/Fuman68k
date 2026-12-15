@@ -7,3 +7,6 @@ Original code is licensed under MIT; linked SDK runtimes retain their own terms.
 
 Interactive startup executes `A:\AUTOEXEC.SH` using SHELL script syntax,
 replacing the limited FUMAN.RC startup file.
+
+CONFIG.SYS PROCESS enables the background-task DOS interface, including
+registration, scheduling, communication, waits and sub-memory managers.

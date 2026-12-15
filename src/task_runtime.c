@@ -1,0 +1,51 @@
+/* Platform glue for independently implemented DOS background tasks. */
+#include "tasks.h"
+#include "task_switch.h"
+#include "memory.h"
+#include "files.h"
+extern unsigned indos_suspend(void);
+extern void indos_resume(unsigned);
+extern unsigned indos_level(void);
+extern void files_task_process_select(unsigned);
+extern void exec_task_abandon(unsigned);
+extern void exec_forget_memory(unsigned,unsigned);
+struct runtime {
+    unsigned arena[4],active,environment,owner,root_stack,root_process;
+};
+static struct runtime saved[TASK_LIMIT];
+void *task_address(uint32_t address,uint32_t bytes,int write)
+{
+    unsigned end=task_ram_end();(void)write;
+    if(address<0x40000U||address>end||bytes>end-address)return 0;
+    return (void *)(uintptr_t)address;
+}
+uint32_t task_address_value(const void *p){return (uint32_t)(uintptr_t)p;}
+uint32_t task_current_usp(void)
+{unsigned value;__asm__ volatile("move.l %%usp,%0":"=a"(value));return value;}
+unsigned task_runtime_process(void){return files_process_id();}
+unsigned task_runtime_dos_level(void){return indos_level();}
+void task_runtime_save(unsigned id)
+{
+    unsigned i;for(i=0;i<4;++i)saved[id].arena[i]=((volatile unsigned *)0x3040UL)[i];
+    saved[id].active=*(volatile unsigned *)0x3074UL;
+    saved[id].environment=*(volatile unsigned *)0x3078UL;
+    saved[id].root_stack=*(volatile unsigned *)0x3010UL;
+    saved[id].root_process=*(volatile unsigned *)0x3014UL;
+    saved[id].owner=files_process_id();
+}
+void task_runtime_load(unsigned id)
+{
+    unsigned i;for(i=0;i<4;++i)((volatile unsigned *)0x3040UL)[i]=saved[id].arena[i];
+    *(volatile unsigned *)0x3074UL=saved[id].active;
+    *(volatile unsigned *)0x3078UL=saved[id].environment;
+    *(volatile unsigned *)0x3010UL=saved[id].root_stack;
+    *(volatile unsigned *)0x3014UL=saved[id].root_process;
+    files_task_process_select(saved[id].owner);
+}
+void task_runtime_new(unsigned id,unsigned owner)
+{task_runtime_save(id);saved[id].active=0;saved[id].owner=owner;}
+void task_runtime_release(unsigned id){exec_task_abandon(saved[id].active);saved[id].active=0;(void)memory_task_release(id);}
+void task_runtime_free_process(unsigned owner){(void)memory_task_process_release(owner);exec_forget_memory(0,owner);exec_forget_memory(owner+16,0);}
+void task_runtime_idle(void){__asm__ volatile("stop #0x2000":::"memory");}
+void task_runtime_cooperate(void)
+{unsigned state=indos_suspend();task_switch_cooperate();indos_resume(state);}

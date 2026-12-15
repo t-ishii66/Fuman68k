@@ -61,6 +61,8 @@ Interactive startup executes `A:\AUTOEXEC.SH` if present, using SHELL script
 syntax. PATH, environment and working-directory changes remain available at the
 prompt. See the [shell reference](docs/shell.md) for examples and disk packaging.
 CONFIG.SYS driver initialization runs before the shell's startup script.
+`PROCESS=8 2 1` enables background tasks through the public task DOS calls;
+see [background-task setup and limits](docs/tasks.md).
 
 ## Scope
 

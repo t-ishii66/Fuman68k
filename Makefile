@@ -80,7 +80,7 @@ test-tools:
 
 clean:
 	rm -f build/boot.o build/boot.elf build/boot.bin build/loader.bin build/loader.elf build/loader.symbols build/loader.sections build/SHELL.X build/SHELL.X.elf build/SHELL.map
-	rm -f build/*.o build/tests/test_parse build/tests/test_standard_io build/tests/test_environment build/tests/test_shell build/tests/test_ls build/tests/test_echo build/tests/test_script
+	rm -f build/*.o build/tests/test_tasks build/tests/test_task_memory build/tests/test_parse build/tests/test_standard_io build/tests/test_environment build/tests/test_shell build/tests/test_ls build/tests/test_echo build/tests/test_script
 # OUTPUT can name an external artifact; clean intentionally never deletes it.
 
 # Standalone object rules also belong to the normal kernel closure.
@@ -155,3 +155,33 @@ build/os-work.o: src/os_work.c src/os_work.h src/layout.h $(wildcard src/*.h) Ma
 	mkdir -p build
 	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
 
+
+# Background task services and public timer context boundary.
+WRITEBACK_OBJECTS += build/tasks.o build/task-runtime.o build/task-memory.o build/task-switch.o
+build/loader.bin: build/tasks.o build/task-runtime.o build/task-memory.o build/task-switch.o
+build/tasks.o: src/tasks.c $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+build/task-runtime.o: src/task_runtime.c $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+build/task-memory.o: src/task_memory.c $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+build/task-switch.o: src/task_switch.s src/layout.inc Makefile
+	mkdir -p build
+	$(TOOL) $(AS) -m68000 -o $@ $<
+
+.PHONY: test-tasks
+test: test-tasks
+test-tasks:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -DFUMAN_TASK_HOST -Isrc src/tasks.c tests/test_tasks.c -o build/tests/test_tasks
+	./build/tests/test_tasks
+
+.PHONY: test-task-memory
+test: test-task-memory
+test-task-memory:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/task_memory.c tests/test_task_memory.c -o build/tests/test_task_memory
+	./build/tests/test_task_memory

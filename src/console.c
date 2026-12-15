@@ -1,3 +1,5 @@
+extern unsigned tasks_enabled __attribute__((weak));
+extern void tasks_poll_idle(void) __attribute__((weak));
 #include "console.h"
 #include "line_input.h"
 #include "monitor_input.h"
@@ -185,6 +187,8 @@ static int console_read_key(int blocking)
         unsigned raw,scan;
         if(c>=0)return c;
         if(!blocking&&!console_peekkey())return -1; /* No event, distinct from a real low-byte zero. */
+        if(blocking && &tasks_enabled && tasks_enabled && tasks_poll_idle)
+            while(!console_peekkey())tasks_poll_idle();
         raw=(unsigned)console_getkey();scan=(raw>>8)&255U;
         if(!(raw&255U)) {
             unsigned shift=(scan>=0x63&&scan<=0x6c)?(unsigned)console_control_iocs(2,0,0,0):0;
