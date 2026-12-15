@@ -1,0 +1,44 @@
+title: "Fuman68k"
+description: >-
+  Fuman68k is a free disk operating system for the Sharp X680x0 / X68000Z,
+  inspired by Human68k. It is an independent MIT-licensed implementation that
+  targets the public Human68k DOS ABI, with a standalone shell and a floppy
+  image builder. Early development version.
+
+url: "https://t-ishii66.github.io"
+baseurl: "/Fuman68k"
+repository: t-ishii66/Fuman68k
+
+theme: jekyll-theme-cayman
+
+author: t-ishii66
+lang: en
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+exclude:
+  - "*.bak"
+  - PROBLEMS.md
+  - "*PROBLEMS*.md"
+  - Makefile
+  - VERSION
+  - build/
+  - src/
+  - userland/
+  - tests/
+  - tools/
+  - dist/
+  - target/
+  - node_modules/
+  - .vscode/
+  - "*.o"
+  - "*.so"
+  - "*.dylib"
+  - "*.exe"
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
