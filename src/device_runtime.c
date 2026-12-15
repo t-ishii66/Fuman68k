@@ -1,3 +1,4 @@
+#include "tasks.h"
 /* Independent CONFIG.SYS bootstrap using the public DEVICE request ABI.
  * Driver images grow bottom-up; workspaces grow down from below COMMON.
  * Failed INIT allocations remain reserved: a driver may have installed hooks.
@@ -350,7 +351,7 @@ void device_runtime_boot(unsigned upper)
     unsigned char *config_text;
     struct config_device_line line;
     if(booted)return;
-    booted=1;driver_low=FUMAN_PSP_BASE;arena_top=upper;application_limit=upper;
+    booted=1;tasks_initialize(upper);driver_low=FUMAN_PSP_BASE;arena_top=upper;application_limit=upper;
     device_memory_configure(upper);
     {unsigned bytes=exec_workspace_bytes();
      void *workspace=bytes?device_runtime_alloc(bytes):0;
@@ -375,6 +376,11 @@ void device_runtime_boot(unsigned upper)
     start=0;
     for(i=0;i<=used;++i)if(i==used || config_text[i]=='\r' || config_text[i]=='\n'){
         install_stage=0;
+        status=tasks_config_line(config_text+start,i-start);
+        if(status){
+            if(status<0)failure(status,"PROCESS");
+            start=i+1;continue;
+        }
         status=config_devices_parse(config_text+start,i-start,&line);
         if(status==1){
             unsigned previous_units=unit_count;uint32_t owner=0;
@@ -387,6 +393,7 @@ void device_runtime_boot(unsigned upper)
         }else if(status<0){config_text[i]=0;failure(status,(const char *)config_text+start);}
         start=i+1;
     }
+    if(!memory_conflict){status=tasks_config_finish();if(status)failure(status,"PROCESS timer");}
     device_memory_freeze();
     if(!memory_conflict)files_device_attach();
 }

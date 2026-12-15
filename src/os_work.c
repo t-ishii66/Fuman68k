@@ -103,6 +103,27 @@ int os_work_memory_sync(void)
  busy=0;return result;
 }
 void os_work_refresh(void){(void)os_work_memory_sync();}
+void os_work_task_select(unsigned current)
+{
+#ifdef __m68k__
+ unsigned end=0;
+ extern unsigned task_ram_end(void);
+ unsigned ceiling=task_ram_end();
+ if(!published){publish();return;}
+ /* The scheduler owns the PSP selection. Do not walk the entire shared
+  * allocation list from a millisecond IRQ: mutations publish its common
+  * head/extent fields through the normal checked allocator path. */
+ if(ceiling>=16U && current>=FUMAN_PSP_BASE && !(current&15U) && current<=ceiling-16U){
+  end=*(const volatile unsigned *)(uintptr_t)(current+8U);
+  if(end<current+16U || end>ceiling)end=0;
+ }
+ expected[0]=end;expected[1]=current;
+ write_long(current_slot.bytes,current);
+ write_long(work_bytes(),end);write_long(work_bytes()+4,current);
+#else
+ (void)current;os_work_refresh();
+#endif
+}
 void os_work_init_begin(void)
 {
  if(busy){busy=2;if(tracking)tampered=1;return;}

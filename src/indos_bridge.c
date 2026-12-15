@@ -48,4 +48,5 @@ void indos_resume(unsigned saved)
     indos_restore(&live,&c);refresh();
 }
 void indos_reset(void) { indos_idle(&live);refresh(); }
+unsigned indos_level(void) { return indos_word(&live,0); }
 unsigned long dos_indosflg(void) { refresh();return (unsigned long)live.bytes; }

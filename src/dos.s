@@ -158,6 +158,12 @@ hook_dispatch:
 	jsr (%a3)
 	bra return
 default_dispatch:
+	cmpi.w #0xfff8,%d1
+	bcc background_task_call
+	cmpi.w #0xff7f,%d1
+	beq background_task_call
+	cmpi.w #0xffaf,%d1
+	beq background_task_call
 	cmpi.w #0xfff5,%d1
 	beq get_indos_view
 	cmpi.w #0xff5f,%d1
@@ -346,10 +352,10 @@ default_dispatch:
 	beq allocate_method
 	cmpi.w #0xff88,%d1
 	beq allocate_method
-	cmpi.w #0xff7d,%d1	| _S_MALLOC, primary manager (no submanager installed)
-	beq allocate_method
+	cmpi.w #0xff7d,%d1	| _S_MALLOC always uses the main manager
+	beq allocate_system
 	cmpi.w #0xffad,%d1
-	beq allocate_method
+	beq allocate_system
 	cmpi.w #0xff7e,%d1	| _S_MFREE: selected own main-manager block
 	beq release_system
 	cmpi.w #0xffae,%d1
@@ -391,6 +397,18 @@ unsupported_dos_return:
 	bra return
 | KNJCTRL without an installed FEP ignores the long argument block. A public
 | DOS hook is dispatched before this default, so a resident FEP can replace it.
+background_task_call:
+	cmpi.w #0xfffd,%d1
+	beq background_task_arguments	| Keep clock IRQs alive during payload copies.
+	ori.w #0x0700,%sr	| Publish waits and their canonical frames atomically.
+background_task_arguments:
+	move.l %sp,%a0
+	move.l %a0,-(%sp)
+	move.l %a2,-(%sp)
+	move.l %d1,-(%sp)
+	jsr dos_tasks
+	lea 12(%sp),%sp
+	bra return
 get_indos_view:
 	jsr dos_indosflg
 	bra return
@@ -945,6 +963,14 @@ allocate_method:
 	jsr dos_malloc2
 	addq.l #8,%sp
 	bra return
+allocate_system:
+	move.l 2(%a2),-(%sp)
+	moveq #0,%d0
+	move.w (%a2),%d0
+	move.l %d0,-(%sp)
+	jsr dos_smalloc
+	addq.l #8,%sp
+	bra return
 release_system:
 	move.l (%a2),-(%sp)
 	jsr dos_smfree
@@ -1209,6 +1235,21 @@ exit_game:
 exit_zero:
 	moveq #0,%d0
 normal_exit:
+	tst.l 0x3074	| A synchronous EXEC child must return to its parent.
+	bne normal_exit_foreground
+	tst.l tasks_enabled
+	beq normal_exit_foreground
+	move.l %d0,-(%sp)
+	jsr task_current_id
+	tst.l %d0
+	beq normal_exit_main_task
+	move.l %d0,-(%sp)
+	jsr task_kill_request
+	addq.l #8,%sp
+	bra return
+normal_exit_main_task:
+	move.l (%sp)+,%d0
+normal_exit_foreground:
 	move.l FUMAN_DOS_FRAME,%d1
 	beq normal_exit_frame
 	move.l %d1,%sp	| default EXIT chain discards stub/hook stack frames
@@ -1331,6 +1372,10 @@ return:
 	move.l (%sp)+,%d0
 dos_error_diagnostic_done:
 	indos_event indos_node_leave
+	tst.l tasks_enabled
+	beq background_disabled_return
+	jmp task_switch_return
+background_disabled_return:
 	move.l (%sp)+,FUMAN_DOS_FRAME
 	addq.l #4,%sp
 	movem.l (%sp)+,%d1-%d7/%a0-%a6
@@ -1352,6 +1397,9 @@ get_child_result:
 execute:
 	move.l %sp,%a5	| callee-saved: this invocation's suspended DOS frame
 	tst.l 0x3074
+	bne exec_stack_ready
+	jsr task_current_id
+	tst.l %d0
 	bne exec_stack_ready
 	move.l 0x3010,%sp	| below saved root OS frame; nested calls keep private SSP
 exec_stack_ready:

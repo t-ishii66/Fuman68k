@@ -3,8 +3,9 @@
 This is a development version targeting MC68000 and Human68k DOS/IOCS
 application interfaces. Full Human68k application compatibility is not guaranteed.
 
-- Foreground application execution is supported. General preemptive multitasking,
-  a Unix process model and POSIX shell compatibility are not provided.
+- Foreground execution is the default. CONFIG.SYS PROCESS enables bounded
+  background-task scheduling; see [task limits](tasks.md). This is not a Unix
+  process model or POSIX shell compatibility.
 - SHELL 0.7.0 supports the scripting subset described in the [shell reference](shell.md).
   Command history is not available in this version.
 - General HDD filesystem write/create support is incomplete.

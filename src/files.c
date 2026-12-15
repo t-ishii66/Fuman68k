@@ -680,6 +680,11 @@ void files_process_begin(unsigned process)
 { if(os_work_memory_sync)(void)os_work_memory_sync();
   FILES->ownership.current=process;if(os_work_refresh)os_work_refresh(); }
 unsigned files_process_id(void) { return FILES->ownership.current; }
+/* Scheduler selection is already serialized at an exception boundary. */
+void files_task_process_select(unsigned process)
+{ extern void os_work_task_select(unsigned) __attribute__((weak));
+  FILES->ownership.current=process;
+  if(os_work_task_select)os_work_task_select(process); }
 int dos_hendsp(unsigned mode,unsigned position,const unsigned char *text)
 { return console_hendsp_control(mode,position,text,FILES->ownership.current); }
 extern int memory_keep_pending(unsigned);

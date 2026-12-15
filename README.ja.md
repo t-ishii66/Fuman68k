@@ -45,6 +45,8 @@ DEVICE=MYDRV.SYS
 対話SHELLの起動時には、存在する場合に`A:\AUTOEXEC.SH`を実行します。
 通常のスクリプトと同じ文法で、設定はその後の対話操作へ引き継ぎます。
 CONFIG.SYSのドライバ初期化は、この起動スクリプトより前に行います。
+`PROCESS=8 2 1`で、公開タスクDOSコールを使うバックグラウンド処理を有効にできます。
+[設定方法と制限](docs/tasks.md)を参照してください。
 具体例とディスクへの格納方法は[SHELLの使い方](docs/shell.md)を参照してください。
 
 詳細は[英語README](README.md)、[ビルド方法](docs/BUILD.md)、

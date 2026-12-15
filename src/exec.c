@@ -103,6 +103,20 @@ static struct exec_frame *exec_frames;
 #else
 static struct exec_frame exec_frames[EXEC_MAX_DEPTH];
 #endif
+/* Concurrent threads share a bounded pool, never a depth-indexed stack slot. */
+static unsigned char exec_frame_used[EXEC_MAX_DEPTH];
+static struct exec_frame *exec_frame_acquire(void)
+{
+    unsigned i;for(i=0;i<EXEC_MAX_DEPTH;++i)if(!exec_frame_used[i]){
+        exec_frame_used[i]=1;return &exec_frames[i];
+    }return 0;
+}
+static void exec_frame_release(struct exec_frame *frame)
+{
+    unsigned i;for(i=0;i<EXEC_MAX_DEPTH;++i)if(frame==&exec_frames[i]){
+        exec_frame_used[i]=0;return;
+    }
+}
 unsigned exec_workspace_bytes(void)
 {
 #ifdef __m68k__
@@ -305,7 +319,7 @@ static int exec_preloaded_run(unsigned entry)
     end=memory_block_end(slot->psp);
     if(end<slot->program_end) {slot->state=0;return -11;}
     if(ACTIVE && ACTIVE->depth>=EXEC_MAX_DEPTH) return -8;
-    frame=&exec_frames[ACTIVE ? ACTIVE->depth : 0];
+    frame=exec_frame_acquire();if(!frame)return -8;
     frame->context.previous=ACTIVE;frame->context.depth=ACTIVE ? ACTIVE->depth+1 : 1;
     node=*(volatile unsigned *)FUMAN_DOS_FRAME;frame->parent_dos_node=node;
     frame->normal_return=node ? *(volatile unsigned *)(node+FUMAN_DOS_PC_OFFSET) : (unsigned)process_normal_return;
@@ -336,7 +350,7 @@ static int exec_preloaded_run(unsigned entry)
     ENVIRONMENT=old_environment;ACTIVE=frame->context.previous;slot->state=0;
     if(frame->normal_callback && frame->parent_dos_node)
         *(volatile unsigned *)(frame->parent_dos_node+FUMAN_DOS_PC_OFFSET)=frame->normal_callback;
-    return status;
+    exec_frame_release(frame);return status;
 }
 static int exec_path_regular_file(void *context,const char *name)
 {
@@ -357,7 +371,7 @@ int dos_exec(unsigned mode, const char *name, const unsigned char *command,
     struct exec_bind_access access;
     struct bind_member member;
     char program_name[PROCESS_NAME_INPUT_BYTES];
-    struct exec_frame *frame;
+    struct exec_frame *frame=0;
     struct x_image prepared;
     struct exec_inputs inputs;
     unsigned char *image;
@@ -396,7 +410,7 @@ int dos_exec(unsigned mode, const char *name, const unsigned char *command,
     }
     block = dos_malloc(largest);
     if ((int)block < 0) { status=-8; goto close_only; }
-    frame = &exec_frames[ACTIVE ? ACTIVE->depth : 0];
+    frame=exec_frame_acquire();if(!frame){dos_close(handle);status=-8;goto free_only;}
     psp = block - 16;
     end = (block + largest) & ~15U;
     image = (unsigned char *)(psp+256);
@@ -465,8 +479,9 @@ int dos_exec(unsigned mode, const char *name, const unsigned char *command,
     ACTIVE=frame->context.previous;
     if(frame->normal_callback && frame->parent_dos_node)
         *(volatile unsigned *)(frame->parent_dos_node+FUMAN_DOS_PC_OFFSET)=frame->normal_callback;
-    return status;
+    exec_frame_release(frame);return status;
 free_only:
+    if(frame)exec_frame_release(frame);
     dos_mfree(block);
     return status;
 close_only:
@@ -503,4 +518,24 @@ int dos_intvcs(unsigned selector,unsigned value)
     if(dos_vector_address(selector)) return dos_vector_set(selector,value);
     unsigned psp=files_process_id();
     return psp ? process_vector_set((unsigned char *)psp,selector,value) : -1;
+}
+
+/* A killed thread never resumes its synchronous EXEC chain. Release only
+ * pool entries owned by that chain, after leaving its last active SSP. */
+extern int memory_task_process_release(unsigned);
+extern void tasks_process_exiting(unsigned,int);
+void exec_task_abandon(unsigned active)
+{
+    struct exec_context *context=(struct exec_context *)active;
+    unsigned i,hops=EXEC_MAX_DEPTH;
+    while(context&&hops--){
+        struct exec_frame *frame=0;struct exec_context *previous;
+        for(i=0;i<EXEC_MAX_DEPTH;++i)if(&exec_frames[i].context==context&&exec_frame_used[i]){frame=&exec_frames[i];break;}
+        if(!frame)break;previous=context->previous;
+        for(i=0;i<PRELOAD_SLOTS;++i)if(pending_programs[i].state==2 && pending_programs[i].psp==frame->start.psp)
+            pending_programs[i].state=0;
+        tasks_process_exiting(frame->start.psp,0);
+        (void)memory_task_process_release(frame->start.psp);
+        exec_forget_memory(0,frame->start.psp);exec_frame_release(frame);context=previous;
+    }
 }
