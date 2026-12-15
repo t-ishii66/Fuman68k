@@ -37,7 +37,7 @@ int task_id_valid(unsigned id)
 int task_id_error(unsigned id){(void)id;return (int)(0xffff0000UL|(limit?limit-1:0));}
 unsigned tasks_current_process(void){return task_runtime_process();}
 static int find(unsigned id)
-{return id>=limit?task_id_error(id):!task_id_valid(id)?-1:0;}
+{return !task_id_valid(id)?task_id_error(id):0;}
 static unsigned upper(unsigned x){return x>='a'&&x<='z'?x-32:x;}
 void tasks_initialize(unsigned end)
 {
@@ -161,7 +161,7 @@ static unsigned get_task(const unsigned char *a,const unsigned char *node)
         if(i==limit)return (unsigned)-1;id=(int)i;
     }
     if(id<0||(unsigned)id>=limit)return (unsigned)task_id_error((unsigned)id);
-    if(!task_id_valid((unsigned)id))return (unsigned)-1;
+    if(!task_id_valid((unsigned)id))return (unsigned)task_id_error((unsigned)id);
     snapshot((unsigned)id,(unsigned)id==current?node:0);copy(p,threads[id].info,TASK_INFO_BYTES);return (unsigned)id;
 }
 int task_kill_request(unsigned id)
@@ -206,6 +206,7 @@ unsigned dos_tasks(unsigned opcode,const unsigned char *args,unsigned char *node
     case 0xfa:return get_task(args,node);
     case 0xfb:
         id=rd16(args);error=find(id);if(error)return (unsigned)error;
+        if(id==current)return (unsigned)-1;
         threads[id].forced=1;threads[id].state=T_WAIT;if(id==current)need_switch=1;return 0;
     case 0xfc:
         time=rd32(args);if(time>0x7fffffffUL)return (unsigned)-13;

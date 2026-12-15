@@ -97,6 +97,24 @@ static void test_config_registration_query(void)
     assert(open_worker(3,"THIRD",255,0,0)==3);assert(get(3,&p)==3&&p[6]==255);
     assert(open_worker(4,"FULL",2,0,0)==(unsigned)-29);
 }
+static void test_missing_id_and_self_suspend(void)
+{
+    unsigned char *p,a[2];setup(1);
+    /* An in-range but unregistered ID uses the same ID error as an overflow. */
+    assert(get(1,&p)==0xffff0003U);p16(a,1);
+    assert(call(0xfffb,a)==0xffff0003U);
+    unsigned id=open_worker(1,"SELF",2,0,0);
+    p16(a,0);assert(call(0xfffb,a)==(unsigned)-1);
+    assert(get(0,&p)==0&&p[4]==0); /* Foreground must remain ready. */
+    assert(send(0,id,0xfffb,0,0)==0);yield();assert(task_current_id()==id);
+    p16(a,id);assert(call(0xfffb,a)==(unsigned)-1);
+    assert(get(id,&p)==id&&p[4]==0); /* Background must remain ready too. */
+    yield();assert(task_current_id()==0);
+    tasks_process_exiting(BASE+0x4100,0);
+    assert(get(id,&p)==0xffff0003U);p16(a,id);
+    assert(call(0xfffb,a)==0xffff0003U);
+    assert(send(0,id,0xfffb,0,0)==0xffff0003U);
+}
 static void test_ipc_bounds(void)
 {
     unsigned char *b,*d;setup(1);unsigned id=open_worker(1,"IPC",2,0,0);
@@ -162,7 +180,7 @@ static void test_lifecycle_and_rollback(void)
 }
 int main(void)
 {
-    test_config_registration_query();test_ipc_bounds();test_switch_and_safe_boundaries();
+    test_config_registration_query();test_missing_id_and_self_suspend();test_ipc_bounds();test_switch_and_safe_boundaries();
     test_timeout_and_forced_wake();test_lifecycle_and_rollback();
     puts("PASS task registration/query, IPC guards, frame switching, timeout/forced wake and lifecycle");return 0;
 }

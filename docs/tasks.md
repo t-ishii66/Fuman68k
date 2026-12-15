@@ -37,6 +37,11 @@ interval; its count expires before another ready task is selected.
 | TIME_PR | FFFE | Read the millisecond counter. |
 | CHANGE_PR | FFFF | Yield execution; its D0 return value is unspecified. |
 
+GET_PR and SUSPEND_PR return the ID error `FFFF00xx` for unregistered
+numeric task IDs, where `xx` is the highest configured task ID.
+SUSPEND_PR rejects the calling task itself
+with `-1` and leaves it runnable.
+
 OPEN_PR accepts USER (`INIT_SR=0`) or supervisor (`INIT_SR=0x2000`) tasks.
 Supply separate, even-aligned stacks and at least 6 KiB of supervisor stack.
 Names are at most 15 bytes plus NUL. COUNT 0 or 1 is treated as 2; other valid
