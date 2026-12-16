@@ -110,3 +110,9 @@ The packager checks capacity before replacing an existing output image.
 - Missing shared libraries: install the prerequisite packages above.
 
 For SDK information, see the [upstream project](https://github.com/yunkya2/elf2x68k).
+
+## Add commands, Vim or a development environment
+
+Follow [the tool-disk guide](XDF-GUIDE.md) for BIN/INCLUDE/LIB layout,
+Canna inclusion versus resident installation, no-Canna builds, and A/B recipes.
+A plain build does not include external LS.X, CAT.X, VIM.X, GCC or make.

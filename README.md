@@ -57,6 +57,14 @@ Use an MC68000-compatible Human68k HU-format `.X` program with an ASCII 8.3 name
 The original packager embeds the current Fuman kernel and your executable.
 Applications remain separate works; see [licensing](THIRD_PARTY.md).
 
+## Build a usable command-line disk
+
+See [command/tool XDF recipes](docs/XDF-GUIDE.md) for adding Human68k `.X` tools
+such as LS.X, CAT.X and VIM.X under BIN, choosing Canna or no Canna, setting
+AUTOEXEC.SH, and splitting a development environment across A/B floppies.
+External tools are separately supplied; standard `make` does not install them.
+Including CANNA.X does not automatically install its resident FEP.
+
 ## Startup configuration
 
 To load device drivers at boot, place `CONFIG.SYS` in the root directory of the
@@ -108,7 +116,8 @@ A:\BIN\CANNA.X --install
 ```
 
 Installation returns to SHELL. `A:\BIN\CANNA.X --status` reports installation.
-Press `Ctrl+\` (`Ctrl+¥` on a JIS keyboard) to toggle Japanese input. Ctrl+Space also toggles it.
+The provisional primary ON/OFF key is **Ctrl+Space**.
+`Ctrl+\` (`Ctrl+¥` on JIS) remains an alternative.
 Type romaji, press Space to convert or cycle candidates, then
 Enter to commit. Enter commits without a newline; a subsequent Enter submits
 the line. Esc returns candidates to reading, then cancels reading; with empty

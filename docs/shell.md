@@ -26,7 +26,8 @@ Single-command (`-c` / `/c`) and explicit-script invocations do not run AUTOEXEC
 The former `FUMAN.RC` startup file is no longer read. This is not Human68k
 AUTOEXEC.BAT syntax; CONFIG.SYS driver configuration is separate.
 
-To include the file in a newly built disk, first run `make`, then use:
+To include only the startup file in a new disk (without Canna or extra tools),
+first run `make WITH_CANNA=0`, then use:
 
 ```sh
 python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/with-startup.xdf --user-entry --file /path/to/AUTOEXEC.SH
@@ -121,3 +122,5 @@ Current-directory `ls` accepts `-l`, `-F`, `-l -F` and `-lF` in the shell.
 it does not invent Unix owners or permissions. `-F` appends `/` to directories
 and `*` to `.X`/`.R` executable names. Bare `ls` retains its directory `/` suffix.
 Other options and path operands require an external `LS.X` on the command path.
+
+For BIN tools, Canna and full startup configuration, see [tool-disk recipes](XDF-GUIDE.md) ([日本語](XDF-GUIDE.ja.md)).

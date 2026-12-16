@@ -59,7 +59,8 @@ The installer returns to SHELL while the worker remains resident. Check it with
 line-based converter or wait for `:q`. Omitting `--install` retains that converter.
 The worker uses local dictionaries; no network server is needed.
 
-- `Ctrl+\` (`Ctrl+¥` on JIS): toggle Japanese input. Ctrl+Space also toggles Japanese input.
+- **Ctrl+Space**: provisional primary Japanese input ON/OFF key.
+  Ctrl+backslash (Ctrl+¥ on JIS) and HELP remain alternatives.
 
 - Type romaji to compose kana. Backspace removes pending romaji or one completed
   kana character. Space converts; repeated Space cycles candidates.
