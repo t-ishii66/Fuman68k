@@ -13,6 +13,7 @@ unsigned char *tasks_return_irq(unsigned char *frame);
 void tasks_clock_tick(void);
 unsigned task_current_id(void);
 int task_id_valid(unsigned id);
+int task_owned_by(unsigned id,unsigned process);
 int task_id_error(unsigned id);
 unsigned tasks_current_process(void);
 unsigned task_ram_end(void);

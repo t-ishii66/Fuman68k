@@ -83,37 +83,57 @@ see [background-task setup and limits](docs/tasks.md).
 
 ## Japanese text input
 
-The standard disk includes `A:\BIN\CANNA.X`. Start it from SHELL:
+The standard disk includes `A:\BIN\CANNA.X` and standard dictionaries.
+The standalone converter remains available:
 
 ```text
 A:\BIN\CANNA.X
-```
-
-Enter romaji such as `nihongo`, then select a candidate number and press Enter.
-The command can convert sentences clause by clause. `n`/`p` change candidate
-pages, `q` cancels a line, and `:q` at the romaji prompt exits.
-To save confirmed text as Shift-JIS, use a new filename:
-
-```text
 A:\BIN\CANNA.X -o JAPAN.TXT
 ```
 
-To open Japanese text input automatically at boot, add this line to
-`A:\AUTOEXEC.SH`:
+Enter romaji such as `nihongo`, select candidates by number, and use `:q` to
+exit. Output files must be new; confirmed text is saved as Shift-JIS.
+
+An **experimental DOS-console FEP** can instead remain active while SHELL or
+an application runs. Put this in `A:\CONFIG.SYS`, then reboot:
 
 ```text
-A:\BIN\CANNA.X
+PROCESS=8 2 1
 ```
 
-The startup script waits while CANNA.X is running. Enter `:q` at the romaji
-prompt to exit CANNA.X, continue the remaining startup commands and reach the
-SHELL prompt. This automatically launches the standalone input command.
+Install from SHELL, or put the installation line in `A:\AUTOEXEC.SH`:
 
-Canna's standard dictionary data occupies about 715 KiB. The command, OS, shell,
-dictionaries and required license notices fit on the same standard XDF.
-No CONFIG.SYS driver registration is needed. This is standalone Japanese text
-entry and saving; it does not provide direct input to Vim, SHELL or other apps.
-Learning is currently disabled. See the [Canna guide](docs/canna.md).
+```text
+A:\BIN\CANNA.X --install
+```
+
+Installation returns to SHELL. `A:\BIN\CANNA.X --status` reports installation.
+Press `Ctrl+\` (`Ctrl+¥` on a JIS keyboard) to toggle Japanese input; Ctrl+Space
+is not supported. Type romaji, press Space to convert or cycle candidates, then
+Enter to commit. Enter commits without a newline; a subsequent Enter submits
+the line. Esc returns candidates to reading, then cancels reading; with empty
+preedit it turns the FEP off and passes Esc to the application.
+
+For the current X68000 Vim3 build, run `:set kt=1` **before entering Japanese**
+to initialize Shift-JIS handling. On 8.3 disks, `:set nobackup nowritebackup`
+avoids unsupported backup filenames. These can be applied at boot with this
+optional line in `AUTOEXEC.SH`:
+
+```sh
+export VIMINIT='set kt=1 nobackup nowritebackup'
+```
+
+In Vim, enter Insert mode before enabling the FEP. Turn it off before returning
+to Normal mode; Esc with empty preedit also switches it off and reaches Normal.
+Switching DOS input to another foreground process resets composition and Japanese mode to off. Removal
+currently requires a reboot.
+
+This experimental FEP has been tested with SHELL and the current native Vim3
+on an MC68000/12 MiB machine. 2 MiB operation is not certified. Vim compatibility is limited to the current
+native Vim3 build (277,386 bytes), not arbitrary Vim versions. Direct IOCS input,
+Human68k-standard FEP control, FX-WINDOW integration and learning are not supported.
+The standard dictionaries occupy about 715 KiB; remaining XDF capacity depends
+on the build and is printed by the image builder. See the [Canna guide](docs/canna.md).
 
 ## Scope
 

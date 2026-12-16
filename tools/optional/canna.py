@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch pinned optional Canna source and build its local MC68000 input command.
+"""Fetch pinned Canna source and build its local MC68000 converter and console FEP.
 Upstream source stays in ignored build output. Does not modify disk images.
 """
 import argparse
@@ -115,7 +115,8 @@ def build(sdk):
                         str(stage/'libRK.a'), '-Wl,--gc-sections', '-o',str(stage/'CANCHK.X')],check=True, env=env)
         subprocess.run([compiler, *flags, '-Wall', '-Wextra', '-Werror',
                         str(ROOT/'userland/canna/input.c'),str(ROOT/'userland/canna/text.c'),
-                        str(ROOT/'userland/canna/files.c'),str(stage/'libRK.a'),
+                        str(ROOT/'userland/canna/files.c'),str(ROOT/'userland/canna/compose.c'),
+                        str(ROOT/'userland/canna/service.c'),str(stage/'libRK.a'),
                         '-Wl,--gc-sections','-o',str(stage/'CANNA.X')],check=True,env=env)
         notices = stage / 'LICENSES'
         notices.mkdir()
@@ -124,10 +125,11 @@ def build(sdk):
             shutil.copyfile(source/relative,notices/name)
         (stage/'manifest.json').write_text(json.dumps(dict(version='3.8p1',url=URL,
             recipe_sha256=sha(Path(__file__)),
+            fep_abi_sha256=sha(ROOT/'src/fep_bridge.h'),
             archive_sha256=DIGEST,engine_sources=['lib/RK/'+n+'.c' for n in RK],
             source_hashes=source_hashes,
             adapter_hashes={name:sha(ROOT/'userland/canna'/name)
-                            for name in ('check.c','cannaconf.h','files.c','files.h','input.c','text.c','text.h')},
+                            for name in ('check.c','cannaconf.h','files.c','files.h','input.c','text.c','text.h','compose.c','compose.h','service.c','service.h')},
             executable_sha256=sha(stage/'CANCHK.X'),
             input_executable_sha256=sha(stage/'CANNA.X'),
             canuum_included=False,dictionaries_built=False),indent=2)+'\n')
@@ -244,13 +246,15 @@ def package(with_diagnostic=False):
             shutil.copyfile(ROOT/'LICENSES'/name,stage/'LICENSES'/short)
         shutil.copyfile(ROOT/'LICENSE',stage/'LICENSES/FUMAN.TXT')
         (stage/'README.txt').write_text(
-            'Optional Canna 3.8p1 standalone Japanese conversion for Fuman68k.\n'
-            'Not a system-wide input method. No canuum or network server is included.\n'
+            'Canna 3.8p1 Japanese conversion and console FEP for Fuman68k.\n'
+            'CANNA --install enables a console FEP; CONFIG.SYS PROCESS is required.\n'
+            'Ctrl+backslash toggles Japanese input. Space converts; Enter confirms.\n'
+            'No canuum or network server is included.\n'
             'Copy BIN and SHARE to a disposable disk with sufficient space.\n'
             'Run A:\\BIN\\CANNA.X nihongo, or run without romaji to select candidates.\n'
             'Use -d B:\\SHARE\\IME when the dictionaries are on drive B.\n'
             'Use -o NEW.TXT to write confirmed Shift-JIS text (file must not exist).\n'
-            'No learning. This is a standalone command, not a system-wide FEP.\n'
+            'No learning. The no-argument command retains standalone input mode.\n'
             'Retain LICENSES, README and manifest when redistributing this package.\n'
             'Upstream: '+URL+'\n')
         (stage/'MANIFEST.TXT').write_text(json.dumps(dict(
@@ -287,6 +291,7 @@ def ensure(sdk,host_cc):
     manifest=read_json(target/'manifest.json')
     adapters=manifest.get('adapter_hashes',{})
     matches=(manifest.get('recipe_sha256')==sha(Path(__file__)) and
+             manifest.get('fep_abi_sha256')==sha(ROOT/'src/fep_bridge.h') and
              notices_match(target,manifest) and
              bool(adapters) and all((ROOT/'userland/canna'/name).is_file() and
                  sha(ROOT/'userland/canna'/name)==digest for name,digest in adapters.items()) and

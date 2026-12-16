@@ -1,6 +1,4 @@
-/* Original Fuman68k standalone Japanese conversion command, MIT.
- * Canna is an optional local engine, not a system-wide FEP here.
- */
+/* Original Fuman68k Japanese conversion command and service entry, MIT. */
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -12,6 +10,7 @@
 #include <canna/RK.h>
 #include "files.h"
 #include "text.h"
+#include "service.h"
 #define RESULT_MAX 1024
 #define LINE_MAXIMUM 768
 static uint16_t result[RESULT_MAX];
@@ -95,10 +94,14 @@ static void help(void)
     puts("With romaji: output the first candidate for each clause as Shift-JIS.");
     puts("Without romaji: interactive candidate selection; :q ends input.");
     puts("Default dictionary home: A:\\SHARE\\IME. Output files must not exist.");
-    puts("This command does not provide a system-wide FEP or learning.");
+    puts("CANNA --install | --status: console FEP (CONFIG.SYS PROCESS required).");
+    puts("FEP: Ctrl+backslash on/off, Space candidates, Enter confirm, Esc cancel.");
+    puts("No learning updates.");
 }
 int main(int argc,char **argv)
 {
+    int service_status=fcan_service_command(argc,argv);
+    if(service_status>=0)return service_status;
     char *home="A:\\SHARE\\IME";const char *output=NULL,*latin=NULL;
     char line[LINE_MAXIMUM];FILE *destination=NULL;int context,status=0,interactive;
     for(int i=1;i<argc;i++){

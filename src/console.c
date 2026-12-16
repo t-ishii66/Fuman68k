@@ -1,7 +1,8 @@
 extern unsigned tasks_enabled __attribute__((weak));
 extern void tasks_poll_idle(void) __attribute__((weak));
 #include "console.h"
-#include "line_input.h"
+#include "fep_bridge.h"
+extern unsigned files_process_id(void);
 #include "monitor_input.h"
 #include "function_keys.h"
 #include "function_queue.h"
@@ -9,6 +10,21 @@ extern void tasks_poll_idle(void) __attribute__((weak));
 #include "keyboard_control.h"
 #include "hendsp_core.h"
 
+/* Optional bridge keeps the standalone console test/backend contract. */
+#pragma weak fep_bridge_attached
+#pragma weak fep_bridge_foreground
+#pragma weak fep_bridge_pop
+#pragma weak fep_bridge_push
+#pragma weak fep_bridge_space
+#pragma weak fep_bridge_flush
+#pragma weak files_process_id
+static unsigned input_owner;
+static unsigned console_process(void){return files_process_id?files_process_id():0;}
+static int console_fep_attached(void){return fep_bridge_attached?fep_bridge_attached():0;}
+static int console_fep_pop(unsigned owner){return fep_bridge_pop?fep_bridge_pop(owner):-1;}
+static int console_fep_space(unsigned owner){return fep_bridge_space?fep_bridge_space(owner):1;}
+static int console_fep_push(unsigned owner,unsigned raw,unsigned modifiers)
+{return fep_bridge_push?fep_bridge_push(owner,raw,modifiers):0;}
 static unsigned char function_key_definitions[712];
 static struct function_queue function_input;
 static int key_lookahead_valid,key_lookahead;
@@ -115,6 +131,7 @@ void console_flush_input(struct console_read_state *state)
     console_read_reset(state);
     function_queue_clear(&function_input);
     key_lookahead_valid=0;
+    if(fep_bridge_flush)fep_bridge_flush(console_process());
     while (console_peekkey()) (void)console_getkey();
 }
 
@@ -149,7 +166,11 @@ int dos_console_write(const unsigned char *buffer, unsigned count)
 
 int console_pending(void)
 {
-    return key_lookahead_valid || function_queue_peek(&function_input)>=0 || console_peekkey()!=0;
+    int c;
+    if(!console_fep_attached())return key_lookahead_valid || function_queue_peek(&function_input)>=0 || console_peekkey()!=0;
+    c=console_read_key(0);
+    if(c<0)return 0;
+    key_lookahead=c;key_lookahead_valid=1;return 1;
 }
 
 int console_peek_raw(void)
@@ -180,23 +201,48 @@ int dos_console_inpout(unsigned int mode)
 
 static int console_read_key(int blocking)
 {
+    unsigned process=console_process();
+    if(console_fep_attached() && input_owner!=process) {
+        input_owner=process;key_lookahead_valid=0;function_queue_clear(&function_input);
+    }
     for (;;) {
         int c;
+        unsigned raw,scan,modifiers;
         if(key_lookahead_valid){key_lookahead_valid=0;return key_lookahead;}
-        c=function_queue_pop(&function_input);
-        unsigned raw,scan;
-        if(c>=0)return c;
-        if(!blocking&&!console_peekkey())return -1; /* No event, distinct from a real low-byte zero. */
-        if(blocking && &tasks_enabled && tasks_enabled && tasks_poll_idle)
-            while(!console_peekkey())tasks_poll_idle();
-        raw=(unsigned)console_getkey();scan=(raw>>8)&255U;
-        if(!(raw&255U)) {
-            unsigned shift=(scan>=0x63&&scan<=0x6c)?(unsigned)console_control_iocs(2,0,0,0):0;
-            if(function_queue_start(&function_input,raw,shift,function_key_definitions))continue; /* Empty definitions consume the key, then wait/poll again. */
+        c=console_fep_pop(process);if(c>=0)return c;
+        /* Only console input waiting/polling yields; the bridge itself never
+         * invokes user code, file I/O, or a scheduler during publication. */
+        if(console_fep_attached() && tasks_poll_idle) {
+            tasks_poll_idle();
+            c=console_fep_pop(process);if(c>=0)return c;
         }
+        if(!console_fep_space(process)) {
+            if(!blocking)return -1;
+            continue;
+        }
+        c=function_queue_pop(&function_input);
+        if(c>=0)raw=(unsigned)c;
+        else {
+            if(!console_peekkey()) {
+                if(!blocking)return -1;
+                if(&tasks_enabled && tasks_enabled && tasks_poll_idle) {
+                    tasks_poll_idle();continue;
+                }
+            }
+            raw=(unsigned)console_getkey();scan=(raw>>8)&255U;
+            if(!(raw&255U)) {
+                unsigned shift=(scan>=0x63&&scan<=0x6c)?(unsigned)console_control_iocs(2,0,0,0):0;
+                if(function_queue_start(&function_input,raw,shift,function_key_definitions))continue;
+            }
+        }
+        modifiers=console_fep_attached()?(unsigned)console_control_iocs(2,0,0,0):0;
+        c=console_fep_push(process,raw,modifiers);
+        if(c>0)continue;
+        if(c<0)continue; /* Space was reserved above; no yield before publish. */
         return (int)(raw&255U);
     }
 }
+
 int console_read_raw(void)
 {
     return console_read_key(1);
@@ -216,7 +262,7 @@ int console_read_line(char *line, unsigned limit, int allow_cancel)
     for (;;) {
         unsigned before = length;
         int monitor = allow_cancel == CONSOLE_LINE_SHELL;
-        int pending_before = monitor && monitor_line_pending(line,length);
+        int pending_before = monitor_line_pending(line,length);
         unsigned char key = (unsigned char)console_read_raw();
         /* Public GETS and CON READ terminate through the process Ctrl-C vector.
            Raw FGETC and shell line cancellation retain separate contracts. */
@@ -234,19 +280,20 @@ int console_read_line(char *line, unsigned limit, int allow_cancel)
             dos_console_break();
         }
         unsigned erased_cells = !monitor && length && line[length-1] == 3 ? 2U : 1U;
-        int action = monitor ? monitor_line_edit(line,&length,limit,key) :
-            line_edit(line, &length, limit, key, 0);
+        int action;
+        if(!monitor && (key==3 || key==27))action=-1;
+        else action=monitor_line_edit(line,&length,limit,key);
         if (action == 1 || action == 2) {
             return action == 2 ? -1 : (int)length;
         }
         if (action < 0) continue;
         if (length < before) {
-            unsigned cells = monitor && pending_before ? 0 : before-length;
+            unsigned cells = pending_before ? 0 : before-length;
             if (!monitor && erased_cells == 2U && cells) ++cells;
             while(cells--) console_puts("\b \b");
-        } else if(monitor && pending_before) {
+        } else if(pending_before && length>before) {
             char pair[3]={line[length-2],line[length-1],0};console_puts(pair);
-        } else if(!monitor || !monitor_line_pending(line,length)) console_putchar(key);
+        } else if(!monitor_line_pending(line,length)) console_putchar(key);
     }
 }
 
@@ -299,7 +346,7 @@ int dos_keyctrl(unsigned mode,unsigned argument)
             /* A real zero remains consumable while no later input exists.
              * New pending input advances zero; ordinary characters stay FIFO. */
             if(key_lookahead || (function_queue_peek(&function_input)<0 &&
-                                !console_peekkey()))return key_lookahead;
+                                !console_peekkey() && !console_fep_attached()))return key_lookahead;
             key_lookahead_valid=0;
         }
         if(!console_pending())return 0;

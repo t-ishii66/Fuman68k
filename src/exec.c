@@ -12,6 +12,10 @@ extern void indos_resume(unsigned);
 #include "dos_vectors.h"
 #include "files.h"
 #include "console.h"
+#include "fep_bridge.h"
+#pragma weak fep_bridge_finish
+static void exec_fep_finish(unsigned process,int keep)
+{if(fep_bridge_finish)fep_bridge_finish(process,keep);}
 extern int memory_keep_pending(unsigned process);
 #include "memory_core.h"
 #include "program_image.h"
@@ -165,6 +169,7 @@ unsigned *exec_psp_exit(void)
     resume[2]=process_psp_read(psp+0x40);
     files_process_finish();
     console_hendsp_finish(process,memory_keep_pending(process));
+    exec_fep_finish(process,memory_keep_pending(process));
     memory_finish();
     files_process_begin(parent);
     ENVIRONMENT=process_psp_read((const unsigned char *)parent+0x10);
@@ -240,7 +245,7 @@ close:
 extern unsigned exec_parent_usp(void);
 static struct preload_slot pending_programs[PRELOAD_SLOTS];
 void exec_forget_memory(unsigned body,unsigned owner)
-{ preload_forget(pending_programs,body,owner); }
+{ if(owner)exec_fep_finish(owner,0);preload_forget(pending_programs,body,owner); }
 static void preload_register_results(const struct preload_slot *slot)
 {
     unsigned node=*(volatile unsigned *)FUMAN_DOS_FRAME;
@@ -346,6 +351,7 @@ static int exec_preloaded_run(unsigned entry)
        frame->kernel_stack[2]!=0x50 || frame->kernel_stack[3]!=0x21) status=0x20000;
     exec_record_result((unsigned)status);files_process_finish();
     console_hendsp_finish(files_process_id(),memory_keep_pending(files_process_id()));
+    exec_fep_finish(files_process_id(),memory_keep_pending(files_process_id()));
     memory_finish();memory_restore(&frame->parent);files_process_begin(frame->parent_process);
     ENVIRONMENT=old_environment;ACTIVE=frame->context.previous;slot->state=0;
     if(frame->normal_callback && frame->parent_dos_node)
@@ -472,6 +478,7 @@ int dos_exec(unsigned mode, const char *name, const unsigned char *command,
     exec_record_result((unsigned)status);
     files_process_finish();
     console_hendsp_finish(files_process_id(),memory_keep_pending(files_process_id()));
+    exec_fep_finish(files_process_id(),memory_keep_pending(files_process_id()));
     memory_finish();
     memory_restore(&frame->parent);
     files_process_begin(frame->parent_process);

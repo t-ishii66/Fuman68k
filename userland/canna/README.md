@@ -1,7 +1,7 @@
 # Fuman68k Canna integration
 
 This directory is the development and installation entry point for the standard
-Canna Japanese conversion command. It contains original MIT-licensed romaji and
+Canna conversion command and experimental DOS-console FEP. It contains original MIT-licensed romaji and
 Shift-JIS conversion, candidate UI, target configuration and DOS file adapters.
 
 The standard top-level `make` includes Canna automatically. For individual
@@ -16,7 +16,22 @@ make package
 
 The build helpers live in `tools/optional/`. Upstream Canna source, dictionaries
 and executables stay in ignored `build/optional/canna/`; they are not vendored.
-No separate Canna repository under the parent's external directory is required.
+An additional Canna source checkout is not required.
 
 See [the build and usage instructions](../../docs/canna.md).
-The output is a standalone command, not yet a system-wide FEP.
+Without service options, CANNA.X retains its standalone line-based converter
+and `-o` new-file output. For the experimental resident DOS-console mode, enable
+`PROCESS=8 2 1` in CONFIG.SYS, reboot, then run `A:\BIN\CANNA.X --install`.
+The same install line in AUTOEXEC.SH returns to SHELL. `--status` queries the
+service; removal currently requires a reboot.
+
+Use Ctrl+backslash (Ctrl+¥ on JIS), not Ctrl+Space, to toggle Japanese input.
+Space converts/cycles candidates, Enter commits without a newline, and another
+Enter sends the line. Esc returns to reading, cancels it, then turns off and passes
+through when empty. In Vim, enable it in Insert mode and disable before Normal.
+Switching DOS input to another foreground process resets preedit and turns it off.
+
+This feature is experimental: SHELL and native Vim3 were tested on MC68000/12 MiB,
+2 MiB is not certified, and Vim compatibility targets only the current native
+Vim3 build (277,386 bytes). It does not provide direct IOCS keyboard interception,
+Human68k-standard FEP control, FX-WINDOW integration or learning.

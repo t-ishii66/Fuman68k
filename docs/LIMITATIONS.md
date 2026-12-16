@@ -8,6 +8,13 @@ application interfaces. Full Human68k application compatibility is not guarantee
   process model or POSIX shell compatibility.
 - SHELL 0.7.0 supports the scripting subset described in the [shell reference](shell.md).
   Command history is not available in this version.
+- The resident Canna FEP is experimental. SHELL and native Vim3 input/saving have
+  been tested on MC68000/12 MiB; 2 MiB operation is not certified. Its Vim compatibility
+  target is the current native Vim3 build (277,386 bytes). It requires PROCESS
+  scheduling and a writable dictionary copy. Ctrl+Space is unsupported; use
+  Ctrl+backslash (Ctrl+¥ on JIS). Switching foreground DOS input ownership resets it to off, and
+  removal requires a reboot. Direct IOCS input, Human68k-standard KNJCTRL/FEP
+  control, FX-WINDOW integration and learning are not implemented. See [Canna](canna.md).
 - General HDD filesystem write/create support is incomplete.
 - GCC, make, Vim, Python and tar/zip/lha application packages are not bundled.
 - Firmware/ROM, Human68k and third-party GUI/driver packages require separate
