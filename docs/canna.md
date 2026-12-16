@@ -61,12 +61,6 @@ The worker uses local dictionaries; no network server is needed.
 
 - `Ctrl+\` (`Ctrl+¥` on JIS): toggle Japanese input. Ctrl+Space is unsupported.
 
-HELP also toggles the resident console FEP. In MPX68K, set System → Key
-Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
-While the FEP is installed, HELP is reserved for this purpose. This provides a
-toggle on hosts that do not forward Control. After removal, HELP has its normal
-function-key behavior.
-
 - Type romaji to compose kana. Backspace removes pending romaji or one completed
   kana character. Space converts; repeated Space cycles candidates.
 - With multiple clauses, Left/Right selects a clause; the row prefix `[n/total]`
@@ -75,6 +69,13 @@ function-key behavior.
   a newline or execute the completed SHELL command.
 - Esc returns candidates to reading, then cancels reading. With empty preedit,
   it turns Japanese input off and passes Esc to the application.
+
+HELP also toggles the resident console FEP. In MPX68K, set System → Key
+Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
+While the FEP is installed, HELP is reserved for this purpose. This provides a
+toggle on hosts that do not forward Control. After removal, HELP has its normal
+function-key behavior.
+
 
 For SHELL, type `echo ` with Japanese input off, enable it, type `nihongo`, press
 Space and Enter, disable it, then press Enter to execute. For Vim, first enter
