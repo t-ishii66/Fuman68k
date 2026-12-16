@@ -40,3 +40,5 @@ SX-WINDOW, Human68k, COMMAND/ED, ROM/SRAM and emulator configurations are not
 included in this release. They retain their respective terms when separately used.
 A game merely packaged as a separate executable with Fuman is not re-licensed
 under MIT by this repository; its author determines its license.
+
+[Canna and dictionary license summary / 日本語](LICENSES/CANNA.md) describes the included components, original notices and distribution conditions.

@@ -170,3 +170,8 @@ Original Fuman68k OS, SHELL and tools: **MIT**, see [LICENSE](LICENSE).
 Canna, Pubdic+ dictionaries and external SDK runtime code retain their original
 licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [license notices](LICENSES/index.md).
 The project is not affiliated with or endorsed by Sharp or the Human68k rights holders.
+
+Canna uses the Canna Project/NEC permission terms; Pubdic+ dictionaries have
+their own terms. They are not relicensed under Fuman MIT. See the
+[Canna license summary and original terms](LICENSES/CANNA.md), including notices
+to retain when distributing a Canna-enabled XDF.

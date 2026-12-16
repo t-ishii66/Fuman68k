@@ -158,3 +158,7 @@ GCC、make、Vim、MicroPython、SX-WINDOW、Human68k、firmwareは**同梱し�
 Canna、Pubdic+辞書、外部SDKのruntimeは元のライセンスを維持します。
 [THIRD_PARTY.md](THIRD_PARTY.md)と[ライセンス文書一覧](LICENSES/index.md)を参照してください。
 本プロジェクトはシャープやHuman68kの権利者との提携・推奨を示すものではありません。
+
+CannaはCanna Project／NECの許諾条項、Pubdic+辞書は独自の許諾条項に従います。
+FumanのMITへの変更は行いません。配布時に保持する表示と原文は
+[Canna・辞書のライセンス](LICENSES/CANNA.md)を参照してください。

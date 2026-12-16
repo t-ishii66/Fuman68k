@@ -175,3 +175,5 @@ Downloading/building locally does not remove redistribution obligations.
 References: [Canna 3.8p1](https://github.com/canna-input/canna/releases/tag/release-3.8p1),
 [core conditions](https://github.com/canna-input/canna/blob/release-3.8p1/COPYRIGHT),
 [Pubdic+ conditions](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT).
+
+[Canna and dictionary license summary / 日本語](../LICENSES/CANNA.md) describes the included components, original notices and distribution conditions.

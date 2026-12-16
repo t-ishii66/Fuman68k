@@ -168,3 +168,10 @@ compiler package's documented command, then run its .X output; only that proves
 the installed compiler/header/library chain works. This recipe explains disk
 assembly, not compatibility with every third-party tool. Distribution of tool
 binaries may also require corresponding source or intact original archives.
+
+## Canna licenses when sharing an XDF
+
+Keep the complete Canna package notices, including `LICENSES/CANNA.TXT`
+(Canna Project/NEC) and `LICENSES/PUBDIC.TXT` (dictionary terms). Original Fuman
+integration is MIT; the engine, dictionaries and linked runtimes keep their own
+terms. See [the license summary and originals](../LICENSES/CANNA.md).
