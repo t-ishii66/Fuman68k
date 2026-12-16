@@ -11,16 +11,12 @@ permalink: /
 An independently implemented OS targeting the public Human68k DOS ABI.
 This is an early development version, not complete Human68k compatibility.
 
-<!-- SEO intro added by setup-github-pages; review and adjust -->
-
 Fuman68k is for people who want to **boot their own X68000 program** without a
 Human68k system disk, or who want to see how a **Human68k-compatible DOS** can be
 implemented from scratch for the **MC68000**. The source covers the kernel,
 the **DOS call** interface, **CONFIG.SYS** device-driver loading, a standalone
 **shell**, and a tool that builds a bootable **XDF floppy image** for
 **MAME**.
-
-<!-- /SEO intro -->
 
 **Fuman68k is under development. Use it at your own risk.** Bugs may cause crashes,
 data loss or disk-image corruption. Back up your data and use disposable copies
@@ -41,11 +37,14 @@ The guide uses elf2x68k SDK **20260602** (GCC 13.4.0, binutils 2.44,
 Newlib 4.5.0.20241231). Host tests are optional and require additional packages.
 
 The output is `build/fuman68k.xdf`, an original 2HD floppy image containing
-Fuman68k and SHELL 0.7.0. No Human68k system disk, ROM, emulator, or parent
+Fuman68k, SHELL 0.7.0, `BIN/CANNA.X`, standard Japanese conversion dictionaries
+and their license notices. These fit on one 1,261,568-byte XDF.
+No Human68k system disk, ROM, emulator, or parent
 repository is required to compile/package it. An emulator needs separately
 obtained firmware to run it. See [BUILD.md](docs/BUILD.md).
 
-The SDK is an external dependency. Build instructions for other operating systems
+The SDK and pinned Canna source are external build dependencies. The standard
+build downloads Canna from its official release and verifies its checksum. Build instructions for other operating systems
 and CPU architectures are not provided in this version.
 
 ## Build a bootable disk for your application
@@ -82,9 +81,32 @@ CONFIG.SYS driver initialization runs before the shell's startup script.
 `PROCESS=8 2 1` enables background tasks through the public task DOS calls;
 see [background-task setup and limits](docs/tasks.md).
 
+## Japanese text input
+
+The standard disk includes `A:\BIN\CANNA.X`. Start it from SHELL:
+
+```text
+A:\BIN\CANNA.X
+```
+
+Enter romaji such as `nihongo`, then select a candidate number and press Enter.
+The command can convert sentences clause by clause. `n`/`p` change candidate
+pages, `q` cancels a line, and `:q` at the romaji prompt exits.
+To save confirmed text as Shift-JIS, use a new filename:
+
+```text
+A:\BIN\CANNA.X -o JAPAN.TXT
+```
+
+Canna's standard dictionary data occupies about 715 KiB. The command, OS, shell,
+dictionaries and required license notices fit on the same standard XDF.
+No CONFIG.SYS driver registration is needed. This is standalone Japanese text
+entry and saving; it does not provide direct input to Vim, SHELL or other apps.
+Learning is currently disabled. See the [Canna guide](docs/canna.md).
+
 ## Scope
 
-The source includes the OS, a standalone shell, original disk-image tools,
+The source includes the OS, a standalone shell, Canna integration, original disk-image tools,
 and selected host tests. The shell supports basic commands and a finite script
 subset including variables, arguments, if/for, and exit status.
 See the [shell reference](docs/shell.md) and [known limitations](docs/LIMITATIONS.md).
@@ -94,6 +116,6 @@ GCC, make, Vim, MicroPython, SX-WINDOW, Human68k and firmware are **not bundled*
 ## License
 
 Original Fuman68k OS, SHELL and tools: **MIT**, see [LICENSE](LICENSE).
-External SDK runtime code linked into generated SHELL binaries retains its own
+Canna, Pubdic+ dictionaries and external SDK runtime code retain their original
 licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [license notices](LICENSES/index.md).
 The project is not affiliated with or endorsed by Sharp or the Human68k rights holders.

@@ -1,8 +1,11 @@
 # Fuman68k Canna integration
 
-This directory is the development and installation entry point for the optional
+This directory is the development and installation entry point for the standard
 Canna Japanese conversion command. It contains original MIT-licensed romaji and
 Shift-JIS conversion, candidate UI, target configuration and DOS file adapters.
+
+The standard top-level `make` includes Canna automatically. For individual
+component builds:
 
 ```sh
 make fetch

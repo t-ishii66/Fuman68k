@@ -45,8 +45,26 @@ WRITEBACK_COMPILE += && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACIT
 SHELL_DIR ?= userland/shell-v7-script-v1
 SHELL_SOURCES := $(SHELL_DIR)/shell.c $(wildcard $(SHELL_DIR)/*.h)
 
-$(OUTPUT): build/boot.bin build/loader.bin $(PROGRAM) tools/mkxdf128.py tools/fatjournal.py
-	python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin $(PROGRAM) $@ $(ROOT_ENTRY_FLAGS)
+# The normal interactive disk includes Canna; application-only images can opt in.
+WITH_CANNA ?= $(if $(filter build/SHELL.X,$(PROGRAM)),1,0)
+CANNA_HOST_CC ?= cc
+CANNA_PACKAGE := build/optional/canna/package/MANIFEST.TXT
+ifeq ($(WITH_CANNA),1)
+IMAGE_EXTRAS := $(CANNA_PACKAGE)
+IMAGE_TREE := --tree build/optional/canna/package
+else ifneq ($(WITH_CANNA),0)
+$(error WITH_CANNA must be 0 or 1)
+endif
+
+.PHONY: FORCE_CANNA_PACKAGE FORCE_IMAGE
+FORCE_CANNA_PACKAGE:
+FORCE_IMAGE:
+
+$(CANNA_PACKAGE): FORCE_CANNA_PACKAGE $(wildcard userland/canna/*) tools/optional/canna.py tools/optional/canna_dictionary.py $(wildcard LICENSES/*.txt) LICENSE Makefile
+	$(TOOL) python3 -B tools/optional/canna.py ensure --host-cc "$(CANNA_HOST_CC)"
+
+$(OUTPUT): build/boot.bin build/loader.bin $(PROGRAM) tools/mkxdf128.py tools/fatjournal.py tools/fattree.py $(IMAGE_EXTRAS) Makefile FORCE_IMAGE
+	python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin $(PROGRAM) $@ $(ROOT_ENTRY_FLAGS) $(IMAGE_TREE)
 
 build/SHELL.X: $(SHELL_SOURCES) Makefile
 	mkdir -p build
@@ -77,6 +95,7 @@ test-shell:
 
 test-tools:
 	python3 -B tests/test_public_build.py
+	python3 -B tests/test_fattree.py
 	python3 -B tests/test_canna_optional.py
 
 clean:

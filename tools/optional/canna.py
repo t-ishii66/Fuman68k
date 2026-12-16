@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -122,6 +123,7 @@ def build(sdk):
                                ('Pubdic-COPYRIGHT.txt','dic/ideo/pubdic/COPYRIGHT')]:
             shutil.copyfile(source/relative,notices/name)
         (stage/'manifest.json').write_text(json.dumps(dict(version='3.8p1',url=URL,
+            recipe_sha256=sha(Path(__file__)),
             archive_sha256=DIGEST,engine_sources=['lib/RK/'+n+'.c' for n in RK],
             source_hashes=source_hashes,
             adapter_hashes={name:sha(ROOT/'userland/canna'/name)
@@ -139,15 +141,65 @@ def build(sdk):
 def verify_source_tree():
     if sha(OUT/'Canna38p1.tar.xz') != DIGEST:
         raise ValueError('Canna archive SHA-256 mismatch')
+    source_root=OUT/'source'
+    if source_root.is_symlink():
+        raise ValueError('Upstream source must not be a symlink')
+    expected=set()
     with tarfile.open(OUT/'Canna38p1.tar.xz','r:*') as upstream:
         for member in upstream.getmembers():
             if not member.isfile():
                 continue
             relative=PurePosixPath(member.name).relative_to('Canna38p1')
-            source=OUT/'source'/str(relative)
+            expected.add(str(relative))
+            source=source_root/str(relative)
             original=upstream.extractfile(member).read()
             if source.is_symlink() or sha(source)!=hashlib.sha256(original).hexdigest():
                 raise ValueError('Upstream source changed: '+str(relative))
+    actual=set()
+    for path in source_root.rglob('*'):
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            raise ValueError('Unsupported upstream source member: '+str(path))
+        if path.is_file():actual.add(path.relative_to(source_root).as_posix())
+    if actual!=expected:
+        raise ValueError('Upstream source file inventory changed')
+
+
+STANDARD_FILES={
+    'BIN/CANNA.X','SHARE/IME/CANNA/FUZOKUGO.CBD','SHARE/IME/CANNA/IROHA.CBD',
+    'SHARE/IME/CANNA/IROHA.CLD','SHARE/IME/CANNA/DICS.DIR',
+    'LICENSES/CANNA.TXT','LICENSES/PUBDIC.TXT','LICENSES/NEWLIB.TXT',
+    'LICENSES/SDK-BSD.TXT','LICENSES/GCC-GPL.TXT','LICENSES/GCC-RT.TXT',
+    'LICENSES/FUMAN.TXT','README.txt','MANIFEST.TXT'}
+STANDARD_DIRS={'BIN','SHARE','SHARE/IME','SHARE/IME/CANNA','SHARE/IME/USER',
+               'SHARE/IME/GROUP','LICENSES'}
+NOTICE_SOURCES={'Canna-COPYRIGHT.txt':'COPYRIGHT',
+                'Pubdic-COPYRIGHT.txt':'dic/ideo/pubdic/COPYRIGHT'}
+
+
+def notices_match(target,manifest):
+    for name,source in NOTICE_SOURCES.items():
+        path=target/'LICENSES'/name
+        if (path.is_symlink() or not path.is_file() or
+            sha(path)!=manifest.get('source_hashes',{}).get(source)):
+            return False
+    return True
+
+
+def package_inventory_matches(folder,manifest):
+    if folder.is_symlink() or not folder.is_dir():
+        return False
+    files,dirs=set(),set()
+    for path in folder.rglob('*'):
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            return False
+        (files if path.is_file() else dirs).add(path.relative_to(folder).as_posix())
+    expected=set(manifest.get('files',{}))|{'MANIFEST.TXT'}
+    return files==expected==STANDARD_FILES and dirs==STANDARD_DIRS
+
+
+def distribution_licenses():
+    paths=[ROOT/'LICENSE',*sorted((ROOT/'LICENSES').glob('*.txt'))]
+    return {str(path.relative_to(ROOT)):sha(path) for path in paths}
 
 
 def package(with_diagnostic=False):
@@ -160,6 +212,8 @@ def package(with_diagnostic=False):
         raise ValueError('Target executable changed')
     if sha(target/'CANNA.X') != manifest['input_executable_sha256']:
         raise ValueError('Input executable changed')
+    if not notices_match(target,manifest):
+        raise ValueError('Canna notices do not match the pinned source')
     generation=json.loads((dictionaries/'generation.json').read_text())
     for name,entry in generation['generated'].items():
         if sha(dictionaries/name) != entry['sha256']:
@@ -201,14 +255,68 @@ def package(with_diagnostic=False):
             'Upstream: '+URL+'\n')
         (stage/'MANIFEST.TXT').write_text(json.dumps(dict(
             engine=manifest,dictionaries=generation,
+            distribution_licenses=distribution_licenses(),
             files={str(p.relative_to(stage)):sha(p) for p in sorted(stage.rglob('*')) if p.is_file()}),indent=2)+'\n')
         stage.rename(dest)
     print('Packaged optional Canna input command:',dest)
 
 
+def ensure(sdk,host_cc):
+    """Prepare the standard-image bundle, reusing verified successful output."""
+    if not (OUT/'source').exists():
+        fetch()
+    verify_source_tree()
+
+    def read_json(path):
+        try:
+            return json.loads(path.read_text())
+        except (OSError,ValueError):
+            return {}
+
+    def valid_files(folder,files):
+        return bool(files) and all((folder/name).is_file() and sha(folder/name)==digest
+                                   for name,digest in files.items())
+
+    def preserve(folder):
+        if folder.exists():
+            history=OUT/'previous'
+            history.mkdir(exist_ok=True)
+            folder.rename(history/(folder.name+'-'+str(time.time_ns())))
+
+    target=OUT/'target'
+    manifest=read_json(target/'manifest.json')
+    adapters=manifest.get('adapter_hashes',{})
+    matches=(manifest.get('recipe_sha256')==sha(Path(__file__)) and
+             notices_match(target,manifest) and
+             bool(adapters) and all((ROOT/'userland/canna'/name).is_file() and
+                 sha(ROOT/'userland/canna'/name)==digest for name,digest in adapters.items()) and
+             valid_files(target,{'CANNA.X':manifest.get('input_executable_sha256',''),
+                                 'CANCHK.X':manifest.get('executable_sha256','')}))
+    if not matches:
+        preserve(target)
+        build(sdk)
+    dictionaries=OUT/'dictionaries'
+    generation=read_json(dictionaries/'generation.json')
+    if (generation.get('recipe_sha256')!=sha(Path(__file__).with_name('canna_dictionary.py')) or
+        not valid_files(dictionaries,{name:value['sha256'] for name,value in generation.get('generated',{}).items()})):
+        from canna_dictionary import build_dictionaries
+        preserve(dictionaries)
+        build_dictionaries(OUT/'source',dictionaries,host_cc)
+    bundle=OUT/'package'
+    bundled=read_json(bundle/'MANIFEST.TXT')
+    if (bundled.get('engine')!=read_json(target/'manifest.json') or
+        bundled.get('dictionaries')!=read_json(dictionaries/'generation.json') or
+        bundled.get('distribution_licenses')!=distribution_licenses() or
+        not package_inventory_matches(bundle,bundled) or
+        not valid_files(bundle,bundled.get('files',{}))):
+        preserve(bundle)
+        package()
+    print('Ready standard Canna package:',bundle)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['fetch','build','dictionaries','package'])
+    parser.add_argument('action',choices=['fetch','build','dictionaries','package','ensure'])
     parser.add_argument('--archive',type=Path)
     parser.add_argument('--sdk-bin',type=Path)
     parser.add_argument('--host-cc',default='cc')
@@ -218,6 +326,7 @@ def main():
         if args.action=='fetch': fetch(args.archive)
         elif args.action=='build': build(args.sdk_bin)
         elif args.action=='package': package(args.with_diagnostic)
+        elif args.action=='ensure': ensure(args.sdk_bin,args.host_cc)
         else:
             from canna_dictionary import build_dictionaries
             verify_source_tree()

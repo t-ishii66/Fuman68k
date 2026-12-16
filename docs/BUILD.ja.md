@@ -13,7 +13,7 @@ SDKは公式GitHubから別途取得します。
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git make python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+sudo apt-get install -y git make build-essential python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
 ```
 
 Pythonは3.10以降を使用します。pipによるパッケージ追加は不要です。
@@ -52,7 +52,9 @@ ls -l build/fuman68k.xdf
 
 GitHubのソースアーカイブを取得した場合は、展開後のMakefileがあるディレクトリで`make`を実行してください。
 
-出力は`build/fuman68k.xdf`（1,261,568バイト）。Fuman68kとSHELLが入ります。
+出力は`build/fuman68k.xdf`（1,261,568バイト）。Fuman68k、SHELL、`BIN/CANNA.X`、
+Canna標準辞書、ライセンス文書が入ります。標準ビルドでは固定版Canna 3.8p1を取得し、
+SHA-256を検証してからMC68000コマンドと辞書を生成します。初回の取得にはネット接続が必要です。
 イメージの生成にはエミュレータやfirmwareは不要です。
 起動する場合はX68000エミュレータのフロッピードライブ0へ挿入し、
 必要なfirmwareはそれぞれの条件に従って別途用意してください。
@@ -89,3 +91,15 @@ make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
 - 共有ライブラリがない：手順1のパッケージを導入してください。
 
 SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)を参照してください。
+
+## Cannaの組込み
+
+標準の対話用ディスクにはCannaが入ります。上流ソースと生成物はGit管理外の
+`build/optional/canna/`へ置き、検証済みの生成物を次回のビルドで再利用します。
+更新前のコンポーネントは`build/optional/canna/previous/`に保存します。
+コンポーネント単位のビルドは[Cannaガイド](canna.md)、使い方は[README](../README.ja.md)を参照してください。
+
+`make WITH_CANNA=0`で、Cannaなしの小型対話用ディスクを生成できます。
+独自`PROGRAM=`を指定するディスクは既定でCannaを含みません。
+容量が足りる場合は`WITH_CANNA=1`で追加できます。
+ディスク作成ツールは、既存の出力イメージを置き換える前に容量を確認します。

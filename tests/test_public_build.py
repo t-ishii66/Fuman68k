@@ -52,6 +52,18 @@ class PublicBuildTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mkxdf128.build(boot, loader, program, program)
 
+    def test_tree_capacity_failure_preserves_existing_output(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            boot,loader,program,output=[root/name for name in ('boot.bin','loader.bin','SHELL.X','disk.xdf')]
+            boot.write_bytes(b"\x60\x00");loader.write_bytes(b"original kernel fixture")
+            program.write_bytes(b"HU"+bytes(62));output.write_bytes(b"previous accepted image")
+            tree=root/'bundle';tree.mkdir()
+            (tree/'LARGE.BIN').write_bytes(bytes(mkxdf128.DISK_SIZE))
+            with self.assertRaisesRegex(ValueError,'capacity'):
+                mkxdf128.build(boot,loader,program,output,tree=tree)
+            self.assertEqual(output.read_bytes(),b"previous accepted image")
+
 
 if __name__ == "__main__":
     unittest.main()

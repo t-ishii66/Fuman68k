@@ -45,9 +45,11 @@ def data_name83(name: str) -> bytes:
 
 
 def build(boot_path: Path, loader_path: Path, program_path: Path, out_path: Path,
-          fragmented: bool = False, boot_name: str | None = None, extra_files: tuple[Path, ...] = (), user_entry: bool = False) -> None:
+          fragmented: bool = False, boot_name: str | None = None, extra_files: tuple[Path, ...] = (), user_entry: bool = False, tree: Path | None = None) -> None:
     if out_path.resolve() in {p.resolve() for p in (boot_path, loader_path, program_path, *extra_files)}:
         raise ValueError("output must not overwrite an input")
+    if tree is not None and out_path.resolve().is_relative_to(tree.resolve()):
+        raise ValueError("output must not be inside the input tree")
     if type(user_entry) is not bool:
         raise ValueError("user_entry must be boolean")
     boot = boot_path.read_bytes()
@@ -120,6 +122,10 @@ def build(boot_path: Path, loader_path: Path, program_path: Path, out_path: Path
     for copy in range(FATS):
         offset = (RESERVED + copy * FAT_SECTORS) * SECTOR
         disk[offset:offset + len(fat)] = fat
+    if tree is not None:
+        from fattree import add_tree
+        disk, stats = add_tree(bytes(disk), tree)
+        print(f"tree: {stats['addedfiles']} files, free={stats['free_bytes']} bytes")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(disk)
     print(f"{out_path}: {len(disk)} bytes, stage1={len(boot)}, stage2={len(loader)}, {program_path.name}={len(program)}")
@@ -135,5 +141,6 @@ if __name__ == "__main__":
     parser.add_argument("--boot-name", help="explicit root .X filename (default: input name)")
     parser.add_argument("--file", action="append", type=Path, default=[], help="additional root data file")
     parser.add_argument("--user-entry", action="store_true", help="enter root .X in Human-compatible USER mode")
+    parser.add_argument("--tree", type=Path, help="merge an ASCII 8.3 directory tree")
     args = parser.parse_args()
-    build(args.boot, args.loader, args.program, args.output, args.fragmented, args.boot_name, tuple(args.file), args.user_entry)
+    build(args.boot, args.loader, args.program, args.output, args.fragmented, args.boot_name, tuple(args.file), args.user_entry, args.tree)

@@ -1,45 +1,37 @@
-# Optional Canna Japanese conversion command
+# Canna Japanese conversion command
 
 `CANNA.X` converts romaji into Japanese using Canna's local engine and standard
 Pubdic+ dictionaries. It can select candidates by clause and save confirmed text
 as Shift-JIS. This is a **standalone command**, not a system-wide FEP: it does
 not intercept input to SHELL, Vim or other applications.
 
-Canna source, dictionaries and executables are downloaded/generated separately.
-They are not bundled in this repository or the normal Fuman boot image.
+The standard Fuman boot image includes `BIN/CANNA.X`, dictionaries and notices.
+Canna upstream source is downloaded at build time; it is not vendored in Git.
 
 ## Build on Ubuntu
 
 Use the SDK and Ubuntu environment described in [BUILD.md](BUILD.md).
-The host dictionary tools additionally require `build-essential`:
+The standard `make` build automatically prepares the pinned Canna components.
+The Ubuntu prerequisites include `build-essential` for host dictionary tools.
 
-```sh
-sudo apt-get install -y build-essential
-python3 tools/optional/canna.py fetch
-python3 tools/optional/canna.py build --sdk-bin /absolute/path/to/m68k-xelf/bin
-python3 tools/optional/canna.py dictionaries
-python3 tools/optional/canna.py package
-```
+For component builds, `userland/canna/` provides `make fetch`, `make build
+SDK_BIN=/absolute/path/to/m68k-xelf/bin`, `make dictionaries` and `make package`.
+The equivalent Python helper is `tools/optional/canna.py` with those same action
+names. `ensure` verifies/reuses complete components and rebuilds changed ones.
 
-The integration directory is `userland/canna/`. It also provides `make fetch`,
-`make build SDK_BIN=/absolute/path/to/m68k-xelf/bin`, `make dictionaries` and
-`make package` as entry points for those same operations.
+The fetch action pins Canna 3.8p1 and verifies SHA-256 before extraction.
+`--archive /path/to/Canna38p1.tar.xz` supplies the pinned archive offline.
+Source files are checked against the archive before building. Component-specific
+commands preserve existing output directories; move them aside before repeating
+those commands, or use `ensure`. Standard builds retain replaced outputs under
+`build/optional/canna/previous/`.
 
-The fetch command pins Canna 3.8p1 and verifies its SHA-256 before extraction.
-`--archive /path/to/Canna38p1.tar.xz` can supply the same archive offline.
-Upstream source and generated output stay under `build/optional/canna/`.
-Source files are verified against the fixed archive before building. Existing
-source/target/dictionary/package directories are preserved: move them aside before
-repeating the corresponding command.
-The upstream dictionary generator embeds a creation time, so separate builds
-need not produce identical dictionary bytes. Manifests record actual hashes.
-
-The package contains `BIN/CANNA.X`, dictionaries under `SHARE/IME/CANNA/`,
-writable `SHARE/IME/USER/` and `GROUP/` directories, plus `LICENSES/`,
-`README.txt` and `MANIFEST.TXT`. All disk filenames use 8.3 names.
-Copy the complete tree onto a disposable writable disk with sufficient capacity.
-The current package needs roughly 1 MB in addition to the OS and shell; check
-free capacity rather than assuming every application disk has room.
+The dictionary generator records a creation time, so separate builds need not
+produce identical dictionary bytes. Manifests record actual hashes.
+The generated package includes `BIN/CANNA.X`, `SHARE/IME/{CANNA,USER,GROUP}`,
+`LICENSES/`, `README.txt` and `MANIFEST.TXT`, using 8.3 filenames.
+With the current kernel and shell it fits one 1,261,568-byte XDF; the standard
+image has 53,248 bytes (52 KiB) free. About 715 KiB is dictionary data.
 
 ## Convert or enter text
 

@@ -84,6 +84,7 @@ def build_dictionaries(source, output, cc='cc'):
         files=[grammar/'fuzokugo.cbd',words/'iroha.cbd',words/'iroha.cld',words/'dics.dir']
         digest=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
         (out/'generation.json').write_text(json.dumps(dict(
+            recipe_sha256=digest(Path(__file__)),
             input_hashes={str(p.relative_to(source)):digest(p) for p in inputs},
             generated={str(p.relative_to(out)):dict(bytes=p.stat().st_size,sha256=digest(p)) for p in files},
             compiler=run([cc,'--version'],'compiler').decode().splitlines()[0]),indent=2)+'\n')
