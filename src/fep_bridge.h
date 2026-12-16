@@ -3,13 +3,14 @@
 #define FUMAN_FEP_BRIDGE_H
 #include <stdint.h>
 #define FEP_MAGIC 0x46504531UL
-#define FEP_VERSION 1U
+#define FEP_VERSION 2U
 #define FEP_RAW_CAPACITY 64U
 #define FEP_COMMIT_CAPACITY 2048U
 #define FEP_ATTACH 1U
 #define FEP_QUERY 2U
 #define FEP_DETACH 3U
 #define FEP_RENDER 4U
+#define FEP_STOP 5U
 struct fep_request {
     uint32_t version,operation,shared_address,shared_bytes,service_task,value;
 } __attribute__((aligned(4)));
@@ -17,11 +18,16 @@ struct fep_event { uint32_t generation,key,modifiers; } __attribute__((aligned(4
 struct fep_shared {
     uint32_t magic,version,bytes,service_task;
     volatile uint32_t owner,generation,enabled,composing;
+    volatile uint32_t stop_requested;
     volatile uint32_t raw_read,raw_write,commit_read,commit_write;
     struct fep_event raw[FEP_RAW_CAPACITY];
     unsigned char commit[FEP_COMMIT_CAPACITY];
 } __attribute__((aligned(4)));
-/* RENDER uses shared_address=text, shared_bytes=NUL-inclusive size 1..65,
+/* STOP discards pending input and requests worker-side finalization. QUERY
+ * remains installed with value=1 while stopping. DETACH is worker-only after
+ * STOP; controllers must also wait for GET_PR(task) disappearance (reap).
+ * Remove only at an empty input boundary: pending Shift-JIS bytes may be dropped.
+ * RENDER uses shared_address=text, shared_bytes=NUL-inclusive size 1..65,
  * service_task=0 OFF/1 Hiragana/2 Kanji, value=current generation.
  * Only the registered worker may render; stale generations never touch UI.
  * Kernel writes owner/generation/raw_write/commit_read. Worker writes remaining

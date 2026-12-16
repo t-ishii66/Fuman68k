@@ -23,7 +23,8 @@ Without service options, CANNA.X retains its standalone line-based converter
 and `-o` new-file output. For the experimental resident DOS-console mode, enable
 `PROCESS=8 2 1` in CONFIG.SYS, reboot, then run `A:\BIN\CANNA.X --install`.
 The same install line in AUTOEXEC.SH returns to SHELL. `--status` queries the
-service; removal currently requires a reboot.
+service; `--remove` stops it and waits for the resident worker to exit.
+Return to SHELL before removal; pending input is discarded.
 
 Use Ctrl+backslash (Ctrl+¥ on JIS), not Ctrl+Space, to toggle Japanese input.
 Space converts/cycles candidates, Enter commits without a newline, and another
@@ -31,7 +32,8 @@ Enter sends the line. Esc returns to reading, cancels it, then turns off and pas
 through when empty. In Vim, enable it in Insert mode and disable before Normal.
 Switching DOS input to another foreground process resets preedit and turns it off.
 
-This feature is experimental: SHELL and native Vim3 were tested on MC68000/12 MiB,
-2 MiB is not certified, and Vim compatibility targets only the current native
+This feature is experimental: short SHELL and native Vim3 input/saving were
+tested on MC68000 with 2 MiB and 12 MiB. Larger sessions need more memory.
+Vim compatibility targets only the current native
 Vim3 build (277,386 bytes). It does not provide direct IOCS keyboard interception,
 Human68k-standard FEP control, FX-WINDOW integration or learning.

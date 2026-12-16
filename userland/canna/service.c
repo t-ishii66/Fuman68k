@@ -2,6 +2,8 @@
  * Dictionary access occurs only in this task, never in an input/IRQ hook. */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <malloc.h>
 #include <string.h>
 #include <x68k/dos.h>
 #define CANNA_NEW_WCHAR_AWARE
@@ -35,7 +37,7 @@ static int control(struct fep_request *request)
     return result;
 }
 static void request_init(struct fep_request *r,unsigned op)
-{memset(r,0,sizeof *r);r->version=1;r->operation=op;}
+{memset(r,0,sizeof *r);r->version=FEP_VERSION;r->operation=op;}
 static void end_conversion(void)
 {if(clauses){RkwEndBun(context,0);clauses=0;}clause=selected=0;}
 static void clear(void)
@@ -88,6 +90,13 @@ static void render(unsigned mode,unsigned bytes)
     (void)control(&request);
 }
 static void close_row(void){display[0]=0;render(0,1);}
+static unsigned decimal(char *out,unsigned value)
+{
+    char digits[10];unsigned n=0,count=0;
+    do{digits[n++]=(char)('0'+value%10U);value/=10U;}while(value);
+    while(n)out[count++]=digits[--n];
+    return count;
+}
 static void draw(void)
 {
     unsigned sr=lock();
@@ -98,6 +107,15 @@ static void draw(void)
     if(!on){close_row();return;}
     int n=clauses?converted(display,sizeof display):reading(display,sizeof display,0);
     if(n<0)return;
+    if(clauses){
+        char label[24];unsigned count=0;
+        label[count++]='[';count+=decimal(label+count,(unsigned)clause+1U);
+        label[count++]='/';count+=decimal(label+count,(unsigned)clauses);
+        label[count++]=']';label[count++]=' ';
+        if((unsigned)n+count<sizeof display){
+            memmove(display+count,display,(unsigned)n+1);memcpy(display,label,count);
+        }
+    }
     /* HENDSP width is in cells/bytes. Never truncate a Shift-JIS pair. */
     unsigned end=0;
     while(display[end]&&end<64){
@@ -116,7 +134,7 @@ static int confirm(void)
     if(n<0||commit(display,(unsigned)n)<0)return -1;
     clear();return 0;
 }
-static void convert_or_next(int reverse)
+static int convert_or_next(int reverse)
 {
     if(clauses){
         RkStat st;
@@ -124,20 +142,22 @@ static void convert_or_next(int reverse)
             selected=st.candnum+(reverse?-1:1);
             if(selected<0)selected=st.maxcand-1;
             if(selected>=st.maxcand)selected=0;
-            RkwXfer(context,selected);
+            return RkwXfer(context,selected)<0?-1:0;
         }
-        return;
+        return -1;
     }
     struct fcan_compose copy=preedit;
-    if(fcan_compose_finish(&copy)<0||!copy.length||copy.pending[0])return;
+    if(fcan_compose_finish(&copy)<0||!copy.length||copy.pending[0])return -1;
     int n=RkwBgnBun(context,copy.kana,(int)copy.length,RK_XFER);
-    if(n>0){clauses=n;clause=selected=0;}
+    if(n>0){clauses=n;clause=selected=0;return 0;}
+    return -1;
 }
+static void rejected(void){(void)_dos_write(2,"\a",1);}
 static void feed(unsigned raw,unsigned modifiers)
 {
     unsigned key=raw&255,scan=(raw>>8)&255;
     if(key==28&&scan==0x0e){ /* Ctrl+backslash: not the Right cursor key. */
-        if(on&&!fcan_compose_empty(&preedit)&&confirm()<0)return;
+        if(on&&!fcan_compose_empty(&preedit)&&confirm()<0){rejected();return;}
         on=!on;draw();return;
     }
     if(!on){unsigned char b=(unsigned char)key;(void)commit(&b,1);return;}
@@ -146,10 +166,10 @@ static void feed(unsigned raw,unsigned modifiers)
         else if(!fcan_compose_empty(&preedit))clear();
         else {on=0;unsigned char b=27;(void)commit(&b,1);}
     }else if(key=='\r'||key=='\n'){
-        if(!fcan_compose_empty(&preedit))(void)confirm();
+        if(!fcan_compose_empty(&preedit)){if(confirm()<0)rejected();}
         else {unsigned char b=(unsigned char)key;(void)commit(&b,1);}
     }else if(key==' '){
-        if(!fcan_compose_empty(&preedit))convert_or_next((modifiers&1)!=0);
+        if(!fcan_compose_empty(&preedit)){if(convert_or_next((modifiers&1)!=0)<0)rejected();}
         else {unsigned char b=' ';(void)commit(&b,1);}
     }else if(clauses&&(scan==0x3b||scan==0x3d)){
         clause+=scan==0x3b?-1:1;
@@ -160,8 +180,8 @@ static void feed(unsigned raw,unsigned modifiers)
         if(fcan_compose_empty(&preedit)){unsigned char b=(unsigned char)key;(void)commit(&b,1);}
         else {end_conversion();(void)fcan_compose_feed(&preedit,key);}
     }else if(key>=32&&key<=126){
-        if(clauses&&confirm()<0)return;
-        (void)fcan_compose_feed(&preedit,key);
+        if(clauses&&confirm()<0){rejected();return;}
+        if(fcan_compose_feed(&preedit,key)<0)rejected();
     }else if(!key){/* Modifier-only events do not become text in Japanese mode. */
     }else {clear();unsigned char b=(unsigned char)key;(void)commit(&b,1);}
     draw();
@@ -174,7 +194,14 @@ static void worker(void)
     request.service_task=(unsigned)service_id;
     if(control(&request)<0){RkwFinalize();_dos_allclose();_dos_kill_pr();for(;;){} }
     generation=channel.generation;fcan_compose_init(&preedit);
+    int stopped=0;
     for(;;){
+        if(channel.stop_requested){
+            if(!stopped){clear();RkwFinalize();_dos_allclose();stopped=1;}
+            request_init(&request,FEP_DETACH);
+            if(control(&request)<0){_dos_sleep_pr(10);continue;}
+            _dos_kill_pr();for(;;){}
+        }
         if(!fresh()){
             generation=channel.generation;clear();on=0;close_row();
             channel.enabled=channel.composing=0;
@@ -209,10 +236,25 @@ static int daemon(const char *home)
     if(context<0||RkwSetDicPath(context,"canna")<0||RkwMountDic(context,"iroha",0)<0||RkwMountDic(context,"fuzokugo",0)<0){
         fputs("CANNA: cannot mount dictionaries\n",stderr);RkwFinalize();return 1;
     }
+    /* The SDK grows this process heap with SETBLOCK. Once an editor occupies
+     * the next MCB, a resident worker cannot grow it even if other RAM is free.
+     * Reserve conversion working space before KEEPPR and keep it in malloc's
+     * free pool; no dictionary or application-specific warm-up is required. */
+    if(!mallopt(M_TRIM_THRESHOLD,-1)){
+        fputs("CANNA: cannot configure resident heap\n",stderr);RkwFinalize();return 1;
+    }
+    void *reserve=malloc(128U*1024U);
+    if(!reserve){fputs("CANNA: insufficient resident conversion memory\n",stderr);RkwFinalize();return 1;}
+    free(reserve);
     mailbox.length=sizeof message;mailbox.buf_ptr=message;mailbox.your_id=65535;
     int id=_dos_open_pr("CANNA-FEP",2,(int)(user_stack+sizeof user_stack),
                        (int)(supervisor_stack+sizeof supervisor_stack),0x2000,(int)worker,&mailbox,0);
-    if(id<1){fputs("CANNA: PROCESS scheduling is required\n",stderr);RkwFinalize();return 1;}
+    if(id<1){
+        fputs(id==-27?"CANNA: CANNA-FEP task name already exists; reboot required\n":
+              id==-29?"CANNA: no free PROCESS task slot\n":
+              "CANNA: cannot create FEP task; PROCESS scheduling is required\n",stderr);
+        RkwFinalize();return 1;
+    }
     memset(&channel,0,sizeof channel);
     channel.magic=FEP_MAGIC;channel.version=FEP_VERSION;channel.bytes=sizeof channel;
     channel.service_task=(unsigned)id;
@@ -225,15 +267,39 @@ static int daemon(const char *home)
 int fcan_service_command(int argc,char **argv)
 {
     if(argc<2||strncmp(argv[1],"--",2))return -1;
-    int install=!strcmp(argv[1],"--install"),status=!strcmp(argv[1],"--status");
+    int install=!strcmp(argv[1],"--install"),status=!strcmp(argv[1],"--status"),remove=!strcmp(argv[1],"--remove");
     if(!strcmp(argv[1],"--fep-daemon"))return daemon(argc==3?argv[2]:"A:\\SHARE\\IME");
-    if(!install&&!status)return -1;
+    if(!install&&!status&&!remove)return -1;
     if(argc!=2){fputs("CANNA: service command takes no arguments\n",stderr);return 2;}
     struct fep_request request;request_init(&request,FEP_QUERY);
     int found=control(&request);
     if(found<0){fputs("CANNA: this kernel has no console FEP interface\n",stderr);return 1;}
-    if(status){puts(found?"CANNA FEP installed":"CANNA FEP not installed");return found?0:1;}
-    if(found){puts("CANNA FEP already installed");return 0;}
+    if(!found){
+        struct dos_prcptr existing;
+        memset(&existing,0,sizeof existing);strcpy((char *)existing.name,"CANNA-FEP");
+        /* Presence is diagnostic only: another task with this name is never
+         * woken or killed based on its name. */
+        if(_dos_get_pr(-1,&existing)>=1){
+            fputs("CANNA: unattached CANNA-FEP task exists; reboot required\n",stderr);
+            return 1;
+        }
+    }
+    if(status){puts(found?(request.value?"CANNA FEP stopping":"CANNA FEP installed"):"CANNA FEP not installed");return found?0:1;}
+    if(remove){
+        if(!found){puts("CANNA FEP not installed");return 0;}
+        unsigned id=request.service_task,start=(unsigned)_dos_time_pr();
+        request_init(&request,FEP_STOP);
+        if(control(&request)<0)return 1;
+        struct dos_prcptr info;
+        for(;;){
+            request_init(&request,FEP_QUERY);
+            if(control(&request)==0&&_dos_get_pr((int)id,&info)<0)break;
+            if((unsigned)_dos_time_pr()-start>5000U){fputs("CANNA: FEP removal timed out\n",stderr);return 1;}
+            _dos_change_pr();
+        }
+        puts("CANNA FEP removed");return 0;
+    }
+    if(found){puts(request.value?"CANNA FEP stopping":"CANNA FEP already installed");return request.value?1:0;}
     char filename[256];unsigned char command[128];
     if(strlen(argv[0])+16>=sizeof filename)return 2;
     strcpy(filename,argv[0]);strcat(filename," --fep-daemon");
@@ -246,16 +312,24 @@ int fcan_service_command(int argc,char **argv)
     memset(&info,0,sizeof info);strcpy((char *)info.name,"CANNA-FEP");
     int id=_dos_get_pr(-1,&info);
     int my=_dos_get_pr(-2,&info);
-    if(id<1||my<0||_dos_send_pr(my,id,0xfffb,NULL,0)<0){
-        fputs("CANNA: cannot start FEP worker\n",stderr);return 1;
+    if(id<1){fputs("CANNA: resident FEP task not found; reboot required\n",stderr);return 1;}
+    if(my<0){fputs("CANNA: cannot identify controller; resident worker may remain; reboot required\n",stderr);return 1;}
+    if(_dos_send_pr(my,id,0xfffb,NULL,0)<0){
+        fputs("CANNA: cannot wake FEP worker; resident worker may remain; reboot required\n",stderr);return 1;
     }
     /* The worker attaches only after waking, so a failed wake never captures
      * console input. Wait for its bounded attach handshake before reporting. */
     unsigned start=(unsigned)_dos_time_pr();
     for(;;){
         request_init(&request,FEP_QUERY);
-        if(control(&request)==1)break;
+        if(control(&request)==1&&request.service_task==(unsigned)id)break;
         if(_dos_get_pr(id,&info)<0||((unsigned)_dos_time_pr()-start)>5000U){
+            /* Only an attached worker can safely finalize its own engine.
+             * A never-woken task cannot be freed from this caller. */
+            request_init(&request,FEP_QUERY);
+            if(control(&request)==1&&request.service_task==(unsigned)id){
+                request_init(&request,FEP_STOP);(void)control(&request);
+            }
             fputs("CANNA: FEP worker did not become ready\n",stderr);return 1;
         }
         _dos_change_pr();

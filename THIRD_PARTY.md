@@ -23,6 +23,9 @@ at build time; generated files retain their own conditions:
 | Pubdic+ dictionaries | `LICENSES/PUBDIC.TXT` | [Pubdic+ permission](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT) |
 
 The GPL canuum frontend and zipcode generation tools are not used by this build.
+The build reduces Canna's dictionary cache from 5120 to 512 entries in a
+verified temporary copy of `lib/RK/context.c`; the fetched source stays unchanged.
+The generated manifest records original and compiled source hashes.
 Canna's name and NEC/contributor names do not imply endorsement. Original
 copyright, permission and warranty notices are included with generated files.
 

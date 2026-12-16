@@ -94,7 +94,7 @@ static void help(void)
     puts("With romaji: output the first candidate for each clause as Shift-JIS.");
     puts("Without romaji: interactive candidate selection; :q ends input.");
     puts("Default dictionary home: A:\\SHARE\\IME. Output files must not exist.");
-    puts("CANNA --install | --status: console FEP (CONFIG.SYS PROCESS required).");
+    puts("CANNA --install | --status | --remove: console FEP (CONFIG.SYS PROCESS required).");
     puts("FEP: Ctrl+backslash on/off, Space candidates, Enter confirm, Esc cancel.");
     puts("No learning updates.");
 }

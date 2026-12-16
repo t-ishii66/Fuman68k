@@ -125,11 +125,13 @@ export VIMINIT='set kt=1 nobackup nowritebackup'
 
 In Vim, enter Insert mode before enabling the FEP. Turn it off before returning
 to Normal mode; Esc with empty preedit also switches it off and reaches Normal.
-Switching DOS input to another foreground process resets composition and Japanese mode to off. Removal
-currently requires a reboot.
+Switching DOS input to another foreground process resets composition and Japanese
+mode to off. Return to SHELL and run `A:\BIN\CANNA.X --remove` to stop the
+resident worker. Pending input is discarded; the FEP can then be installed again.
 
-This experimental FEP has been tested with SHELL and the current native Vim3
-on an MC68000/12 MiB machine. 2 MiB operation is not certified. Vim compatibility is limited to the current
+This FEP supports the Fuman DOS console. Short Japanese input and saving with
+SHELL and the current native Vim3 have been tested on MC68000 with 2 MiB and
+12 MiB. Larger sessions need more free memory. Vim compatibility is limited to the current
 native Vim3 build (277,386 bytes), not arbitrary Vim versions. Direct IOCS input,
 Human68k-standard FEP control, FX-WINDOW integration and learning are not supported.
 The standard dictionaries occupy about 715 KiB; remaining XDF capacity depends

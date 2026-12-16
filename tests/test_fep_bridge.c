@@ -63,11 +63,11 @@ int main(void)
 {
     unsigned i;
     static const unsigned char legacy[4]={0,0,0,0};
-    assert(sizeof(channel)==2864 && sizeof(request)==24);
+    assert(sizeof(channel)==2868 && sizeof(request)==24);
     assert(dos_fep_control(legacy)==-1);
-    request.version=1;request.operation=FEP_QUERY;
+    request.version=FEP_VERSION;request.operation=FEP_QUERY;
     assert(control()==0 && !request.shared_address);
-    channel.magic=FEP_MAGIC;channel.version=1;channel.bytes=sizeof(channel);channel.service_task=1;
+    channel.magic=FEP_MAGIC;channel.version=FEP_VERSION;channel.bytes=sizeof(channel);channel.service_task=1;
     request.operation=FEP_ATTACH;request.shared_address=0x2000;request.shared_bytes=sizeof(channel);request.service_task=1;
     request.shared_address++;assert(control()==-1);request.shared_address--;
     request.shared_bytes--;assert(control()==-1);request.shared_bytes++;
@@ -114,6 +114,20 @@ int main(void)
     fep_bridge_finish(current,0);assert(!channel.owner && !channel.commit_write);
     fep_bridge_finish(0x1000,0);assert(!fep_bridge_attached());
     current=0x1000;request.operation=FEP_ATTACH;assert(control()==0);
+    request.operation=FEP_DETACH;assert(control()==-1);
+    current=0x4000;fep_bridge_foreground(current);
+    channel.commit_read=0;channel.commit_write=2;channel.commit[0]=0x93;channel.commit[1]=0xfa;
+    assert(fep_bridge_pop(current)==0x93); /* Already-delivered prefix cannot be recalled. */
+    i=channel.generation;request.operation=FEP_STOP;assert(control()==0);
+    assert(channel.generation!=i && !channel.raw_write && !channel.commit_write);
+    assert(channel.stop_requested && !fep_bridge_attached());
+    request.operation=FEP_QUERY;assert(control()==1 && request.value==1);
+    assert(fep_bridge_push(current,65,0)==0 && fep_bridge_pop(current)==-1);
+    request.operation=FEP_DETACH;assert(control()==-1);
+    current=0x1000;current_task=2;assert(control()==-1);current_task=1;
+    assert(control()==0);request.operation=FEP_QUERY;assert(control()==0);
+    request.operation=FEP_ATTACH;request.shared_address=0x2000;request.shared_bytes=sizeof(channel);request.service_task=1;
+    assert(control()==0 && !channel.stop_requested);
     valid=0;assert(!fep_bridge_attached());request.operation=FEP_QUERY;assert(control()==0);
 #ifdef FEP_CONSOLE_TEST
     valid=1;current=0x1000;request.operation=FEP_ATTACH;request.shared_address=0x2000;request.shared_bytes=sizeof(channel);request.service_task=1;assert(control()==0);current=0x4000;

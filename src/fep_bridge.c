@@ -24,7 +24,7 @@ static int live(void)
     }
     return shared!=0;
 }
-int fep_bridge_attached(void){return live();}
+int fep_bridge_attached(void){return live() && !shared->stop_requested;}
 void fep_bridge_foreground(unsigned process)
 {
     if(!live() || tasks_current_process()==service_owner)return;
@@ -33,14 +33,14 @@ void fep_bridge_foreground(unsigned process)
 int fep_bridge_space(unsigned process)
 {
     fep_bridge_foreground(process);
-    if(!shared || tasks_current_process()==service_owner)return 1;
+    if(!shared || shared->stop_requested || tasks_current_process()==service_owner)return 1;
     return (uint32_t)(shared->raw_write-shared->raw_read)<FEP_RAW_CAPACITY;
 }
 int fep_bridge_push(unsigned process,unsigned key,unsigned modifiers)
 {
     uint32_t w;struct fep_event *event;
     fep_bridge_foreground(process);
-    if(!shared || tasks_current_process()==service_owner)return 0;
+    if(!shared || shared->stop_requested || tasks_current_process()==service_owner)return 0;
     w=shared->raw_write;
     if((uint32_t)(w-shared->raw_read)>=FEP_RAW_CAPACITY)return -1;
     event=&shared->raw[w%FEP_RAW_CAPACITY];event->generation=generation;
@@ -51,7 +51,7 @@ int fep_bridge_pop(unsigned process)
 {
     uint32_t r,n;unsigned c;
     fep_bridge_foreground(process);
-    if(!shared || tasks_current_process()==service_owner)return -1;
+    if(!shared || shared->stop_requested || tasks_current_process()==service_owner)return -1;
     r=shared->commit_read;n=shared->commit_write-r;
     if(!n || n>FEP_COMMIT_CAPACITY)return -1;
     c=shared->commit[r%FEP_COMMIT_CAPACITY];shared->commit_read=r+1;return (int)c;
@@ -74,7 +74,8 @@ int dos_fep_control(const unsigned char *args)
     if(request->operation==FEP_QUERY){
         int installed=live();request->shared_address=installed?shared_address:0;
         request->shared_bytes=installed?sizeof(*shared):0;
-        request->service_task=installed?shared->service_task:0;return installed;
+        request->service_task=installed?shared->service_task:0;
+        request->value=installed?shared->stop_requested:0;return installed;
     }
     if(request->operation==FEP_RENDER){
         const unsigned char *text;unsigned bytes=request->shared_bytes,mode=request->service_task;
@@ -93,7 +94,15 @@ int dos_fep_control(const unsigned char *args)
         console_hendsp_control(5,0,text,service_owner);
         return 0;
     }
-    if(request->operation==FEP_DETACH)return -1; /* Reboot to remove in v1. */
+    if(request->operation==FEP_STOP){
+        if(!live())return 0;
+        reset(0);shared->stop_requested=1;return 0;
+    }
+    if(request->operation==FEP_DETACH){
+        if(!live() || tasks_current_process()!=service_owner ||
+           task_current_id()!=shared->service_task || !shared->stop_requested)return -1;
+        close_render();shared=0;shared_address=service_owner=foreground=0;return 0;
+    }
     if(request->operation!=FEP_ATTACH || live())return -1;
     owner=tasks_current_process();address=request->shared_address;
     end=memory_block_end(owner);
@@ -103,5 +112,5 @@ int dos_fep_control(const unsigned char *args)
     p=task_address(address,sizeof(*p),1);if(!p)return -1;
     if(p->magic!=FEP_MAGIC || p->version!=FEP_VERSION || p->bytes!=sizeof(*p) ||
        p->service_task!=request->service_task)return -1;
-    shared=p;shared_address=address;service_owner=owner;reset(0);return 0;
+    shared=p;shared_address=address;service_owner=owner;shared->stop_requested=0;reset(0);return 0;
 }

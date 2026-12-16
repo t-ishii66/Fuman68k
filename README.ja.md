@@ -122,10 +122,11 @@ export VIMINIT='set kt=1 nobackup nowritebackup'
 VimではInsertモードへ入ってからFEPをONにし、Normalモードへ戻る前にOFFにします。
 未確定文字が空の状態でEscを押しても、OFFにしてNormalモードへ戻れます。
 DOS入力の利用者が別の前景プロセスへ切り替わると、未確定文字をリセットし、OFFに戻します。
-常駐解除には現在は再起動が必要です。
+SHELLへ戻って`A:\BIN\CANNA.X --remove`を実行すると常駐を解除できます。
+未確定・未配送の入力は破棄します。解除後は再起動せずに再導入できます。
 
-MC68000・12MiB環境でSHELLと現在のnative Vim3による入力・保存を試験しています。
-2MiBでの動作は認証していません。
+MC68000の2MiB・12MiB環境で、SHELLと現在のnative Vim3による短い日本語の入力・保存を試験しています。
+大きな文書の編集や他の常駐プログラムとの併用には、追加の空きメモリが必要です。
 Vimの互換対象は現在のnative Vim3ビルド（277,386bytes）に限り、任意のVim版を保証しません。
 IOCS直接入力、Human68k標準FEP制御、FX-WINDOW連携、学習には対応していません。
 標準辞書は約715KiBです。XDFの残容量はビルド内容によって変わり、作成時に表示します。

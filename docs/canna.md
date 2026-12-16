@@ -35,11 +35,12 @@ With the current kernel and shell it fits one 1,261,568-byte XDF; the standard
 image builder prints the remaining free bytes. About 715 KiB is dictionary data;
 resident-service code changes the remaining capacity.
 
-## Experimental resident FEP
+## Resident console FEP
 
-Use writable disk copies and a 12 MiB machine. SHELL and native Vim3 input and
-saving have been tested on MC68000/12 MiB; 2 MiB is not certified for this feature. The compatibility target currently
-includes only the native Vim3 build of 277,386 bytes, not arbitrary Vim releases.
+Use writable disk copies. Short Japanese input and saving with SHELL and native
+Vim3 have been tested on MC68000 with 2 MiB and 12 MiB. The compatibility target
+is the native Vim3 build of 277,386 bytes, not arbitrary Vim releases. Larger
+editing sessions and other resident programs require additional free memory.
 
 Enable background scheduling in `A:\CONFIG.SYS` and reboot:
 
@@ -61,6 +62,8 @@ The worker uses local dictionaries; no network server is needed.
 - `Ctrl+\` (`Ctrl+¥` on JIS): toggle Japanese input. Ctrl+Space is unsupported.
 - Type romaji to compose kana. Backspace removes pending romaji or one completed
   kana character. Space converts; repeated Space cycles candidates.
+- With multiple clauses, Left/Right selects a clause; the row prefix `[n/total]`
+  identifies which clause Space will change.
 - Enter commits the selected text without a newline. Press Enter again to send
   a newline or execute the completed SHELL command.
 - Esc returns candidates to reading, then cancels reading. With empty preedit,
@@ -80,8 +83,20 @@ export VIMINIT='set kt=1 nobackup nowritebackup'
 ```
 
 The FEP commits Shift-JIS bytes. Vim's newline format is a separate editor option.
-Switching DOS input to another foreground process resets preedit and turns Japanese input off. The current
-service cannot be removed without rebooting.
+Switching DOS input to another foreground process resets preedit and turns Japanese input off. Run `A:\BIN\CANNA.X --remove` from SHELL to stop the worker and release its
+resident memory and dictionary handles. Pending, unconfirmed input is discarded;
+finish editing and return to SHELL before removing it. Unconsumed committed
+bytes are also discarded. A rejected key or failed conversion rings the bell
+and leaves the current reading available for correction. `--remove` waits for the
+worker to exit; the service can then be installed again without rebooting.
+
+The worker reserves 128 KiB of conversion heap headroom during installation,
+before an editor can occupy the adjacent memory region. Installation fails
+without capturing input if that reservation or dictionary initialization fails.
+The engine uses a bounded 512-entry dictionary cache. These are fixed initial
+budgets, not a guarantee that every document or conversion fits in 2 MiB.
+If an unattached `CANNA-FEP` task is reported, reboot before reinstalling; the
+controller does not guess the ownership of a same-named task or forcibly free it.
 
 This is a DOS-console integration, not a CONFIG.SYS device driver. Direct IOCS
 keyboard routing, Human68k-standard KNJCTRL/FEP compatibility and FX-WINDOW
