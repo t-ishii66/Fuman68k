@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch pinned optional Canna source and build its local MC68000 diagnostic.
+"""Fetch pinned optional Canna source and build its local MC68000 input command.
 Upstream source stays in ignored build output. Does not modify disk images.
 """
 import argparse
@@ -112,6 +112,10 @@ def build(sdk):
         subprocess.run([compiler, *flags, str(ROOT/'userland/canna/check.c'),
                         str(ROOT/'userland/canna/files.c'),
                         str(stage/'libRK.a'), '-Wl,--gc-sections', '-o',str(stage/'CANCHK.X')],check=True, env=env)
+        subprocess.run([compiler, *flags, '-Wall', '-Wextra', '-Werror',
+                        str(ROOT/'userland/canna/input.c'),str(ROOT/'userland/canna/text.c'),
+                        str(ROOT/'userland/canna/files.c'),str(stage/'libRK.a'),
+                        '-Wl,--gc-sections','-o',str(stage/'CANNA.X')],check=True,env=env)
         notices = stage / 'LICENSES'
         notices.mkdir()
         for name, relative in [('Canna-COPYRIGHT.txt','COPYRIGHT'),
@@ -121,14 +125,15 @@ def build(sdk):
             archive_sha256=DIGEST,engine_sources=['lib/RK/'+n+'.c' for n in RK],
             source_hashes=source_hashes,
             adapter_hashes={name:sha(ROOT/'userland/canna'/name)
-                            for name in ('check.c','cannaconf.h','files.c')},
+                            for name in ('check.c','cannaconf.h','files.c','files.h','input.c','text.c','text.h')},
             executable_sha256=sha(stage/'CANCHK.X'),
+            input_executable_sha256=sha(stage/'CANNA.X'),
             canuum_included=False,dictionaries_built=False),indent=2)+'\n')
         dest = OUT/'target'
         if dest.exists():
             raise ValueError('Target exists; preserve it before rebuilding')
         stage.rename(dest)
-    print('Built diagnostic:', dest/'CANCHK.X')
+    print('Built input command:', dest/'CANNA.X')
 
 
 def verify_source_tree():
@@ -145,7 +150,7 @@ def verify_source_tree():
                 raise ValueError('Upstream source changed: '+str(relative))
 
 
-def package():
+def package(with_diagnostic=False):
     target=OUT/'target'
     dictionaries=OUT/'dictionaries'
     if not (target/'manifest.json').is_file() or not (dictionaries/'generation.json').is_file():
@@ -153,6 +158,8 @@ def package():
     manifest=json.loads((target/'manifest.json').read_text())
     if sha(target/'CANCHK.X') != manifest['executable_sha256']:
         raise ValueError('Target executable changed')
+    if sha(target/'CANNA.X') != manifest['input_executable_sha256']:
+        raise ValueError('Input executable changed')
     generation=json.loads((dictionaries/'generation.json').read_text())
     for name,entry in generation['generated'].items():
         if sha(dictionaries/name) != entry['sha256']:
@@ -166,7 +173,9 @@ def package():
         home=stage/'SHARE/IME'
         for name in ('CANNA','USER','GROUP'):
             (home/name).mkdir(parents=True)
-        shutil.copyfile(target/'CANCHK.X',stage/'BIN/CANCHK.X')
+        if with_diagnostic:
+            shutil.copyfile(target/'CANCHK.X',stage/'BIN/CANCHK.X')
+        shutil.copyfile(target/'CANNA.X',stage/'BIN/CANNA.X')
         for name,relative in [('FUZOKUGO.CBD','grammar/fuzokugo.cbd'),
                               ('IROHA.CBD','words/iroha.cbd'),('IROHA.CLD','words/iroha.cld'),
                               ('DICS.DIR','words/dics.dir')]:
@@ -181,17 +190,20 @@ def package():
             shutil.copyfile(ROOT/'LICENSES'/name,stage/'LICENSES'/short)
         shutil.copyfile(ROOT/'LICENSE',stage/'LICENSES/FUMAN.TXT')
         (stage/'README.txt').write_text(
-            'Optional Canna 3.8p1 local-engine diagnostic for Fuman68k.\n'
+            'Optional Canna 3.8p1 standalone Japanese conversion for Fuman68k.\n'
             'Not a system-wide input method. No canuum or network server is included.\n'
             'Copy BIN and SHARE to a disposable disk with sufficient space.\n'
-            'Run A:\\BIN\\CANCHK.X A:\\SHARE\\IME (adjust the drive as necessary).\n'
+            'Run A:\\BIN\\CANNA.X nihongo, or run without romaji to select candidates.\n'
+            'Use -d B:\\SHARE\\IME when the dictionaries are on drive B.\n'
+            'Use -o NEW.TXT to write confirmed Shift-JIS text (file must not exist).\n'
+            'No learning. This is a standalone command, not a system-wide FEP.\n'
             'Retain LICENSES, README and manifest when redistributing this package.\n'
             'Upstream: '+URL+'\n')
         (stage/'MANIFEST.TXT').write_text(json.dumps(dict(
             engine=manifest,dictionaries=generation,
             files={str(p.relative_to(stage)):sha(p) for p in sorted(stage.rglob('*')) if p.is_file()}),indent=2)+'\n')
         stage.rename(dest)
-    print('Packaged optional Canna diagnostic:',dest)
+    print('Packaged optional Canna input command:',dest)
 
 
 def main():
@@ -200,11 +212,12 @@ def main():
     parser.add_argument('--archive',type=Path)
     parser.add_argument('--sdk-bin',type=Path)
     parser.add_argument('--host-cc',default='cc')
+    parser.add_argument('--with-diagnostic',action='store_true')
     args=parser.parse_args()
     try:
         if args.action=='fetch': fetch(args.archive)
         elif args.action=='build': build(args.sdk_bin)
-        elif args.action=='package': package()
+        elif args.action=='package': package(args.with_diagnostic)
         else:
             from canna_dictionary import build_dictionaries
             verify_source_tree()

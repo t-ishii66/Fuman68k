@@ -87,10 +87,10 @@ and that executable. See [license boundaries](../THIRD_PARTY.md).
 `make clean` removes local intermediates, not an externally specified OUTPUT.
 `TOOL` is an optional execution prefix and defaults to empty.
 
-## Optional: Canna local conversion diagnostic
+## Optional: Canna Japanese conversion command
 
 The [Canna build guide](canna.md) fetches the upstream source and builds an
-optional diagnostic and standard dictionaries. This is not yet a system-wide
+standalone conversion command and standard dictionaries. This is not a system-wide
 Japanese input method. Canna is not included in the normal boot image.
 
 ## Troubleshooting

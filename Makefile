@@ -186,3 +186,10 @@ test-task-memory:
 	mkdir -p build/tests
 	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/task_memory.c tests/test_task_memory.c -o build/tests/test_task_memory
 	./build/tests/test_task_memory
+
+.PHONY: test-canna-text
+test: test-canna-text
+test-canna-text:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) userland/canna/text.c tests/test_canna_text.c -o build/tests/test_canna_text
+	./build/tests/test_canna_text

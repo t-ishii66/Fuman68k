@@ -1,7 +1,19 @@
-# Fuman68k Canna adapter
+# Fuman68k Canna integration
 
-This directory contains original MIT-licensed target configuration, DOS-path
-adapters and a local-conversion diagnostic. Upstream Canna source is fetched into
-ignored build output; it is not copied into this directory.
+This directory is the development and installation entry point for the optional
+Canna Japanese conversion command. It contains original MIT-licensed romaji and
+Shift-JIS conversion, candidate UI, target configuration and DOS file adapters.
 
-See [the optional build instructions](../../docs/canna.md).
+```sh
+make fetch
+make build SDK_BIN=/absolute/path/to/m68k-xelf/bin
+make dictionaries
+make package
+```
+
+The build helpers live in `tools/optional/`. Upstream Canna source, dictionaries
+and executables stay in ignored `build/optional/canna/`; they are not vendored.
+No separate Canna repository under the parent's external directory is required.
+
+See [the build and usage instructions](../../docs/canna.md).
+The output is a standalone command, not yet a system-wide FEP.
