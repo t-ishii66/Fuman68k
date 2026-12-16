@@ -75,7 +75,8 @@ static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
   if(fsh_assignment(request.text,&name,&setting)){_dos_print("Usage: set name=value\r\n");return 2;}
   status=_dos_setenv(name,(const char *)environment,setting);if(status<0){print_result("SHELL: set error ",status);return 1;}return 0;
  case FSH_EXTERNAL:
-  if(fsh_bare_ls(request.text))return fsh_list_directory();
+  status=fsh_ls_options(request.text);
+  if(status>=0)return fsh_list_directory_options(status);
   /* In -c mode preserve argv[2] byte-for-byte, including quotes and spacing. */
   return execute(command_mode?line:request.text,command_mode,fatal);
  default:_dos_print("Invalid command\r\n");return 2;
