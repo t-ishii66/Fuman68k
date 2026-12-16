@@ -166,6 +166,45 @@ static const struct spelling spellings[]={
 };
 static unsigned lower(unsigned c){return c>='A'&&c<='Z'?c+32:c;}
 static int vowel(unsigned c){return c=='a'||c=='i'||c=='u'||c=='e'||c=='o';}
+int fcan_romaji_unit(const char *input,int final,uint16_t kana[2])
+{
+    unsigned c,next;uint16_t first=0,second=0;int consumed=1,prefix=0;
+    if(!input||!kana||!input[0])return -1;
+    c=lower((unsigned char)input[0]);next=lower((unsigned char)input[1]);
+    if(c>=128||c<32||c==127)return -1;
+    if(c=='n'&&(!next||next=='n'||next=='\''||(!vowel(next)&&next!='y'))){
+        if(!next&&!final)return 0;
+        if(next=='n'&&!input[2]&&!final)return 0;
+        first=0xa4f3;
+        if(next=='\''||(next=='n'&&!input[2]))consumed=2;
+    }else if(c==next&&c>='a'&&c<='z'&&!vowel(c)&&c!='n'){
+        int valid=0;
+        for(size_t i=0;i<sizeof spellings/sizeof spellings[0];++i){
+            size_t k=0;
+            while(input[1+k]&&spellings[i].latin[k]&&
+                  (unsigned char)spellings[i].latin[k]==lower((unsigned char)input[1+k]))++k;
+            if(!spellings[i].latin[k]||(!final&&!input[1+k])){valid=1;break;}
+        }
+        if(!valid)return -1;
+        first=0xa4c3;
+    }else if(c>='a'&&c<='z'){
+        for(size_t i=0;i<sizeof spellings/sizeof spellings[0];++i){
+            size_t k=0;
+            while(spellings[i].latin[k]&&input[k]&&
+                  (unsigned char)spellings[i].latin[k]==lower((unsigned char)input[k]))++k;
+            if(!spellings[i].latin[k]){first=spellings[i].kana[0];second=spellings[i].kana[1];consumed=(int)k;break;}
+            if(!input[k])prefix=1;
+        }
+        if(!first)return prefix&&!final?0:-1;
+    }else{
+        switch(c){
+        case '-':first=0xa1bc;break;case '.':first=0xa1a3;break;
+        case ',':first=0xa1a2;break;case '!':first=0xa1aa;break;
+        case '?':first=0xa1a9;break;default:first=(uint16_t)c;
+        }
+    }
+    kana[0]=first;kana[1]=second;return consumed;
+}
 int fcan_romaji(const char *input,uint16_t *out,size_t capacity)
 {
     uint16_t buffer[FCAN_READING_MAX];size_t pos=0,len=0;

@@ -212,3 +212,22 @@ test-canna-text:
 	mkdir -p build/tests
 	$(HOST_CC) $(HOST_TEST_FLAGS) userland/canna/text.c tests/test_canna_text.c -o build/tests/test_canna_text
 	./build/tests/test_canna_text
+
+# Fuman console FEP transport. The conversion engine stays in resident userland.
+WRITEBACK_OBJECTS += build/fep-bridge.o
+build/loader.bin: build/fep-bridge.o
+build/fep-bridge.o: src/fep_bridge.c src/fep_bridge.h $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+.PHONY: test-canna-compose test-fep-bridge
+test-canna-compose:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_canna_compose.c userland/canna/compose.c userland/canna/text.c -o build/tests/test_canna_compose
+	./build/tests/test_canna_compose
+test-fep-bridge:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc tests/test_fep_bridge.c src/fep_bridge.c -o build/tests/test_fep_bridge
+	./build/tests/test_fep_bridge
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc -DFEP_CONSOLE_TEST -ffunction-sections -fdata-sections tests/test_fep_bridge.c src/fep_bridge.c src/console.c -Wl,--gc-sections -o build/tests/test_fep_console
+	./build/tests/test_fep_console
+test: test-canna-compose test-fep-bridge

@@ -37,6 +37,15 @@ class FetchTests(unittest.TestCase):
         canna.DIGEST=hashlib.sha256(path.read_bytes()).hexdigest()
         return path
 
+    def test_cache_adaptation_is_bounded_and_fails_closed(self):
+        original=b'/* unchanged notice */\nreturn(ddhome ? _RkInitialize(ddhome, 512*10) : -1);\n'
+        adapted=canna.bounded_cache_source(original)
+        self.assertEqual(adapted.replace(b'_RkInitialize(ddhome, 512)',
+                                       b'_RkInitialize(ddhome, 512*10)'),original)
+        for unexpected in (b'', adapted, original+original):
+            with self.assertRaisesRegex(ValueError,'source changed'):
+                canna.bounded_cache_source(unexpected)
+
     def test_plain_tar_and_existing_source_preserved(self):
         source=self.archive()
         canna.fetch(source)

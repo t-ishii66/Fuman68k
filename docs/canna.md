@@ -1,9 +1,10 @@
-# Canna Japanese conversion command
+# Canna conversion and experimental console FEP
 
 `CANNA.X` converts romaji into Japanese using Canna's local engine and standard
 Pubdic+ dictionaries. It can select candidates by clause and save confirmed text
-as Shift-JIS. This is a **standalone command**, not a system-wide FEP: it does
-not intercept input to SHELL, Vim or other applications.
+as Shift-JIS. It provides a standalone converter and an experimental resident
+FEP for the Fuman DOS console. This does not provide a general Human68k FEP ABI
+or support applications that read IOCS input directly.
 
 The standard Fuman boot image includes `BIN/CANNA.X`, dictionaries and notices.
 Canna upstream source is downloaded at build time; it is not vendored in Git.
@@ -31,7 +32,85 @@ produce identical dictionary bytes. Manifests record actual hashes.
 The generated package includes `BIN/CANNA.X`, `SHARE/IME/{CANNA,USER,GROUP}`,
 `LICENSES/`, `README.txt` and `MANIFEST.TXT`, using 8.3 filenames.
 With the current kernel and shell it fits one 1,261,568-byte XDF; the standard
-image has 53,248 bytes (52 KiB) free. About 715 KiB is dictionary data.
+image builder prints the remaining free bytes. About 715 KiB is dictionary data;
+resident-service code changes the remaining capacity.
+
+## Resident console FEP
+
+Use writable disk copies. Short Japanese input and saving with SHELL and native
+Vim3 have been tested on MC68000 with 2 MiB and 12 MiB. The compatibility target
+is the native Vim3 build of 277,386 bytes, not arbitrary Vim releases. Larger
+editing sessions and other resident programs require additional free memory.
+
+Enable background scheduling in `A:\CONFIG.SYS` and reboot:
+
+```text
+PROCESS=8 2 1
+```
+
+Then run the following from SHELL, or add it as a line in `A:\AUTOEXEC.SH`:
+
+```text
+A:\BIN\CANNA.X --install
+```
+
+The installer returns to SHELL while the worker remains resident. Check it with
+`A:\BIN\CANNA.X --status`. The install line does not open the standalone
+line-based converter or wait for `:q`. Omitting `--install` retains that converter.
+The worker uses local dictionaries; no network server is needed.
+
+- **Ctrl+Space**: provisional primary Japanese input ON/OFF key.
+  Ctrl+backslash (Ctrl+¥ on JIS) and HELP remain alternatives.
+
+- Type romaji to compose kana. Backspace removes pending romaji or one completed
+  kana character. Space converts; repeated Space cycles candidates.
+- With multiple clauses, Left/Right selects a clause; the row prefix `[n/total]`
+  identifies which clause Space will change.
+- Enter commits the selected text without a newline. Press Enter again to send
+  a newline or execute the completed SHELL command.
+- Esc returns candidates to reading, then cancels reading. With empty preedit,
+  it turns Japanese input off and passes Esc to the application.
+
+HELP also toggles the resident console FEP. In MPX68K, set System → Key
+Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
+While the FEP is installed, HELP is reserved for this purpose. This provides a
+toggle on hosts that do not forward Control. After removal, HELP has its normal
+function-key behavior.
+
+
+For SHELL, type `echo ` with Japanese input off, enable it, type `nihongo`, press
+Space and Enter, disable it, then press Enter to execute. For Vim, first enter
+Insert mode and then enable Japanese input. Turn it off before returning to
+Normal mode, or press Esc with empty preedit to switch off and enter Normal.
+For the current X68000 Vim3 port, execute `:set kt=1` before entering Japanese:
+its initial encoding option and character table need explicit synchronization.
+Set `nobackup nowritebackup` on 8.3 filesystems to avoid unsupported backup names.
+To apply these settings automatically, add this optional line to `AUTOEXEC.SH`:
+
+```sh
+export VIMINIT='set kt=1 nobackup nowritebackup'
+```
+
+The FEP commits Shift-JIS bytes. Vim's newline format is a separate editor option.
+Switching DOS input to another foreground process resets preedit and turns Japanese input off. Run `A:\BIN\CANNA.X --remove` from SHELL to stop the worker and release its
+resident memory and dictionary handles. Pending, unconfirmed input is discarded;
+finish editing and return to SHELL before removing it. Unconsumed committed
+bytes are also discarded. A rejected key or failed conversion rings the bell
+and leaves the current reading available for correction. `--remove` waits for the
+worker to exit; the service can then be installed again without rebooting.
+
+The worker reserves 128 KiB of conversion heap headroom during installation,
+before an editor can occupy the adjacent memory region. Installation fails
+without capturing input if that reservation or dictionary initialization fails.
+The engine uses a bounded 512-entry dictionary cache. These are fixed initial
+budgets, not a guarantee that every document or conversion fits in 2 MiB.
+If an unattached `CANNA-FEP` task is reported, reboot before reinstalling; the
+controller does not guess the ownership of a same-named task or forcibly free it.
+
+This is a DOS-console integration, not a CONFIG.SYS device driver. Direct IOCS
+keyboard routing, Human68k-standard KNJCTRL/FEP compatibility and FX-WINDOW
+integration are not implemented. Learning is disabled. Keep the standalone
+converter available for applications outside the supported console path.
 
 ## Convert or enter text
 
@@ -96,3 +175,5 @@ Downloading/building locally does not remove redistribution obligations.
 References: [Canna 3.8p1](https://github.com/canna-input/canna/releases/tag/release-3.8p1),
 [core conditions](https://github.com/canna-input/canna/blob/release-3.8p1/COPYRIGHT),
 [Pubdic+ conditions](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT).
+
+[Canna and dictionary license summary / 日本語](../LICENSES/CANNA.md) describes the included components, original notices and distribution conditions.

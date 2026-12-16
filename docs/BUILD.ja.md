@@ -103,3 +103,9 @@ SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)�
 独自`PROGRAM=`を指定するディスクは既定でCannaを含みません。
 容量が足りる場合は`WITH_CANNA=1`で追加できます。
 ディスク作成ツールは、既存の出力イメージを置き換える前に容量を確認します。
+
+## コマンド・Vim・開発環境を追加する
+
+[ツール入りXDFの作成手順](XDF-GUIDE.ja.md)でBIN・INCLUDE・LIBの配置、
+Cannaの格納と常駐の違い、Cannaなし構成、A/Bディスクの作成方法を説明しています。
+標準ビルドには外部LS.X・CAT.X・VIM.X・GCC・makeは入りません。

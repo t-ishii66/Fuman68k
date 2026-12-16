@@ -413,7 +413,9 @@ get_indos_view:
 	jsr dos_indosflg
 	bra return
 fep_not_installed:
-	moveq #-1,%d0
+	move.l %a2,-(%sp)
+	jsr dos_fep_control
+	addq.l #4,%sp
 	bra return
 | BUS_ERR validates width/alignment before touching either address. During
 | the two accesses vector2 catches bus errors; our saved SP discards the CPU

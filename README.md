@@ -26,6 +26,8 @@ of disk images. The software is provided without warranty; see [LICENSE](LICENSE
 
 Fuman68k 0.01 booting in MAME (MC68000, 10 MHz, 12 MiB RAM).
 
+This documentation describes the current development version. Future versions may change the implementation, specifications, controls or build procedures described here.
+
 ## Build
 
 The supported build environment is **Ubuntu 24.04 LTS, x86_64 (amd64)**.
@@ -57,6 +59,14 @@ Use an MC68000-compatible Human68k HU-format `.X` program with an ASCII 8.3 name
 The original packager embeds the current Fuman kernel and your executable.
 Applications remain separate works; see [licensing](THIRD_PARTY.md).
 
+## Build a usable command-line disk
+
+See [command/tool XDF recipes](docs/XDF-GUIDE.md) for adding Human68k `.X` tools
+such as LS.X, CAT.X and VIM.X under BIN, choosing Canna or no Canna, setting
+AUTOEXEC.SH, and splitting a development environment across A/B floppies.
+External tools are separately supplied; standard `make` does not install them.
+Including CANNA.X does not automatically install its resident FEP.
+
 ## Startup configuration
 
 To load device drivers at boot, place `CONFIG.SYS` in the root directory of the
@@ -83,37 +93,67 @@ see [background-task setup and limits](docs/tasks.md).
 
 ## Japanese text input
 
-The standard disk includes `A:\BIN\CANNA.X`. Start it from SHELL:
+The standard disk includes `A:\BIN\CANNA.X` and standard dictionaries.
+The standalone converter remains available:
 
 ```text
 A:\BIN\CANNA.X
-```
-
-Enter romaji such as `nihongo`, then select a candidate number and press Enter.
-The command can convert sentences clause by clause. `n`/`p` change candidate
-pages, `q` cancels a line, and `:q` at the romaji prompt exits.
-To save confirmed text as Shift-JIS, use a new filename:
-
-```text
 A:\BIN\CANNA.X -o JAPAN.TXT
 ```
 
-To open Japanese text input automatically at boot, add this line to
-`A:\AUTOEXEC.SH`:
+Enter romaji such as `nihongo`, select candidates by number, and use `:q` to
+exit. Output files must be new; confirmed text is saved as Shift-JIS.
+
+An **experimental DOS-console FEP** can instead remain active while SHELL or
+an application runs. Put this in `A:\CONFIG.SYS`, then reboot:
 
 ```text
-A:\BIN\CANNA.X
+PROCESS=8 2 1
 ```
 
-The startup script waits while CANNA.X is running. Enter `:q` at the romaji
-prompt to exit CANNA.X, continue the remaining startup commands and reach the
-SHELL prompt. This automatically launches the standalone input command.
+Install from SHELL, or put the installation line in `A:\AUTOEXEC.SH`:
 
-Canna's standard dictionary data occupies about 715 KiB. The command, OS, shell,
-dictionaries and required license notices fit on the same standard XDF.
-No CONFIG.SYS driver registration is needed. This is standalone Japanese text
-entry and saving; it does not provide direct input to Vim, SHELL or other apps.
-Learning is currently disabled. See the [Canna guide](docs/canna.md).
+```text
+A:\BIN\CANNA.X --install
+```
+
+Installation returns to SHELL. `A:\BIN\CANNA.X --status` reports installation.
+The provisional primary ON/OFF key is **Ctrl+Space**.
+`Ctrl+\` (`Ctrl+¥` on JIS) remains an alternative.
+Type romaji, press Space to convert or cycle candidates, then
+Enter to commit. Enter commits without a newline; a subsequent Enter submits
+the line. Esc returns candidates to reading, then cancels reading; with empty
+preedit it turns the FEP off and passes Esc to the application.
+
+HELP also toggles the resident console FEP. In MPX68K, set System → Key
+Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
+While the FEP is installed, HELP is reserved for this purpose. This provides a
+toggle on hosts that do not forward Control. After removal, HELP has its normal
+function-key behavior.
+
+
+For the current X68000 Vim3 build, run `:set kt=1` **before entering Japanese**
+to initialize Shift-JIS handling. On 8.3 disks, `:set nobackup nowritebackup`
+avoids unsupported backup filenames. These can be applied at boot with this
+optional line in `AUTOEXEC.SH`:
+
+```sh
+export VIMINIT='set kt=1 nobackup nowritebackup'
+```
+
+In Vim, enter Insert mode before enabling the FEP. Turn it off before returning
+to Normal mode; Esc with empty preedit also switches it off and reaches Normal.
+Switching DOS input to another foreground process resets composition and Japanese
+mode to off. Return to SHELL and run `A:\BIN\CANNA.X --remove` to stop the
+resident worker. Pending input is discarded; the FEP can then be installed again.
+
+This FEP supports the Fuman DOS console. Short Japanese input and saving with
+SHELL and the current native Vim3 have been tested on MC68000 with 2 MiB and
+12 MiB. Larger sessions need more free memory. Vim compatibility is limited to the current
+native Vim3 build (277,386 bytes), not arbitrary Vim versions. Direct IOCS input,
+Human68k-standard FEP control, FX-WINDOW integration and learning are not supported.
+The standard dictionaries occupy about 715 KiB; remaining XDF capacity depends
+on the build and is printed by the image builder. See the [Canna guide](docs/canna.md).
 
 ## Scope
 
@@ -130,3 +170,8 @@ Original Fuman68k OS, SHELL and tools: **MIT**, see [LICENSE](LICENSE).
 Canna, Pubdic+ dictionaries and external SDK runtime code retain their original
 licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [license notices](LICENSES/index.md).
 The project is not affiliated with or endorsed by Sharp or the Human68k rights holders.
+
+Canna uses the Canna Project/NEC permission terms; Pubdic+ dictionaries have
+their own terms. They are not relicensed under Fuman MIT. See the
+[Canna license summary and original terms](LICENSES/CANNA.md), including notices
+to retain when distributing a Canna-enabled XDF.

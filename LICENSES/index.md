@@ -23,3 +23,5 @@ build time rather than vendored into this repository.
 
 See [license boundaries and external components](../THIRD_PARTY.md) for
 which components are used by the build and how their notices apply.
+
+[Canna and dictionary license summary / 日本語](CANNA.md) describes the included components, original notices and distribution conditions.

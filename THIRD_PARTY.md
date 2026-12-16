@@ -23,6 +23,9 @@ at build time; generated files retain their own conditions:
 | Pubdic+ dictionaries | `LICENSES/PUBDIC.TXT` | [Pubdic+ permission](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT) |
 
 The GPL canuum frontend and zipcode generation tools are not used by this build.
+The build reduces Canna's dictionary cache from 5120 to 512 entries in a
+verified temporary copy of `lib/RK/context.c`; the fetched source stays unchanged.
+The generated manifest records original and compiled source hashes.
 Canna's name and NEC/contributor names do not imply endorsement. Original
 copyright, permission and warranty notices are included with generated files.
 
@@ -37,3 +40,5 @@ SX-WINDOW, Human68k, COMMAND/ED, ROM/SRAM and emulator configurations are not
 included in this release. They retain their respective terms when separately used.
 A game merely packaged as a separate executable with Fuman is not re-licensed
 under MIT by this repository; its author determines its license.
+
+[Canna and dictionary license summary / 日本語](LICENSES/CANNA.md) describes the included components, original notices and distribution conditions.

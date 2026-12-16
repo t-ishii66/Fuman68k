@@ -34,6 +34,8 @@ unsigned task_ram_end(void){return ram_limit;}
 unsigned task_current_id(void){return enabled?current:0;}
 int task_id_valid(unsigned id)
 {return enabled&&id<limit&&threads[id].state!=T_UNUSED&&threads[id].state!=T_DEAD;}
+int task_owned_by(unsigned id,unsigned process)
+{return task_id_valid(id)&&threads[id].owner==process;}
 int task_id_error(unsigned id){(void)id;return (int)(0xffff0000UL|(limit?limit-1:0));}
 unsigned tasks_current_process(void){return task_runtime_process();}
 static int find(unsigned id)
