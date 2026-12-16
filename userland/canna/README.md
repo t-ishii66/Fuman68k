@@ -27,6 +27,13 @@ service; `--remove` stops it and waits for the resident worker to exit.
 Return to SHELL before removal; pending input is discarded.
 
 Use Ctrl+backslash (Ctrl+¥ on JIS), not Ctrl+Space, to toggle Japanese input.
+
+HELP also toggles the resident console FEP. In MPX68K, set System → Key
+Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
+While the FEP is installed, HELP is reserved for this purpose. This provides a
+toggle on hosts that do not forward Control. After removal, HELP has its normal
+function-key behavior.
+
 Space converts/cycles candidates, Enter commits without a newline, and another
 Enter sends the line. Esc returns to reading, cancels it, then turns off and passes
 through when empty. In Vim, enable it in Insert mode and disable before Normal.

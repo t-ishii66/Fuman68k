@@ -63,6 +63,8 @@ int main(void)
 {
     unsigned i;
     static const unsigned char legacy[4]={0,0,0,0};
+    assert(fep_toggle_key(0x0e1c) && fep_toggle_key(0x5400));
+    assert(!fep_toggle_key(0x0e5c) && !fep_toggle_key(0x3d1c) && !fep_toggle_key(0x6300));
     assert(sizeof(channel)==2868 && sizeof(request)==24);
     assert(dos_fep_control(legacy)==-1);
     request.version=FEP_VERSION;request.operation=FEP_QUERY;
@@ -131,6 +133,9 @@ int main(void)
     valid=0;assert(!fep_bridge_attached());request.operation=FEP_QUERY;assert(control()==0);
 #ifdef FEP_CONSOLE_TEST
     valid=1;current=0x1000;request.operation=FEP_ATTACH;request.shared_address=0x2000;request.shared_bytes=sizeof(channel);request.service_task=1;assert(control()==0);current=0x4000;
+    drop_keys=1;keys[0]=0x5400;key_count=1;key_position=0;
+    {unsigned previous=channel.raw_write;assert(!console_pending());
+     assert(channel.raw_write==previous+1 && channel.raw[previous%64].key==0x5400);}
     drop_keys=1;keys[0]='x';key_count=1;key_position=0;
     assert(!console_pending());assert(key_position==1); /* Raw preedit is not delivery. */
     drop_keys=0;keys[0]=0;keys[1]='A';key_count=2;key_position=0;

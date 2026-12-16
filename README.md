@@ -109,6 +109,13 @@ A:\BIN\CANNA.X --install
 
 Installation returns to SHELL. `A:\BIN\CANNA.X --status` reports installation.
 Press `Ctrl+\` (`Ctrl+¥` on a JIS keyboard) to toggle Japanese input; Ctrl+Space
+
+HELP also toggles the resident console FEP. In MPX68K, set System → Key
+Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
+While the FEP is installed, HELP is reserved for this purpose. This provides a
+toggle on hosts that do not forward Control. After removal, HELP has its normal
+function-key behavior.
+
 is not supported. Type romaji, press Space to convert or cycle candidates, then
 Enter to commit. Enter commits without a newline; a subsequent Enter submits
 the line. Esc returns candidates to reading, then cancels reading; with empty
