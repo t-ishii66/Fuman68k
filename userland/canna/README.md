@@ -26,7 +26,7 @@ The same install line in AUTOEXEC.SH returns to SHELL. `--status` queries the
 service; `--remove` stops it and waits for the resident worker to exit.
 Return to SHELL before removal; pending input is discarded.
 
-Use Ctrl+backslash (Ctrl+¥ on JIS), not Ctrl+Space, to toggle Japanese input.
+Use Ctrl+Space, Ctrl+backslash (Ctrl+¥ on JIS), or HELP to toggle Japanese input.
 
 HELP also toggles the resident console FEP. In MPX68K, set System → Key
 Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).

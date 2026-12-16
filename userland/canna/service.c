@@ -156,7 +156,7 @@ static void rejected(void){(void)_dos_write(2,"\a",1);}
 static void feed(unsigned raw,unsigned modifiers)
 {
     unsigned key=raw&255,scan=(raw>>8)&255;
-    if(fep_toggle_key(raw)){ /* Ctrl+backslash or HELP; never Right. */
+    if(fep_toggle_key(raw,modifiers)){ /* Ctrl+Space, Ctrl+backslash or HELP; never Right. */
         if(on&&!fcan_compose_empty(&preedit)&&confirm()<0){rejected();return;}
         on=!on;draw();return;
     }
@@ -334,5 +334,5 @@ int fcan_service_command(int argc,char **argv)
         }
         _dos_change_pr();
     }
-    puts("CANNA FEP installed - HELP or Ctrl+backslash toggles Japanese input");return 0;
+    puts("CANNA FEP installed - Ctrl+Space, HELP or Ctrl+backslash toggles Japanese input");return 0;
 }

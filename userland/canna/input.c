@@ -95,7 +95,7 @@ static void help(void)
     puts("Without romaji: interactive candidate selection; :q ends input.");
     puts("Default dictionary home: A:\\SHARE\\IME. Output files must not exist.");
     puts("CANNA --install | --status | --remove: console FEP (CONFIG.SYS PROCESS required).");
-    puts("FEP: HELP or Ctrl+backslash on/off, Space candidates, Enter confirm, Esc cancel.");
+    puts("FEP: Ctrl+Space, HELP or Ctrl+backslash on/off, Space candidates, Enter confirm, Esc cancel.");
     puts("No learning updates.");
 }
 int main(int argc,char **argv)

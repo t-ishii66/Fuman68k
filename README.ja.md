@@ -107,7 +107,7 @@ A:\BIN\CANNA.X --install
 `Ctrl+\`（JISキーボードでは`Ctrl+¥`）で日本語入力を切り替えます。
 HELPキーでも切り替えられます。MPX68KではSystem → Key Remapping → F11 → Helpに設定し、
 F11（必要ならFn+F11）を押します。FEP常駐中はHELPを切替用に予約します。
-Ctrl+Spaceには対応していません。ローマ字を入力し、Spaceで変換・次候補、Enterで確定します。
+Ctrl+Spaceでも切り替えられます。ローマ字を入力し、Spaceで変換・次候補、Enterで確定します。
 確定のEnterは改行を送りません。もう一度Enterを押すと行を送信します。
 Escは候補から読みに戻り、次のEscで読みを取り消します。
 未確定文字が空ならFEPをOFFにしてEscをアプリケーションへ渡します。

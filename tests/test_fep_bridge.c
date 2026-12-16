@@ -63,8 +63,11 @@ int main(void)
 {
     unsigned i;
     static const unsigned char legacy[4]={0,0,0,0};
-    assert(fep_toggle_key(0x0e1c) && fep_toggle_key(0x5400));
-    assert(!fep_toggle_key(0x0e5c) && !fep_toggle_key(0x3d1c) && !fep_toggle_key(0x6300));
+    assert(fep_toggle_key(0x0e1c,0) && fep_toggle_key(0x5400,0));
+    assert(!fep_toggle_key(0x0e5c,0) && !fep_toggle_key(0x3d1c,0) && !fep_toggle_key(0x6300,0));
+    assert(fep_toggle_key(0x3500,0) && fep_toggle_key(0x3520,2));
+    assert(!fep_toggle_key(0x3520,0) && !fep_toggle_key(0x3520,1));
+    assert(!fep_toggle_key(0x3d1c,2) && !fep_toggle_key(0x0e5c,0));
     assert(sizeof(channel)==2868 && sizeof(request)==24);
     assert(dos_fep_control(legacy)==-1);
     request.version=FEP_VERSION;request.operation=FEP_QUERY;

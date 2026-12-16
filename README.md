@@ -108,8 +108,8 @@ A:\BIN\CANNA.X --install
 ```
 
 Installation returns to SHELL. `A:\BIN\CANNA.X --status` reports installation.
-Press `Ctrl+\` (`Ctrl+¥` on a JIS keyboard) to toggle Japanese input; Ctrl+Space
-is not supported. Type romaji, press Space to convert or cycle candidates, then
+Press `Ctrl+\` (`Ctrl+¥` on a JIS keyboard) to toggle Japanese input. Ctrl+Space also toggles it.
+Type romaji, press Space to convert or cycle candidates, then
 Enter to commit. Enter commits without a newline; a subsequent Enter submits
 the line. Esc returns candidates to reading, then cancels reading; with empty
 preedit it turns the FEP off and passes Esc to the application.

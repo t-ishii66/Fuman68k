@@ -232,7 +232,7 @@ static int console_read_key(int blocking)
             raw=(unsigned)console_getkey();scan=(raw>>8)&255U;
             if(!(raw&255U)) {
                 unsigned shift=(scan>=0x63&&scan<=0x6c)?(unsigned)console_control_iocs(2,0,0,0):0;
-                if(!(console_fep_attached() && fep_toggle_key(raw)) &&
+                if(!(console_fep_attached() && fep_toggle_key(raw,shift)) &&
                    function_queue_start(&function_input,raw,shift,function_key_definitions))continue;
             }
         }

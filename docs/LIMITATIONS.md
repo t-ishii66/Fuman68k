@@ -12,8 +12,8 @@ application interfaces. Full Human68k application compatibility is not guarantee
   been tested for short text on MC68000 with 2 MiB and 12 MiB. Larger sessions need
   additional free memory. Its Vim compatibility
   target is the current native Vim3 build (277,386 bytes). It requires PROCESS
-  scheduling and a writable dictionary copy. Ctrl+Space is unsupported; use
-  Ctrl+backslash (Ctrl+¥ on JIS). Switching foreground DOS input ownership resets it to off, and
+  scheduling and a writable dictionary copy. Ctrl+Space, HELP and Ctrl+backslash
+  (Ctrl+¥ on JIS) toggle input. Switching foreground DOS input ownership resets it to off, and
   removal with `CANNA --remove` discards pending input. Direct IOCS input, Human68k-standard KNJCTRL/FEP
   control, FX-WINDOW integration and learning are not implemented. See [Canna](canna.md).
 - General HDD filesystem write/create support is incomplete.

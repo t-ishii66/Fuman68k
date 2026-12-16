@@ -35,9 +35,11 @@ struct fep_shared {
  * publication. Counters wrap modulo 2^32; occupancy must never exceed capacity.
  * No DOS call or task yield is permitted during a queue publication. */
 /* HELP is reserved while the optional FEP is attached. It works on hosts
- * that cannot forward Control; a plain Yen or Right cursor never toggles. */
-static inline int fep_toggle_key(unsigned raw)
-{return raw==0x0e1cU || raw==0x5400U;}
+ * that cannot forward Control. Ctrl+Space is either a Space-scan NUL or
+ * Space with B_SFTSNS CTRL (bit1). Plain Space/Yen/Right never toggle. */
+static inline int fep_toggle_key(unsigned raw,unsigned modifiers)
+{return raw==0x0e1cU || raw==0x5400U || raw==0x3500U ||
+        (raw==0x3520U && (modifiers&2U));}
 int dos_fep_control(const unsigned char *args);
 int fep_bridge_attached(void);
 void fep_bridge_foreground(unsigned process);
