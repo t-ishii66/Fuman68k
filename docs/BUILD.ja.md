@@ -52,7 +52,7 @@ ls -l build/fuman68k.xdf
 
 GitHubのソースアーカイブを取得した場合は、展開後のMakefileがあるディレクトリで`make`を実行してください。
 
-出力は`build/fuman68k.xdf`（1,261,568バイト）。Fuman68k、SHELL、`BIN/CANNA.X`、
+出力は`build/fuman68k.xdf`（1,261,568バイト）。Fuman68k、SHELL、`BIN/CANNA.X`、`BIN/KCONV.X`、
 Canna標準辞書、ライセンス文書が入ります。標準ビルドでは固定版Canna 3.8p1を取得し、
 SHA-256を検証してからMC68000コマンドと辞書を生成します。初回の取得にはネット接続が必要です。
 イメージの生成にはエミュレータやfirmwareは不要です。
@@ -98,6 +98,9 @@ SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)�
 `build/optional/canna/`へ置き、検証済みの生成物を次回のビルドで再利用します。
 更新前のコンポーネントは`build/optional/canna/previous/`に保存します。
 コンポーネント単位のビルドは[Cannaガイド](canna.md)、使い方は[README](../README.ja.md)を参照してください。
+標準ディスクには`BIN/KCONV.X`も入ります。同梱のUnicode対応表からオフラインでビルドできます。
+`WITH_KCONV=0`で除外し、独自PROGRAMのディスクへは`WITH_KCONV=1`で追加できます。
+詳細は[KCONV](kconv.md)を参照してください。
 
 `make WITH_CANNA=0`で、Cannaなしの小型対話用ディスクを生成できます。
 独自`PROGRAM=`を指定するディスクは既定でCannaを含みません。

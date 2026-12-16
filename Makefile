@@ -56,6 +56,15 @@ else ifneq ($(WITH_CANNA),0)
 $(error WITH_CANNA must be 0 or 1)
 endif
 
+# Standard interactive disks include the small, offline-buildable text converter.
+WITH_KCONV ?= $(if $(filter build/SHELL.X,$(PROGRAM)),1,0)
+ifeq ($(WITH_KCONV),1)
+IMAGE_EXTRAS += build/kconv/package/KCINFO.TXT
+IMAGE_TREE += --tree build/kconv/package
+else ifneq ($(WITH_KCONV),0)
+$(error WITH_KCONV must be 0 or 1)
+endif
+
 .PHONY: FORCE_CANNA_PACKAGE FORCE_IMAGE
 FORCE_CANNA_PACKAGE:
 FORCE_IMAGE:
@@ -63,7 +72,7 @@ FORCE_IMAGE:
 $(CANNA_PACKAGE): FORCE_CANNA_PACKAGE $(wildcard userland/canna/*) tools/optional/canna.py tools/optional/canna_dictionary.py $(wildcard LICENSES/*.txt) LICENSE Makefile
 	$(TOOL) python3 -B tools/optional/canna.py ensure --host-cc "$(CANNA_HOST_CC)"
 
-$(OUTPUT): build/boot.bin build/loader.bin $(PROGRAM) tools/mkxdf128.py tools/fatjournal.py tools/fattree.py $(IMAGE_EXTRAS) Makefile FORCE_IMAGE
+$(OUTPUT): build/boot.bin build/loader.bin $(PROGRAM) tools/mkxdf128.py tools/fatjournal.py tools/fattree.py tools/image_tree.py $(IMAGE_EXTRAS) Makefile FORCE_IMAGE
 	python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin $(PROGRAM) $@ $(ROOT_ENTRY_FLAGS) $(IMAGE_TREE)
 
 build/SHELL.X: $(SHELL_SOURCES) Makefile
@@ -99,7 +108,7 @@ test-tools:
 	python3 -B tests/test_canna_optional.py
 
 clean:
-	rm -f build/boot.o build/boot.elf build/boot.bin build/loader.bin build/loader.elf build/loader.symbols build/loader.sections build/SHELL.X build/SHELL.X.elf build/SHELL.map
+	rm -f build/boot.o build/boot.elf build/boot.bin build/loader.bin build/loader.elf build/loader.symbols build/loader.sections build/SHELL.X build/SHELL.X.elf build/SHELL.map build/KCONV.X build/KCONV.X.elf build/KCONV.map
 	rm -f build/*.o build/tests/test_tasks build/tests/test_task_memory build/tests/test_parse build/tests/test_standard_io build/tests/test_environment build/tests/test_shell build/tests/test_ls build/tests/test_echo build/tests/test_script
 # OUTPUT can name an external artifact; clean intentionally never deletes it.
 
@@ -212,3 +221,20 @@ test-canna-text:
 	mkdir -p build/tests
 	$(HOST_CC) $(HOST_TEST_FLAGS) userland/canna/text.c tests/test_canna_text.c -o build/tests/test_canna_text
 	./build/tests/test_canna_text
+
+# Original strict Shift-JIS / EUC-JP / UTF-8 file converter.
+build/KCONV.X: $(wildcard userland/kconv/*.c) $(wildcard userland/kconv/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os -funsigned-char -ffunction-sections -fdata-sections -Wall -Wextra -Werror userland/kconv/main.c userland/kconv/codec.c -Wl,--gc-sections,-Map=build/KCONV.map -o $@
+.PHONY: FORCE_KCONV_PACKAGE test-kconv
+FORCE_KCONV_PACKAGE:
+build/kconv/package/KCINFO.TXT: FORCE_KCONV_PACKAGE build/KCONV.X tools/kconv_package.py $(wildcard LICENSES/*.txt) LICENSE
+	python3 -B tools/kconv_package.py
+test-kconv:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Iuserland/kconv userland/kconv/codec.c tests/test_kconv_codec.c -o build/tests/test_kconv_codec
+	./build/tests/test_kconv_codec
+	HOST_CC="$(HOST_CC)" python3 -B tests/test_kconv_tables.py
+	HOST_CC="$(HOST_CC)" python3 -B tests/test_kconv_cli.py
+	python3 -B tests/test_image_tree.py
+test: test-kconv

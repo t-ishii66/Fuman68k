@@ -37,7 +37,7 @@ The guide uses elf2x68k SDK **20260602** (GCC 13.4.0, binutils 2.44,
 Newlib 4.5.0.20241231). Host tests are optional and require additional packages.
 
 The output is `build/fuman68k.xdf`, an original 2HD floppy image containing
-Fuman68k, SHELL 0.7.0, `BIN/CANNA.X`, standard Japanese conversion dictionaries
+Fuman68k, SHELL 0.7.0, `BIN/CANNA.X`, `BIN/KCONV.X`, standard Japanese conversion dictionaries
 and their license notices. These fit on one 1,261,568-byte XDF.
 No Human68k system disk, ROM, emulator, or parent
 repository is required to compile/package it. An emulator needs separately
@@ -114,6 +114,20 @@ dictionaries and required license notices fit on the same standard XDF.
 No CONFIG.SYS driver registration is needed. This is standalone Japanese text
 entry and saving; it does not provide direct input to Vim, SHELL or other apps.
 Learning is currently disabled. See the [Canna guide](docs/canna.md).
+
+## File encoding conversion
+
+`A:\BIN\KCONV.X` converts Shift-JIS, EUC-JP and UTF-8 file contents:
+
+```text
+A:\BIN\KCONV.X -f sjis -t utf8 B:\EDIT.TXT B:\UTF8.TXT
+A:\BIN\KCONV.X -f utf8 -t sjis B:\UTF8.TXT B:\EDIT2.TXT
+```
+
+Specify `sjis`, `euc` or `utf8` for each encoding. OUTPUT must be a new file;
+invalid or unrepresentable characters are errors. The input, line endings and
+half-width kana are preserved; an initial UTF-8 BOM is removed. Use a separate
+work disk for text files. See [coverage, licenses and details](docs/kconv.md).
 
 ## Scope
 

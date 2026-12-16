@@ -59,7 +59,7 @@ If you downloaded a GitHub source archive instead, extract it and run `make`
 in the directory containing its Makefile.
 
 The output is `build/fuman68k.xdf` (1,261,568 bytes), containing Fuman68k, SHELL,
-`BIN/CANNA.X`, standard Canna dictionaries and license notices. The standard
+`BIN/CANNA.X`, `BIN/KCONV.X`, standard Canna dictionaries and license notices. The standard
 build fetches pinned Canna 3.8p1 source and checks its SHA-256 before building
 the MC68000 command and host-generated dictionaries. Network access is needed
 for the initial Canna download. No Python packages from pip are required.
@@ -98,6 +98,9 @@ files stay in ignored `build/optional/canna/`; they are not vendored in Git.
 Verified outputs are reused on subsequent builds. Superseded component builds
 are retained under `build/optional/canna/previous/`. See the [Canna guide](canna.md)
 for component builds and [README](../README.md) for use.
+The standard image also includes `BIN/KCONV.X`; its checked-in Unicode mapping
+header builds offline. Use `WITH_KCONV=0` to omit it, or `WITH_KCONV=1` to include
+it in a custom-program image. See [KCONV](kconv.md).
 
 `make WITH_CANNA=0` builds a smaller interactive image. Custom `PROGRAM=` images
 omit Canna by default; `WITH_CANNA=1` includes it if the complete tree fits.

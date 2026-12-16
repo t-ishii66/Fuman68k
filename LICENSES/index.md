@@ -21,5 +21,8 @@ and [Pubdic+](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/p
 These filenames refer to the generated disk; upstream sources are fetched at
 build time rather than vendored into this repository.
 
+KCONV's derived JIS character mappings retain [Unicode License V3](Unicode-3.txt),
+included in the standard image as `LICENSES/UNICODE.TXT`.
+
 See [license boundaries and external components](../THIRD_PARTY.md) for
 which components are used by the build and how their notices apply.

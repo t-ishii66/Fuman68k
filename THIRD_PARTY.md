@@ -26,6 +26,12 @@ The GPL canuum frontend and zipcode generation tools are not used by this build.
 Canna's name and NEC/contributor names do not imply endorsement. Original
 copyright, permission and warranty notices are included with generated files.
 
+The standard image also includes the original KCONV converter. Its derived
+JIS0208/JIS0212 mapping data retains [Unicode License V3](LICENSES/Unicode-3.txt),
+also included as `LICENSES/UNICODE.TXT` in the disk image. Mapping corrections and
+upstream hashes are recorded in the generated header; see [KCONV](docs/kconv.md).
+The data's license is separate from the converter's MIT license.
+
 SDK source and release: https://github.com/yunkya2/elf2x68k/tree/20260602
 The original compiler/SDK archive is not redistributed in this repository.
 Generated binaries should be distributed together with applicable notices.

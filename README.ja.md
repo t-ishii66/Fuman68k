@@ -34,7 +34,7 @@ MAME上でのFuman68k 0.01の起動画面（MC68000、10MHz、RAM 12MiB）。
 SDKはelf2x68k **20260602**（GCC 13.4.0、binutils 2.44、Newlib 4.5.0.20241231）を使います。
 ホスト側テストは任意で、追加パッケージが必要です。
 
-生成される`build/fuman68k.xdf`には、Fuman68k、SHELL 0.7.0、`BIN/CANNA.X`、
+生成される`build/fuman68k.xdf`には、Fuman68k、SHELL 0.7.0、`BIN/CANNA.X`、`BIN/KCONV.X`、
 標準の日本語変換辞書とライセンス文書が入ります。
 これらは1,261,568バイトのXDF 1枚に収まります。
 ビルドにHuman68kのシステムディスク、ROM、エミュレーター、親リポジトリは不要です。
@@ -109,6 +109,20 @@ Cannaの標準辞書データは約715KiBです。
 CONFIG.SYSへのドライバ登録は不要です。
 現段階では単体で日本語を入力・保存する機能で、VimやSHELLなどへの直接入力には対応していません。
 学習機能は現在無効です。詳細は[Cannaガイド](docs/canna.md)を参照してください。
+
+## ファイルの文字コード変換
+
+`A:\BIN\KCONV.X`で、Shift-JIS・EUC-JP・UTF-8の内容を相互変換できます。
+
+```text
+A:\BIN\KCONV.X -f sjis -t utf8 B:\EDIT.TXT B:\UTF8.TXT
+A:\BIN\KCONV.X -f utf8 -t sjis B:\UTF8.TXT B:\EDIT2.TXT
+```
+
+各文字コードには`sjis`、`euc`、`utf8`を明示します。出力先は新しいファイルに限り、
+不正な入力や変換先で表せない文字はエラーにします。入力、改行、半角カナは保持し、
+先頭のUTF-8 BOMは除去します。作業用のテキストは別のディスクへ置いてください。
+[対応範囲・ライセンス・詳細](docs/kconv.md)も参照してください。
 
 ## 対象範囲
 
