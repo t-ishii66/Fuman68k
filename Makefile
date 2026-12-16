@@ -77,6 +77,7 @@ test-shell:
 
 test-tools:
 	python3 -B tests/test_public_build.py
+	python3 -B tests/test_canna_optional.py
 
 clean:
 	rm -f build/boot.o build/boot.elf build/boot.bin build/loader.bin build/loader.elf build/loader.symbols build/loader.sections build/SHELL.X build/SHELL.X.elf build/SHELL.map
