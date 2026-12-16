@@ -13,6 +13,19 @@ and compiler support. The original notices are retained in LICENSES/:
 | Newlib | 4.5.0.20241231 | [component notices](LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt) |
 | GCC runtime/support, where linked | 13.4.0 | [GPLv3](LICENSES/GCC-13.4.0-COPYING3.txt), [Runtime Library Exception 3.1](LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt) |
 
+The standard interactive disk also includes Canna 3.8p1 and the standard
+Pubdic+ dictionaries. Their source is fetched from the official pinned release
+at build time; generated files retain their own conditions:
+
+| Component | Notices in the disk image | Upstream conditions |
+| --- | --- | --- |
+| Canna local engine | `LICENSES/CANNA.TXT` | [Canna Project/NEC permission](https://github.com/canna-input/canna/blob/release-3.8p1/COPYRIGHT) |
+| Pubdic+ dictionaries | `LICENSES/PUBDIC.TXT` | [Pubdic+ permission](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT) |
+
+The GPL canuum frontend and zipcode generation tools are not used by this build.
+Canna's name and NEC/contributor names do not imply endorsement. Original
+copyright, permission and warranty notices are included with generated files.
+
 SDK source and release: https://github.com/yunkya2/elf2x68k/tree/20260602
 The original compiler/SDK archive is not redistributed in this repository.
 Generated binaries should be distributed together with applicable notices.

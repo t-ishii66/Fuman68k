@@ -14,7 +14,7 @@ On Ubuntu, install these packages with an administrator account:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git make python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+sudo apt-get install -y git make build-essential python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
 ```
 
 Python 3.10 or later is required. No Python packages from pip are needed.
@@ -58,7 +58,11 @@ ls -l build/fuman68k.xdf
 If you downloaded a GitHub source archive instead, extract it and run `make`
 in the directory containing its Makefile.
 
-The output is `build/fuman68k.xdf` (1,261,568 bytes), containing Fuman68k and SHELL.
+The output is `build/fuman68k.xdf` (1,261,568 bytes), containing Fuman68k, SHELL,
+`BIN/CANNA.X`, standard Canna dictionaries and license notices. The standard
+build fetches pinned Canna 3.8p1 source and checks its SHA-256 before building
+the MC68000 command and host-generated dictionaries. Network access is needed
+for the initial Canna download. No Python packages from pip are required.
 No emulator or firmware is needed to produce it. To boot it, mount the XDF as
 floppy drive 0 in an X68000 emulator; obtain any required firmware separately
 under its own terms. Building an image does not establish application compatibility.
@@ -86,6 +90,18 @@ and that executable. See [license boundaries](../THIRD_PARTY.md).
 
 `make clean` removes local intermediates, not an externally specified OUTPUT.
 `TOOL` is an optional execution prefix and defaults to empty.
+
+## Canna integration
+
+The standard interactive image includes Canna. Its upstream source and generated
+files stay in ignored `build/optional/canna/`; they are not vendored in Git.
+Verified outputs are reused on subsequent builds. Superseded component builds
+are retained under `build/optional/canna/previous/`. See the [Canna guide](canna.md)
+for component builds and [README](../README.md) for use.
+
+`make WITH_CANNA=0` builds a smaller interactive image. Custom `PROGRAM=` images
+omit Canna by default; `WITH_CANNA=1` includes it if the complete tree fits.
+The packager checks capacity before replacing an existing output image.
 
 ## Troubleshooting
 

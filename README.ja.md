@@ -7,40 +7,52 @@ lang: ja
 
 # Fuman68k 0.01（開発中）
 
-Free Disk Operating System inspired by Human68k。
-Human68kの公開DOS ABIとの互換を目指す独立実装OSです。完全互換版ではありません。
-
-<!-- SEO intro added by setup-github-pages; review and adjust -->
+**Free Disk Operating System inspired by Human68k**。X680x0 / X68000Z向けの、
+Human68k公開DOS ABIとの互換を目指す独立実装OSです。
+開発初期の版であり、完全互換版ではありません。
 
 Human68kのシステムディスクを使わずに**X68000用の自作プログラムを起動**したい人や、
 **Human68k互換のDOS**を**MC68000**向けにどう実装するかを知りたい人向けのOSです。
-ソースには、カーネル、**DOSコール**、**CONFIG.SYS**によるデバイスドライバの組み込み、
-単体の**シェル**、**MAME**で起動できる**XDF**フロッピーディスクイメージの作成ツールが含まれます。
-
-<!-- /SEO intro -->
+ソースにはカーネル、**DOSコール**、**CONFIG.SYS**によるデバイスドライバの組込み、
+単体の**シェル**、**MAME**で起動できる**XDF**フロッピーディスクイメージ作成ツールが含まれます。
 
 **Fuman68kは開発中です。ご利用は自己責任でお願いします。**
 不具合により、動作停止、データ消失、ディスクイメージの破損が起きる可能性があります。
 データをバックアップし、ディスクイメージのコピーを使ってください。
 本ソフトウェアは無保証で提供します。詳細は[LICENSE](LICENSE)を参照してください。
 
-![Fuman68k 0.01 startup screen](docs/images/boot.png)
+![Fuman68k 0.01起動画面](docs/images/boot.png)
 
 MAME上でのFuman68k 0.01の起動画面（MC68000、10MHz、RAM 12MiB）。
 
-自作OS・SHELL・ツールは[MIT](LICENSE)。SHELLへリンクするSDK runtimeは
-[元の条件](THIRD_PARTY.md)を維持します。
+## ビルド
 
 ビルド対象環境は **Ubuntu 24.04 LTS／x86_64（amd64）** です。Dockerは不要です。
-この版では、他のOSやCPUアーキテクチャ向けのビルド手順は提供していません。
-パッケージ導入・SDK取得・ビルドの全手順は[日本語ビルドガイド](docs/BUILD.ja.md)にあります。
-Python3.10以降とelf2x68k SDK20260602をPATHへ用意して`make`すると、
-`build/fuman68k.xdf`を生成します。ホスト側テストは任意で、追加パッケージが必要です。
-導入・実行方法はビルドガイドを参照してください。
-他のsampleやHuman68k媒体・ROMをビルド入力には使いません。実行用firmwareは別途必要です。
+必要パッケージとSDKの導入、ソース取得、ディスク生成の全手順は
+[ビルドガイド](docs/BUILD.ja.md)（[English](docs/BUILD.md)）を参照してください。
 
-同梱するのはOS・SHELL 0.7・ビルドツール・テストです。GCC/Vim等のアプリ、
-SX-WINDOW、Human68k、ROMは含みません。
+SDKはelf2x68k **20260602**（GCC 13.4.0、binutils 2.44、Newlib 4.5.0.20241231）を使います。
+ホスト側テストは任意で、追加パッケージが必要です。
+
+生成される`build/fuman68k.xdf`には、Fuman68k、SHELL 0.7.0、`BIN/CANNA.X`、
+標準の日本語変換辞書とライセンス文書が入ります。
+これらは1,261,568バイトのXDF 1枚に収まります。
+ビルドにHuman68kのシステムディスク、ROM、エミュレーター、親リポジトリは不要です。
+実行用のfirmwareは別途取得してください。詳細は[ビルドガイド](docs/BUILD.ja.md)を参照してください。
+
+SDKと固定版Cannaソースは外部のビルド依存です。
+標準ビルドはCannaを公式リリースから取得し、チェックサムを検証します。
+この版では、他のOSやCPUアーキテクチャ向けのビルド手順は提供していません。
+
+## 自作アプリの起動ディスクを作る
+
+```sh
+make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
+```
+
+MC68000対応のHuman68k HU形式`.X`を、ASCIIの8.3ファイル名で用意してください。
+独自のディスク作成ツールで、現在のFumanカーネルと実行ファイルを格納します。
+アプリ自体のライセンスは別です。[ライセンスの区分](THIRD_PARTY.md)を参照してください。
 
 ## 起動設定
 
@@ -54,16 +66,51 @@ DEVICE=MYDRV.SYS
 
 ドライバ本体もディスクに置いてください。`MYDRV.SYS`は説明用の名前で、同梱していません。
 必要な引数は、ドライバの説明に従ってファイル名の後ろへ記述します。
-現在のDEVICE読込はHuman68kのHU形式のドライバに対応し、raw形式には対応していません。
+現在のDEVICE読込みはHuman68kのHU形式に対応し、raw形式には対応していません。
 すべてのHuman68k用ドライバやCONFIG.SYSの全指定の互換性を保証するものではありません。
 ドライバを組み込まない場合は、CONFIG.SYSを置く必要はありません。
 
 対話SHELLの起動時には、存在する場合に`A:\AUTOEXEC.SH`を実行します。
-通常のスクリプトと同じ文法で、設定はその後の対話操作へ引き継ぎます。
+SHELLスクリプトの文法を使い、PATH、環境変数、作業ディレクトリの変更はプロンプトへ引き継ぎます。
+具体例とディスクへの格納方法は[SHELLの使い方](docs/shell.md)を参照してください。
 CONFIG.SYSのドライバ初期化は、この起動スクリプトより前に行います。
 `PROCESS=8 2 1`で、公開タスクDOSコールを使うバックグラウンド処理を有効にできます。
 [設定方法と制限](docs/tasks.md)を参照してください。
-具体例とディスクへの格納方法は[SHELLの使い方](docs/shell.md)を参照してください。
 
-詳細は[英語README](README.md)、[ビルド方法](docs/BUILD.md)、
-[SHELLの使い方](docs/shell.md)、[制約](docs/LIMITATIONS.md)を参照してください。
+## 日本語入力
+
+標準ディスクには`A:\BIN\CANNA.X`が入っています。SHELLから次のように起動します。
+
+```text
+A:\BIN\CANNA.X
+```
+
+`nihongo`などをローマ字で入力し、候補番号を選んでEnterを押します。
+文章を文節ごとに変換することもできます。`n`/`p`で候補ページを移動し、`q`でその行を取り消します。
+ローマ字入力待ちで`:q`を入力すると終了します。
+確定した文章をShift-JISで保存する場合は、まだ存在しないファイル名を指定します。
+
+```text
+A:\BIN\CANNA.X -o JAPAN.TXT
+```
+
+Cannaの標準辞書データは約715KiBです。
+コマンド、OS、SHELL、辞書、必要なライセンス文書を同じ標準XDFに格納できます。
+CONFIG.SYSへのドライバ登録は不要です。
+現段階では単体で日本語を入力・保存する機能で、VimやSHELLなどへの直接入力には対応していません。
+学習機能は現在無効です。詳細は[Cannaガイド](docs/canna.md)を参照してください。
+
+## 対象範囲
+
+ソースにはOS、単体SHELL、Canna接続部分、独自のディスク作成ツールとホスト側テストが含まれます。
+SHELLは基本コマンドと、変数・引数・if/for・終了状態を扱う限定的なスクリプトに対応します。
+[SHELLの使い方](docs/shell.md)と[現在の制約](docs/LIMITATIONS.md)を参照してください。
+
+GCC、make、Vim、MicroPython、SX-WINDOW、Human68k、firmwareは**同梱していません**。
+
+## ライセンス
+
+独自のFuman68k OS、SHELL、ツールは**MIT**です。[LICENSE](LICENSE)を参照してください。
+Canna、Pubdic+辞書、外部SDKのruntimeは元のライセンスを維持します。
+[THIRD_PARTY.md](THIRD_PARTY.md)と[ライセンス文書一覧](LICENSES/index.md)を参照してください。
+本プロジェクトはシャープやHuman68kの権利者との提携・推奨を示すものではありません。

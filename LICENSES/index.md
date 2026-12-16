@@ -14,5 +14,12 @@ External SDK components retain their own license terms:
 | GCC 13.4.0 runtime and support | [GPLv3](GCC-13.4.0-COPYING3.txt) |
 | GCC runtime exception | [Runtime Library Exception 3.1](GCC-13.4.0-COPYING.RUNTIME.txt) |
 
+The standard disk additionally includes Canna and Pubdic+ notices as
+`LICENSES/CANNA.TXT` and `LICENSES/PUBDIC.TXT`. Their upstream text is available
+from [Canna](https://github.com/canna-input/canna/blob/release-3.8p1/COPYRIGHT)
+and [Pubdic+](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT).
+These filenames refer to the generated disk; upstream sources are fetched at
+build time rather than vendored into this repository.
+
 See [license boundaries and external components](../THIRD_PARTY.md) for
 which components are used by the build and how their notices apply.
