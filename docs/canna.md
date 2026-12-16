@@ -1,5 +1,7 @@
 # Canna conversion and experimental console FEP
 
+[日本語](canna.ja.md)
+
 `CANNA.X` converts romaji into Japanese using Canna's local engine and standard
 Pubdic+ dictionaries. It can select candidates by clause and save confirmed text
 as Shift-JIS. It provides a standalone converter and an experimental resident

@@ -97,7 +97,7 @@ SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)�
 標準の対話用ディスクにはCannaが入ります。上流ソースと生成物はGit管理外の
 `build/optional/canna/`へ置き、検証済みの生成物を次回のビルドで再利用します。
 更新前のコンポーネントは`build/optional/canna/previous/`に保存します。
-コンポーネント単位のビルドは[Cannaガイド](canna.md)、使い方は[README](../README.ja.md)を参照してください。
+コンポーネント単位のビルドは[Cannaガイド](canna.ja.md)、使い方は[README](../README.ja.md)を参照してください。
 
 `make WITH_CANNA=0`で、Cannaなしの小型対話用ディスクを生成できます。
 独自`PROGRAM=`を指定するディスクは既定でCannaを含みません。

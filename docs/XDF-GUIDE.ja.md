@@ -98,7 +98,7 @@ Cannaはコマンド／常駐サービスなので、`DEVICE=CANNA.X`とは書�
 `nihongo`を入力し、Spaceで変換、Enterで確定します。Vimでは先にInsertモードへ入り、
 Normalモードへ戻る前に日本語入力をOFFにします。Ctrl+円／バックスラッシュとHELPも代替として残っています。
 エミュレーターがControl+Spaceをゲストへ渡す必要があり、古いMPXではControlを渡せない場合があります。
-詳細は[Cannaの操作と制限](canna.md)。FEPが確定する文字コードはShift-JISです。
+詳細は[Cannaの操作と制限](canna.ja.md)。FEPが確定する文字コードはShift-JISです。
 
 ## 4. XDFを生成して起動する
 

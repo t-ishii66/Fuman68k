@@ -88,61 +88,15 @@ CONFIG.SYSのドライバ初期化は、この起動スクリプトより前に�
 
 ## 日本語入力
 
-標準ディスクには`A:\BIN\CANNA.X`と標準辞書が入っています。
-従来の単体変換コマンドも利用できます。
+標準ディスクにはCannaの変換コマンドと辞書が入ります。
+試験的な常駐FEPを有効にすると、SHELLや対応するVimで日本語入力を使えます。
+日本語ON/OFFの暫定的な基本操作は**Ctrl+Space**、確定文字の文字コードはShift-JISです。
+ディスクへの格納だけでは自動常駐せず、CONFIG.SYSのPROCESS指定と
+`CANNA.X --install`（AUTOEXEC.SHでの自動実行も可）が必要です。
 
-```text
-A:\BIN\CANNA.X
-A:\BIN\CANNA.X -o JAPAN.TXT
-```
-
-`nihongo`などをローマ字で入力し、候補番号で選択します。`:q`で終了します。
-出力先は新しいファイルに限り、確定した文章をShift-JISで保存します。
-
-**試験的なDOSコンソールFEP**を常駐させ、SHELLやアプリケーションの入力にも使えます。
-`A:\CONFIG.SYS`を次の内容にして再起動します。
-
-```text
-PROCESS=8 2 1
-```
-
-SHELLから次を実行するか、同じ1行を`A:\AUTOEXEC.SH`へ追加します。
-
-```text
-A:\BIN\CANNA.X --install
-```
-
-組込み後はSHELLへ戻ります。`A:\BIN\CANNA.X --status`で常駐状態を確認できます。
-日本語ON/OFFは、暫定的な基本操作として**Ctrl+Space**を使います。
-`Ctrl+\`（JISキーボードでは`Ctrl+¥`）も代替として使えます。
-HELPキーでも切り替えられます。MPX68KではSystem → Key Remapping → F11 → Helpに設定し、
-F11（必要ならFn+F11）を押します。FEP常駐中はHELPを切替用に予約します。
-ローマ字を入力し、Spaceで変換・次候補、Enterで確定します。
-確定のEnterは改行を送りません。もう一度Enterを押すと行を送信します。
-Escは候補から読みに戻り、次のEscで読みを取り消します。
-未確定文字が空ならFEPをOFFにしてEscをアプリケーションへ渡します。
-
-現在のX68000用Vim3では、**日本語を入力する前に**`:set kt=1`を実行し、
-Shift-JISの処理を初期化してください。8.3形式のディスクでは
-`:set nobackup nowritebackup`で非対応のバックアップ名を使わないようにできます。
-`AUTOEXEC.SH`へ次の行を追加すれば、これらの設定を起動時に指定できます。
-
-```sh
-export VIMINIT='set kt=1 nobackup nowritebackup'
-```
-
-VimではInsertモードへ入ってからFEPをONにし、Normalモードへ戻る前にOFFにします。
-未確定文字が空の状態でEscを押しても、OFFにしてNormalモードへ戻れます。
-DOS入力の利用者が別の前景プロセスへ切り替わると、未確定文字をリセットし、OFFに戻します。
-SHELLへ戻って`A:\BIN\CANNA.X --remove`を実行すると常駐を解除できます。
-未確定・未配送の入力は破棄します。解除後は再起動せずに再導入できます。
-
-MC68000の2MiB・12MiB環境で、SHELLと現在のnative Vim3による短い日本語の入力・保存を試験しています。
-大きな文書の編集や他の常駐プログラムとの併用には、追加の空きメモリが必要です。
-Vimの互換対象は現在のnative Vim3ビルド（277,386bytes）に限り、任意のVim版を保証しません。
-IOCS直接入力、Human68k標準FEP制御、FX-WINDOW連携、学習には対応していません。
-標準辞書は約715KiBです。XDFの残容量はビルド内容によって変わり、作成時に表示します。
-詳細は[Cannaガイド](docs/canna.md)を参照してください。
+導入・操作・Vimの設定・単体変換・制限は[Cannaの日本語ガイド](docs/canna.ja.md)、
+Cannaあり／なしのXDF作成は[ツール入りXDFの手順](docs/XDF-GUIDE.ja.md)を参照してください。
+ライセンスは[Canna・辞書の条件](LICENSES/CANNA.md)にまとめています。
 
 ## 対象範囲
 
