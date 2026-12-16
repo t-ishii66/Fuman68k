@@ -115,3 +115,9 @@ script/argv buffer and inherited environment copy. Script text is fully loaded
 and its descriptor closed before commands run, leaving fd0 available for child
 stdin. Redirection is not supported. Standard descriptors are saved and restored
 around external execution.
+
+Current-directory `ls` accepts `-l`, `-F`, `-l -F` and `-lF` in the shell.
+`-l` shows DOS directory/read/write attributes, byte size and modification date/time;
+it does not invent Unix owners or permissions. `-F` appends `/` to directories
+and `*` to `.X`/`.R` executable names. Bare `ls` retains its directory `/` suffix.
+Other options and path operands require an external `LS.X` on the command path.

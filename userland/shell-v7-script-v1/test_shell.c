@@ -57,7 +57,7 @@ int main(void){
  reset();assert(shell_main(3,rawargs)==42&&!strcmp(lookedup,rawargs[2])&&strstr(lookedup,"Two/Words")&&strstr(lookedup,"/Keep"));}
  {char *ls[]={"SHELL.X","-c"," ls ",0};char *args[]={"SHELL.X","-c","ls -l",0};char *explicit[]={"SHELL.X","-c","A:\\BIN\\LS.X",0};
  reset();assert(shell_main(3,ls)==0&&exec_calls==0&&dups==0&&!output[0]);
- reset();assert(shell_main(3,args)==42&&exec_calls==2&&!strcmp(lookedup,"ls -l"));
+ reset();assert(shell_main(3,args)==0&&exec_calls==0);
  reset();assert(shell_main(3,explicit)==42&&exec_calls==2&&!strcmp(lookedup,"A:\\BIN\\LS.X"));}
  {char *pwd[]={"SHELL.X","-c","pwd",0};char *space[]={"SHELL.X","-c"," \tpwd \t",0};char *args[]={"SHELL.X","-c","pwd extra",0};
  reset();current_drive=1;cwd_value="WORK\\HELLO";assert(shell_main(3,pwd)==0&&!strcmp(output,"B:\\WORK\\HELLO\r\n")&&curdir_calls==1&&exec_calls==0&&opened==0);
