@@ -175,3 +175,7 @@ Canna uses the Canna Project/NEC permission terms; Pubdic+ dictionaries have
 their own terms. They are not relicensed under Fuman MIT. See the
 [Canna license summary and original terms](LICENSES/CANNA.md), including notices
 to retain when distributing a Canna-enabled XDF.
+
+For a guest C-development image with GCC.X, MAKE.X and Vim, see
+[the development recipe and Hello World](docs/DEVTOOLS.md), including
+[component licensing](LICENSES/DEVTOOLS.md). Tools are separately supplied.

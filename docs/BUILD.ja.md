@@ -109,3 +109,7 @@ SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)�
 [ツール入りXDFの作成手順](XDF-GUIDE.ja.md)でBIN・INCLUDE・LIBの配置、
 Cannaの格納と常駐の違い、Cannaなし構成、A/Bディスクの作成方法を説明しています。
 標準ビルドには外部LS.X・CAT.X・VIM.X・GCC・makeは入りません。
+
+GCC・make・Vimの具体的な配置、起動設定、同梱のHELLO.C・MAKEFILEを使う手順は
+[開発ツール入りXDF](DEVTOOLS.ja.md)を参照してください。
+配布時は[ツールごとのライセンス](../LICENSES/DEVTOOLS.md)も確認します。

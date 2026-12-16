@@ -167,3 +167,7 @@ Cannaを含む場合は、`LICENSES/CANNA.TXT`（Canna Project／NEC）と
 `LICENSES/PUBDIC.TXT`（辞書）を含むパッケージの通知文書を保持してください。
 Fuman独自の接続部分はMITですが、エンジン・辞書・リンクするruntimeにはそれぞれの条件があります。
 [条件の概要と原文](../LICENSES/CANNA.md)を参照してください。
+
+GCC・make・Vimの具体的な配置、起動設定、同梱のHELLO.C・MAKEFILEを使う手順は
+[開発ツール入りXDF](DEVTOOLS.ja.md)を参照してください。
+配布時は[ツールごとのライセンス](../LICENSES/DEVTOOLS.md)も確認します。

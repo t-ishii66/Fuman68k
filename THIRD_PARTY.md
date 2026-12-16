@@ -42,3 +42,5 @@ A game merely packaged as a separate executable with Fuman is not re-licensed
 under MIT by this repository; its author determines its license.
 
 [Canna and dictionary license summary / 日本語](LICENSES/CANNA.md) describes the included components, original notices and distribution conditions.
+
+Separately supplied guest GCC/make/Vim and supporting tools: [development-tool license summary / 日本語](LICENSES/DEVTOOLS.md).

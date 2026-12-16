@@ -25,3 +25,5 @@ See [license boundaries and external components](../THIRD_PARTY.md) for
 which components are used by the build and how their notices apply.
 
 [Canna and dictionary license summary / 日本語](CANNA.md) describes the included components, original notices and distribution conditions.
+
+Separately supplied guest GCC/make/Vim and supporting tools: [development-tool license summary / 日本語](DEVTOOLS.md).

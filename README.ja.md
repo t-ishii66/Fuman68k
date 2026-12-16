@@ -162,3 +162,7 @@ Canna、Pubdic+辞書、外部SDKのruntimeは元のライセンスを維持し�
 CannaはCanna Project／NECの許諾条項、Pubdic+辞書は独自の許諾条項に従います。
 FumanのMITへの変更は行いません。配布時に保持する表示と原文は
 [Canna・辞書のライセンス](LICENSES/CANNA.md)を参照してください。
+
+GCC.X・MAKE.X・Vimを使う構成とHello WorldのCソース・Makefileは
+[開発ツール入りXDFの手順](docs/DEVTOOLS.ja.md)、各componentの条件は
+[開発ツールのライセンス](LICENSES/DEVTOOLS.md)を参照してください。ツールは別途用意します。

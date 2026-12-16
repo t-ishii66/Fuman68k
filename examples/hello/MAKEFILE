@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# Guest GNU make; recipe lines start with a TAB.
+.SUFFIXES:
+MAKEFLAGS += -r
+
+CC = gcc
+CFLAGS = -O
+HDRDIR = B:/INCLUDE
+
+all: HELLO.X
+
+HELLO.X: HELLO.C MAKEFILE $(HDRDIR)/STDIO.H
+	$(CC) $(CFLAGS) -o $@ HELLO.C
