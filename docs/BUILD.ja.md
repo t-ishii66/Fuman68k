@@ -97,7 +97,7 @@ SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)�
 標準の対話用ディスクにはCannaが入ります。上流ソースと生成物はGit管理外の
 `build/optional/canna/`へ置き、検証済みの生成物を次回のビルドで再利用します。
 更新前のコンポーネントは`build/optional/canna/previous/`に保存します。
-コンポーネント単位のビルドは[Cannaガイド](canna.md)、使い方は[README](../README.ja.md)を参照してください。
+コンポーネント単位のビルドは[Cannaガイド](canna.ja.md)、使い方は[README](../README.ja.md)を参照してください。
 
 `make WITH_CANNA=0`で、Cannaなしの小型対話用ディスクを生成できます。
 独自`PROGRAM=`を指定するディスクは既定でCannaを含みません。
@@ -109,3 +109,7 @@ SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)�
 [ツール入りXDFの作成手順](XDF-GUIDE.ja.md)でBIN・INCLUDE・LIBの配置、
 Cannaの格納と常駐の違い、Cannaなし構成、A/Bディスクの作成方法を説明しています。
 標準ビルドには外部LS.X・CAT.X・VIM.X・GCC・makeは入りません。
+
+GCC・make・Vimの具体的な配置、起動設定、同梱のHELLO.C・MAKEFILEを使う手順は
+[開発ツール入りXDF](DEVTOOLS.ja.md)を参照してください。
+配布時は[ツールごとのライセンス](../LICENSES/DEVTOOLS.md)も確認します。

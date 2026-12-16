@@ -116,3 +116,7 @@ For SDK information, see the [upstream project](https://github.com/yunkya2/elf2x
 Follow [the tool-disk guide](XDF-GUIDE.md) for BIN/INCLUDE/LIB layout,
 Canna inclusion versus resident installation, no-Canna builds, and A/B recipes.
 A plain build does not include external LS.X, CAT.X, VIM.X, GCC or make.
+
+For concrete guest GCC/make/Vim placement, startup environment and the supplied
+HELLO.C/MAKEFILE example, follow [the development-tool recipe](DEVTOOLS.md).
+Read [the separate tool licenses](../LICENSES/DEVTOOLS.md) before redistribution.

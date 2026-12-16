@@ -175,3 +175,7 @@ Keep the complete Canna package notices, including `LICENSES/CANNA.TXT`
 (Canna Project/NEC) and `LICENSES/PUBDIC.TXT` (dictionary terms). Original Fuman
 integration is MIT; the engine, dictionaries and linked runtimes keep their own
 terms. See [the license summary and originals](../LICENSES/CANNA.md).
+
+For concrete guest GCC/make/Vim placement, startup environment and the supplied
+HELLO.C/MAKEFILE example, follow [the development-tool recipe](DEVTOOLS.md).
+Read [the separate tool licenses](../LICENSES/DEVTOOLS.md) before redistribution.
