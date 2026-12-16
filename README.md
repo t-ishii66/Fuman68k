@@ -26,6 +26,8 @@ of disk images. The software is provided without warranty; see [LICENSE](LICENSE
 
 Fuman68k 0.01 booting in MAME (MC68000, 10 MHz, 12 MiB RAM).
 
+This documentation describes the current development version. Future versions may change the implementation, specifications, controls or build procedures described here.
+
 ## Build
 
 The supported build environment is **Ubuntu 24.04 LTS, x86_64 (amd64)**.

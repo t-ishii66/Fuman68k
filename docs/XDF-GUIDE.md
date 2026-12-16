@@ -3,6 +3,8 @@
 [日本語](XDF-GUIDE.ja.md). Run host commands below on Ubuntu from the Fuman source
 folder, after [SDK setup](BUILD.md). Guest commands run inside Fuman.
 
+This documentation describes the current development version. Future versions may change the implementation, specifications, controls or build procedures described here.
+
 ## Choose a configuration
 
 | Build | SHELL.X | CANNA.X and dictionaries | External LS.X / VIM.X / development tools |
