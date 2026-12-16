@@ -98,6 +98,17 @@ To save confirmed text as Shift-JIS, use a new filename:
 A:\BIN\CANNA.X -o JAPAN.TXT
 ```
 
+To open Japanese text input automatically at boot, add this line to
+`A:\AUTOEXEC.SH`:
+
+```text
+A:\BIN\CANNA.X
+```
+
+The startup script waits while CANNA.X is running. Enter `:q` at the romaji
+prompt to exit CANNA.X, continue the remaining startup commands and reach the
+SHELL prompt. This automatically launches the standalone input command.
+
 Canna's standard dictionary data occupies about 715 KiB. The command, OS, shell,
 dictionaries and required license notices fit on the same standard XDF.
 No CONFIG.SYS driver registration is needed. This is standalone Japanese text
