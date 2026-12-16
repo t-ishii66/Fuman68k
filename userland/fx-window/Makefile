@@ -1,0 +1,60 @@
+# Original FX-WINDOW state foundation, MIT. Uses the common SDK.
+CC = m68k-xelf-gcc
+HOST_CC ?= cc
+OUTPUT ?= ../../build/fx-window
+.PHONY: help check test check-image
+.DEFAULT_GOAL := help
+help:
+	@echo 'make test HOST_CC=clang | make check | make check-image'
+check: $(OUTPUT)/FXTEST.X
+$(OUTPUT)/FXTEST.X: terminal.c terminal.h client.c client.h check.c ../../tests/fx_terminal_cases.h
+	mkdir -p $(OUTPUT)
+	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror terminal.c client.c check.c -Wl,-Map=$(OUTPUT)/FXTEST.map -o $@
+test:
+	mkdir -p $(OUTPUT)
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined terminal.c ../../tests/test_fx_terminal.c -o $(OUTPUT)/test_terminal
+	$(OUTPUT)/test_terminal
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined window.c ../../tests/test_fx_window.c -o $(OUTPUT)/test_window
+	$(OUTPUT)/test_window
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. terminal.c window.c draw.c ../../tests/test_fx_draw.c -o $(OUTPUT)/test_draw
+	$(OUTPUT)/test_draw
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. ime.c ../canna/compose.c ../canna/text.c ../../tests/test_fx_ime.c -o $(OUTPUT)/test_ime
+	$(OUTPUT)/test_ime
+check-image: check
+	$(MAKE) -C ../.. PROGRAM=build/fx-window/FXTEST.X WITH_CANNA=0 OUTPUT=build/fx-window/check.xdf
+
+.PHONY: all image
+all: $(OUTPUT)/FXWIN.X $(OUTPUT)/FXSRV.X
+FX_CANNA ?= 0
+ifneq ($(filter $(FX_CANNA),0 1),$(FX_CANNA))
+$(error FX_CANNA must be 0 or 1)
+endif
+CANNA_TARGET := ../../build/optional/canna/target
+IME_SOURCES := ime.c ../canna/compose.c ../canna/text.c
+ifeq ($(FX_CANNA),1)
+IME_FLAGS := -DFXIME_WITH_CANNA=1 -I$(CANNA_TARGET)/include -ffunction-sections -fdata-sections -Wl,--gc-sections
+IME_SOURCES += ../canna/files.c
+IME_LIBS := $(CANNA_TARGET)/libRK.a
+endif
+
+.PHONY: FORCE_FX
+FORCE_FX:
+$(OUTPUT)/FXSRV.X: FORCE_FX main.c client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
+	mkdir -p $(OUTPUT)
+	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(IME_FLAGS) main.c client.c terminal.c window.c platform.c draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
+$(OUTPUT)/FXWIN.X: launcher.c
+	mkdir -p $(OUTPUT)
+	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror launcher.c -o $@
+$(CANNA_TARGET)/libRK.a:
+	$(MAKE) -C ../.. build/optional/canna/package/MANIFEST.TXT
+image: all
+	$(MAKE) -C ../.. build/boot.bin build/loader.bin build/SHELL.X $(if $(filter 1,$(FX_CANNA)),build/optional/canna/package/MANIFEST.TXT)
+	mkdir -p $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN
+ifeq ($(FX_CANNA),1)
+	cp -R ../../build/optional/canna/package/SHARE ../../build/optional/canna/package/LICENSES $(OUTPUT)/tree-gui-$(FX_CANNA)/
+endif
+	cp ../../LICENSE $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSE
+	cp $(OUTPUT)/FXSRV.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/FXSRV.X
+	cp ../../build/SHELL.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/SHELL.X
+	printf 'PROCESS=8 2 10\r\n' > $(OUTPUT)/CONFIG.SYS
+	cd ../.. && python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin $(patsubst ../../%,%,$(OUTPUT))/FXWIN.X $(patsubst ../../%,%,$(OUTPUT))/fxwin.xdf --user-entry --file $(patsubst ../../%,%,$(OUTPUT))/CONFIG.SYS --tree $(patsubst ../../%,%,$(OUTPUT))/tree-gui-$(FX_CANNA)

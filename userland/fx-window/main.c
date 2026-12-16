@@ -1,0 +1,313 @@
+/* SPDX-License-Identifier: MIT
+ * Resident GUI/controller and two real DOS-EXEC shell workers. No shell emulation.
+ * KILL_PR destroys an owner group: only the detached, idle GUI calls it. */
+#include "client.h"
+#include "draw.h"
+#include "ime.h"
+#include "../../src/fep_bridge.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <malloc.h>
+#include <string.h>
+#include <x68k/dos.h>
+#include <x68k/iocs.h>
+#define WORKERS 2
+#define STACK_BYTES 32768
+#define GUI_NAME "FX-WINDOW"
+unsigned int _stack_size=16384;
+unsigned int _heap_size=262144;
+struct worker {
+ unsigned char usp[STACK_BYTES],ssp[STACK_BYTES];
+ struct dos_prcctrl mailbox;
+ unsigned char message[4];
+ volatile unsigned job,done;
+ volatile int result,lookup_result;
+ int id,closing;
+ unsigned session,generation;
+ fx_handle terminal;
+ fxw_handle window;
+};
+static struct worker workers[WORKERS] __attribute__((aligned(4)));
+static unsigned char gui_usp[STACK_BYTES] __attribute__((aligned(4)));
+static unsigned char gui_ssp[STACK_BYTES] __attribute__((aligned(4)));
+static unsigned char environment[4096] __attribute__((aligned(4)));
+static struct dos_prcctrl gui_mailbox;
+static unsigned char gui_message[4];
+static struct terminal_shared channel;
+static struct fx_system terminals;
+static struct fxw_manager windows;
+static struct fxd_display display;
+static struct fxp_platform platform;
+static int gui_id,setup_error,ime_open_result;
+static struct fxime ime;
+static struct fxime_result ime_result;
+static unsigned char ime_preedit[FXIME_BYTES];
+static char rendered_status[FXP_COLS*2+1],previous_status[FXP_COLS*2+1];
+static char status_line[FXP_COLS+1];
+static int status_dirty;
+static void status_result(const char *stage,int result)
+{
+ static const char hex[]="0123456789ABCDEF";
+ unsigned length=0,i;const char *prefix="FX-WINDOW: ";
+ while(*prefix)status_line[length++]=*prefix++;
+ while(*stage && length<FXP_COLS-17)status_line[length++]=*stage++;
+ memcpy(status_line+length," result=",8);length+=8;
+ for(i=0;i<8;++i)status_line[length++]=hex[((uint32_t)result>>(28-i*4))&15U];
+ status_line[length]=0;status_dirty=1;
+}
+static int self_id(void){struct dos_prcptr info;return _dos_get_pr(-2,&info);}
+static void wake(int id){if(id>0)(void)_dos_send_pr(gui_id,id,0xfffb,NULL,0);}
+static void park(void) __attribute__((noreturn));
+static void park(void){for(;;)(void)_dos_sleep_pr(1000);}
+static void shell_worker(unsigned index) __attribute__((noreturn));
+static void shell_worker(unsigned index)
+{
+ struct worker *w=&workers[index];
+ for(;;){
+  if(w->job){
+   char path[128]="A:\\BIN\\SHELL.X";
+   unsigned char command[258]={0};
+   int status=_dos_exec2(2,path,(const char *)command,(const char *)environment);
+   w->lookup_result=status;
+   if(status>=0)status=_dos_exec2(0,path,(const char *)command,(const char *)environment);
+   w->result=status;
+   __asm__ volatile("":::"memory");w->job=0;w->done=1;
+  }
+  (void)_dos_sleep_pr(100);
+ }
+}
+static void shell_zero(void) __attribute__((noreturn));
+static void shell_one(void) __attribute__((noreturn));
+static void shell_zero(void){shell_worker(0);}
+static void shell_one(void){shell_worker(1);}
+static int active(void)
+{unsigned i;int n=0;for(i=0;i<WORKERS;++i)if(workers[i].terminal)++n;return n;}
+static struct worker *focused(void)
+{
+ unsigned i;for(i=0;i<WORKERS;++i)if(workers[i].window==windows.focus && workers[i].terminal)return &workers[i];
+ return NULL;
+}
+static void next_terminal(void)
+{
+ struct worker *w=focused();unsigned start=w?(unsigned)(w-workers):WORKERS-1,i;
+ for(i=1;i<=WORKERS;++i){
+  struct worker *next=&workers[(start+i)%WORKERS];
+  if(next->terminal){(void)fxw_restore(&windows,next->window);(void)fxw_focus(&windows,next->window);return;}
+ }
+}
+static void closing(struct worker *w)
+{
+ if(!w || !w->terminal)return;
+ w->closing=1;
+ (void)fxw_restore(&windows,w->window);
+ (void)fxw_title(&windows,w->window,"Closing: finish app / exit shell");
+}
+static void open_terminal(void)
+{
+ unsigned i;struct worker *w=NULL;int result;
+ for(i=0;i<WORKERS;++i){
+  const struct fxw_window *v=fxw_view(&windows,workers[i].window);
+  if(v && v->minimized){(void)fxw_restore(&windows,workers[i].window);return;}
+ }
+ for(i=0;i<WORKERS;++i)if(!workers[i].terminal && workers[i].id>0){w=&workers[i];break;}
+ if(!w){status_result("no free shell worker",-1);return;}
+ result=fxc_create(&w->session,&w->generation);
+ if(result<0){status_result("CREATE",result);return;}
+ w->terminal=fx_open(&terminals,80,25);
+ if(!w->terminal){status_result("fx_open",0);(void)fxc_close(w->session,w->generation);return;}
+ w->window=fxw_open(&windows,(struct fxw_rect){12+(int)i*2,2+(int)i,82,27},"Terminal - SHELL.X",w->terminal);
+ result=w->window?fxc_bind(w->session,w->generation,(unsigned)w->id):FXT_INVALID;
+ if(!w->window || result<0){
+  status_result(w->window?"BIND_TASK":"fxw_open",w->window?result:0);
+  if(w->window)(void)fxw_close(&windows,w->window);
+  (void)fx_close(&terminals,w->terminal);w->terminal=0;
+  (void)fxc_close(w->session,w->generation);return;
+ }
+ if(fxime_enabled(&ime,i))(void)fxime_key(&ime,i,0,&ime_result);
+ w->closing=0;w->done=0;
+ __asm__ volatile("":::"memory");w->job=1;wake(w->id);
+ status_result("SHELL worker started",w->id);
+}
+static void service_workers(void)
+{
+ unsigned i;unsigned char bytes[256];
+ for(i=0;i<WORKERS;++i){
+  struct worker *w=&workers[i];int n;
+  if(!w->terminal)continue;
+  /* Limit each iteration so a busy shell cannot starve GUI/input. */
+  n=fxc_output(&channel,w->session,w->generation,bytes,sizeof(bytes));
+  if(n>0)(void)fx_write(&terminals,w->terminal,bytes,(unsigned)n);
+  if(w->done){
+   int result;
+   if(n>0)continue; /* Preserve trailing output until queue is drained. */
+   result=fxc_unbind((unsigned)w->id);
+   if(result<0){status_result("UNBIND_TASK retry",result);continue;}
+   status_result(w->lookup_result<0?"SHELL lookup":"SHELL EXEC",w->result);
+   /* EXEC has unwound: process binding lifecycle cleanup is complete. */
+   (void)fxc_close(w->session,w->generation);
+   (void)fxw_close(&windows,w->window);
+   (void)fx_close(&terminals,w->terminal);
+   if(fxime_enabled(&ime,i))(void)fxime_key(&ime,i,0,&ime_result);
+   w->terminal=0;w->window=0;w->done=0;
+  }
+ }
+}
+static unsigned key_bytes(int key,unsigned char *out)
+{
+ unsigned scan=((unsigned)key>>8)&255U,c=(unsigned)key&255U;
+ if(scan>=0x3b && scan<=0x3e){
+  static const char arrows[]="DACB";
+  out[0]=27;out[1]='[';out[2]=(unsigned char)arrows[scan-0x3b];return 3;
+ }
+ if(c){out[0]=(unsigned char)c;return 1;}
+ return 0;
+}
+static void controller(void) __attribute__((noreturn));
+static void controller(void)
+{
+ unsigned i,pending_count=0,pending_offset=0;unsigned char pending[FXIME_BYTES];
+ unsigned pending_session=0,pending_generation=0;
+ int quitting=0,dragging=0,drag_x=0,drag_y=0;
+ fxw_handle drag_window=0;
+ struct fxp_mouse mouse={0,0,0},previous={0,0,0};
+ gui_id=self_id();
+ if(setup_error || gui_id<1){_dos_print("FX-WINDOW: insufficient PROCESS task slots\r\n");goto finish;}
+ if(fxc_attach(&channel,(unsigned)gui_id)<0){_dos_print("FX-WINDOW: terminal transport unavailable or busy\r\n");goto finish;}
+ if(fxp_open(&platform)<0){
+  (void)fxc_detach();_dos_print("FX-WINDOW: requires 768x512 text mode and free screen-save memory\r\n");goto finish;
+ }
+ fx_initialize(&terminals);(void)fxw_initialize(&windows,FXP_COLS,FXP_ROWS);
+ fxd_initialize(&display);open_terminal();
+ if(ime_open_result<0)status_result("IME init; ASCII fallback",ime_open_result);
+ for(;;){
+  struct fxw_rect damage;struct fx_damage td;int dirty=0;
+  service_workers();
+  if(pending_count){
+   unsigned count=pending_count-pending_offset;int result;
+   if(count>256)count=256;
+   result=fxc_input(&channel,pending_session,pending_generation,pending+pending_offset,count);
+   if(result>0){pending_offset+=(unsigned)result;if(pending_offset==pending_count)pending_count=pending_offset=0;}
+   else if(result!=FXT_FULL){pending_count=pending_offset=0;status_result("input endpoint closed",result);}
+  }
+  if(!pending_count){int key=fxp_key();
+   if(key>=0){
+#ifdef FX_DEBUG_KEYS
+    status_result("raw key",key);
+#endif
+    if((((unsigned)key>>8)&255U)==0x6c){
+     quitting=1;for(i=0;i<WORKERS;++i)closing(&workers[i]);
+    }else if((((unsigned)key>>8)&255U)==0x64){
+     if(!quitting)open_terminal();
+    }else if((((unsigned)key>>8)&255U)==0x65){
+     next_terminal();
+    }else if((((unsigned)key>>8)&255U)==0x66){
+     struct worker *w=focused();if(w)(void)fxw_minimize(&windows,w->window);
+    }else{struct worker *w=focused();
+     if(w){
+      unsigned index=(unsigned)(w-workers);int consumed=0;
+      unsigned raw=(unsigned)key&65535U;
+      /* IOCS B_SFTSNS bit1 is Control; use raw scan so plain Space stays Space. */
+      if(ime.engine){
+       unsigned input=raw&255U;
+       if(fep_toggle_key(raw,(unsigned)_iocs_b_sftsns()))input=0;
+       else if(!input)input=256; /* Other scan-only keys never toggle IME. */
+       consumed=fxime_key(&ime,index,input,&ime_result);
+      }
+      if(consumed>0){pending_count=ime_result.bytes;memcpy(pending,ime_result.commit,pending_count);}
+      else if(!consumed)pending_count=key_bytes(key,pending);
+      else status_result("IME conversion",consumed);
+      pending_offset=0;pending_session=w->session;pending_generation=w->generation;
+     }
+    }
+   }
+  }
+  fxp_mouse(&mouse);
+  if((mouse.buttons&FXP_MOUSE_LEFT) && !(previous.buttons&FXP_MOUSE_LEFT)){
+   fxw_handle hit=fxw_hit(&windows,mouse.x,mouse.y);
+   const struct fxw_window *v=fxw_view(&windows,hit);
+   if(v){
+    int right=v->rect.x+v->rect.w-1,top=v->rect.y;
+    (void)fxw_focus(&windows,hit);
+    if(mouse.y==top && mouse.x>=right-3 && mouse.x<right){
+     for(i=0;i<WORKERS;++i)if(workers[i].window==hit)closing(&workers[i]);
+    }else if(mouse.y==top && mouse.x>=right-6 && mouse.x<right-3){
+     (void)fxw_minimize(&windows,hit);
+    }else if(mouse.y==top){
+     dragging=1;drag_window=hit;drag_x=mouse.x-v->rect.x;drag_y=mouse.y-v->rect.y;
+    }
+   }else if(!quitting && mouse.x>=2 && mouse.x<=11 && mouse.y>=3 && mouse.y<=6)open_terminal();
+  }
+  if(dragging){
+   if(!(mouse.buttons&FXP_MOUSE_LEFT))dragging=0;
+   else if(mouse.x!=previous.x || mouse.y!=previous.y)
+    (void)fxw_move(&windows,drag_window,mouse.x-drag_x,mouse.y-drag_y);
+  }
+  previous=mouse;
+  if(fxw_take_damage(&windows,&damage)>0)dirty=1;
+  for(i=0;i<WORKERS;++i)if(workers[i].terminal && fx_take_damage(&terminals,workers[i].terminal,&td)>0)dirty=1;
+  if(dirty)(void)fxd_render(&display,&windows,&terminals);
+  { struct worker *w=focused();int mode=-1;
+   ime_preedit[0]=0;
+   if(w && ime.engine){unsigned index=(unsigned)(w-workers);
+    mode=fxime_enabled(&ime,index);
+    if(fxime_preedit(&ime,index,ime_preedit,sizeof ime_preedit)<0)ime_preedit[0]=0;
+   }
+   fxd_status_line(rendered_status,status_line[0]?status_line:"F2 new/restore | F3 next | F4 minimize | F10 exit",ime_preedit,mode);
+   if(dirty || status_dirty || strcmp(rendered_status,previous_status)){
+    fxp_begin_draw();fxp_putrun(0,FXP_ROWS-1,FXP_COLS,11,rendered_status);fxp_end_draw();
+    strcpy(previous_status,rendered_status);status_dirty=0;
+   }
+  }
+  if(quitting && !active())break;
+  (void)_dos_sleep_pr(10);
+ }
+ /* Never free shared channel while a task/process route remains. */
+ while(fxc_detach()==FXT_BUSY)(void)_dos_sleep_pr(10);
+ fxp_close(&platform);
+finish:
+ fxime_close(&ime);
+ /* Daemon has KEEPPR'ed, so this owner differs from live main task zero. */
+ _dos_kill_pr();park();
+}
+static void mailbox_init(struct dos_prcctrl *box,unsigned char *buffer)
+{memset(box,0,sizeof(*box));box->length=4;box->buf_ptr=buffer;box->your_id=65535;}
+static int daemon(void)
+{
+ struct dos_psp *psp=_dos_getpdb();unsigned i;uint32_t size;void *reserve;
+ unsigned reserve_bytes;
+ if(!psp || !psp->env)return 1;
+ size=*(const uint32_t *)psp->env;
+ if(size<6 || size>sizeof(environment))return 1;
+ memcpy(environment,psp->env,size);psp->env=(char *)environment;
+ ime_open_result=fxime_open(&ime,"A:\\SHARE\\IME");
+ /* Initialize dictionaries first, then retain space for both the GUI screen
+  * snapshot and conversion allocations before KEEPPR prevents heap growth. */
+ if(!mallopt(M_TRIM_THRESHOLD,-1)){
+  fxime_close(&ime);_dos_print("FX-WINDOW: cannot configure GUI/IME heap\r\n");return 1;
+ }
+ reserve_bytes=(ime.engine?256U:128U)*1024U;
+ reserve=malloc(reserve_bytes);
+ if(!reserve){
+  fxime_close(&ime);_dos_print("FX-WINDOW: cannot reserve GUI/IME heap\r\n");return 1;
+ }
+ free(reserve);
+ mailbox_init(&gui_mailbox,gui_message);
+ gui_id=_dos_open_pr(GUI_NAME,2,(int)(gui_usp+sizeof(gui_usp)),(int)(gui_ssp+sizeof(gui_ssp)),0x2000,(int)controller,&gui_mailbox,0);
+ if(gui_id<1){fxime_close(&ime);return 1;}
+ for(i=0;i<WORKERS;++i){
+  struct worker *w=&workers[i];
+  mailbox_init(&w->mailbox,w->message);
+  w->id=_dos_open_pr(i?"FX-SHELL-2":"FX-SHELL-1",2,(int)(w->usp+sizeof(w->usp)),(int)(w->ssp+sizeof(w->ssp)),0,
+                      (int)(i?shell_one:shell_zero),&w->mailbox,0);
+  if(w->id<1)setup_error=1;
+ }
+ /* Keep the entire allocation: static stacks, shared queues and GUI heap. */
+ fflush(NULL);
+ _dos_keeppr((int)(*(const uint32_t *)((uintptr_t)psp-8)-((uintptr_t)psp+240)),0);
+ return 1;
+}
+int main(void)
+{
+ return daemon();
+}

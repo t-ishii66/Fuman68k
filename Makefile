@@ -231,3 +231,20 @@ test-fep-bridge:
 	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc -DFEP_CONSOLE_TEST -ffunction-sections -fdata-sections tests/test_fep_bridge.c src/fep_bridge.c src/console.c -Wl,--gc-sections -o build/tests/test_fep_console
 	./build/tests/test_fep_console
 test: test-canna-compose test-fep-bridge
+
+# Terminal routing metadata; cell buffers remain in the FX-WINDOW process.
+WRITEBACK_OBJECTS += build/terminal-bridge.o
+build/loader.bin: build/terminal-bridge.o
+build/terminal-bridge.o: src/terminal_bridge.c $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+.PHONY: test-fx
+test: test-fx
+test-fx:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc tests/test_terminal_bridge.c src/terminal_bridge.c -o build/tests/test_terminal_bridge
+	./build/tests/test_terminal_bridge
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_file_sessions.c -o build/tests/test_file_sessions
+	./build/tests/test_file_sessions
+	$(MAKE) -C userland/fx-window test HOST_CC="$(HOST_CC)"

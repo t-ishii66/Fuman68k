@@ -16,6 +16,23 @@ static unsigned runtime_owner,owners[TASK_LIMIT],released[TASK_LIMIT];
 static unsigned saves,loads,new_count,freed,idles,timer_starts,timer_stops;
 static int timer_error;
 static unsigned runtime_dos_level;
+static unsigned nested_ticks,nested_visits,nested_active,cooperate_switch;
+static void p16(unsigned char *,unsigned);
+static void p32(unsigned char *,uint32_t);
+static void inject_nested_timer(void)
+{
+    unsigned char irq[78],before[78];unsigned id,save_count,load_count;
+    if(!nested_ticks)return;
+    assert(!nested_active);nested_active=1;++nested_visits;
+    memset(irq,0x5a,sizeof irq);p16(irq+72,0x2500);p32(irq+74,0x4000);
+    memcpy(before,irq,sizeof irq);id=task_current_id();save_count=saves;load_count=loads;
+    for(unsigned i=0;i<nested_ticks;++i){
+        assert(tasks_return_irq(irq)==irq);
+        assert(task_current_id()==id && saves==save_count && loads==load_count);
+        assert(!memcmp(irq,before,sizeof irq));
+    }
+    nested_active=0;
+}
 static void p16(unsigned char *p,unsigned x){p[0]=(unsigned char)(x>>8);p[1]=(unsigned char)x;}
 static void p32(unsigned char *p,uint32_t x){p[0]=(unsigned char)(x>>24);p[1]=(unsigned char)(x>>16);p[2]=(unsigned char)(x>>8);p[3]=(unsigned char)x;}
 static uint32_t r32(const unsigned char *p){return (uint32_t)p[0]<<24|(uint32_t)p[1]<<16|(uint32_t)p[2]<<8|p[3];}
@@ -27,19 +44,21 @@ uint32_t task_address_value(const void *p)
 uint32_t task_current_usp(void){return r32(active);}
 unsigned task_runtime_process(void){return runtime_owner;}
 unsigned task_runtime_dos_level(void){return runtime_dos_level;}
-void task_runtime_save(unsigned id){assert(id<TASK_LIMIT);owners[id]=runtime_owner;++saves;}
-void task_runtime_load(unsigned id){assert(id<TASK_LIMIT);runtime_owner=owners[id];++loads;}
+void task_runtime_save(unsigned id){assert(id<TASK_LIMIT);owners[id]=runtime_owner;++saves;inject_nested_timer();}
+void task_runtime_load(unsigned id){assert(id<TASK_LIMIT);runtime_owner=owners[id];++loads;inject_nested_timer();}
 void task_runtime_release(unsigned id){assert(id<TASK_LIMIT);++released[id];}
 void task_runtime_free_process(unsigned owner){assert(owner!=MAIN_OWNER);++freed;}
 void task_runtime_new(unsigned id,unsigned owner){assert(id<TASK_LIMIT);owners[id]=owner;++new_count;}
 void task_runtime_idle(void){assert(++idles<1000);tasks_clock_tick();}
-void task_runtime_cooperate(void){}
+void task_runtime_cooperate(void)
+{if(cooperate_switch)active=tasks_return(active);}
 int task_timer_start(void){++timer_starts;return timer_error;}
 int task_timer_stop(void){++timer_stops;return 0;}
 static unsigned call(unsigned op,const unsigned char *a)
 {unsigned d=dos_tasks(op,a,active+8);p32(active+4,d);return d;}
 static void setup(int configured)
 {
+    nested_ticks=nested_visits=nested_active=cooperate_switch=0;
     tasks_initialize(BASE+BYTES);memset(ram,0xa5,sizeof ram);
     memset(owners,0,sizeof owners);memset(released,0,sizeof released);
     runtime_owner=MAIN_OWNER;owners[0]=runtime_owner;saves=loads=new_count=freed=idles=0;runtime_dos_level=0;
@@ -163,6 +182,50 @@ static void test_timeout_and_forced_wake(void)
     assert(send(0,id,0x55,0,0)==0);yield();assert(task_current_id()==id&&r32(active+4)==99);
     unsigned char a[4];p32(a,37);assert(call(0xfffc,a)==37);assert(tasks_return(active)==active); /* Already received. */
 }
+static void test_nested_timer_during_runtime_copy(void)
+{
+    unsigned char *p,*main_frame,main_before[78],worker_before[78];
+    unsigned clock_before,save_before,load_before;
+    setup(1);unsigned worker=open_worker(1,"COPY",2,0,0);
+    unsigned sleeper=open_worker(2,"DEADLINE",2,0,5);
+    assert(send(0,worker,0xfffb,0,0)==0);
+    clock_before=call(0xfffe,NULL);main_frame=active;
+    /* Request selection before recording the exact outgoing frame. */
+    (void)call(0xffff,NULL);memcpy(main_before,main_frame,78);
+    unsigned char *worker_frame=task_address(BASE+0x42000-TASK_SWITCH_BYTES,TASK_SWITCH_BYTES,1);
+    memcpy(worker_before,worker_frame,78);save_before=saves;load_before=loads;
+    nested_ticks=10;active=tasks_return(active);nested_ticks=0;
+    assert(task_current_id()==worker && active==worker_frame);
+    assert(nested_visits==2 && saves==save_before+1 && loads==load_before+1);
+    assert(!memcmp(main_frame,main_before,78)&&!memcmp(worker_frame,worker_before,78));
+    assert(call(0xfffe,NULL)==clock_before+20);
+    /* Nested tick bookkeeping must not wake/change another task mid-copy. */
+    assert(get(sleeper,&p)==sleeper && p[4]==0xff && r32(p+112)==0);
+    tasks_clock_tick();assert(get(sleeper,&p)==sleeper && p[4]==0);
+    yield();assert(task_current_id()==sleeper);
+    yield();assert(task_current_id()==0 && active==main_frame);
+}
+static void test_terminal_wait_and_all_wait_wake(void)
+{
+    unsigned char *p,*worker_frame;unsigned clock_before;
+    setup(1);unsigned worker=open_worker(1,"CONSOLE",2,0,0);
+    assert(send(0,worker,0xfffb,0,0)==0);yield();assert(task_current_id()==worker);
+    worker_frame=active;p32(worker_frame+4,0x12345678U);
+    cooperate_switch=1;clock_before=call(0xfffe,NULL);
+    /* A transport wait must block, rather than immediately ping-pong readers. */
+    p32(worker_frame+4,0x12345678U);tasks_terminal_wait();
+    assert(task_current_id()==0 && idles==0);
+    assert(get(worker,&p)==worker && p[4]==0xff && r32(p+112)==10);
+    /* No runnable tasks: scheduler's STOP loop must still service deadlines. */
+    sleep_now(20);
+    assert(task_current_id()==worker && active==worker_frame && idles==10);
+    assert(r32(worker_frame+4)==0x12345678U); /* Not DOS SLEEP's timeout D0. */
+    assert(call(0xfffe,NULL)==clock_before+10);
+    assert(get(0,&p)==0 && p[4]==0xff && r32(p+112)==10);
+    for(unsigned i=0;i<10;++i)tasks_clock_tick();
+    yield();assert(task_current_id()==0);
+    cooperate_switch=0;
+}
 static void test_lifecycle_and_rollback(void)
 {
     setup(1);unsigned char main_before[78];memcpy(main_before,active,78);
@@ -181,6 +244,6 @@ static void test_lifecycle_and_rollback(void)
 int main(void)
 {
     test_config_registration_query();test_missing_id_and_self_suspend();test_ipc_bounds();test_switch_and_safe_boundaries();
-    test_timeout_and_forced_wake();test_lifecycle_and_rollback();
+    test_timeout_and_forced_wake();test_nested_timer_during_runtime_copy();test_terminal_wait_and_all_wait_wake();test_lifecycle_and_rollback();
     puts("PASS task registration/query, IPC guards, frame switching, timeout/forced wake and lifecycle");return 0;
 }

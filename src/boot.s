@@ -150,9 +150,17 @@ boot:
 	andi.l #0xc0ffff00,%d0
 	bne failed
 	move.w 0x3000,%d1
-	move.l #0x03080101,%d2	| FUMAN.SYS LBA 136..138
-	move.l #3072,%d3
+	move.l #0x03080101,%d2	| FUMAN.SYS LBA 136..143
+	move.l #8192,%d3
 	lea 0x23400,%a1
+	moveq #0x46,%d0
+	trap #15
+	andi.l #0xc0ffff00,%d0
+	bne failed
+	move.w 0x3000,%d1
+	move.l #0x03090001,%d2	| FUMAN.SYS LBA 144..146
+	move.l #3072,%d3
+	lea 0x25400,%a1
 	moveq #0x46,%d0
 	trap #15
 	andi.l #0xc0ffff00,%d0

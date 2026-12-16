@@ -7,7 +7,7 @@ from fatjournal import NAME as JOURNAL_NAME, record as journal_record
 SECTOR = 1024
 DISK_SIZE = 77 * 2 * 8 * SECTOR
 RESERVED = 1
-KERNEL_SECTORS = 128
+KERNEL_SECTORS = 136
 KERNEL_NAME = b"FUMAN   SYS"
 FATS = 2
 FAT_SECTORS = 2

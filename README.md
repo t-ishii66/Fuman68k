@@ -155,6 +155,12 @@ Human68k-standard FEP control, FX-WINDOW integration and learning are not suppor
 The standard dictionaries occupy about 715 KiB; remaining XDF capacity depends
 on the build and is printed by the image builder. See the [Canna guide](docs/canna.md).
 
+## Experimental FX-WINDOW
+
+An optional [FX-WINDOW desktop build](userland/fx-window/README.md) provides
+terminal windows. It is not ready for normal use: long input and display
+problems remain with two terminals. It does not replace the default console.
+
 ## Scope
 
 The source includes the OS, a standalone shell, Canna integration, original disk-image tools,

@@ -2,6 +2,7 @@
 from pathlib import Path
 import contextlib
 import io
+import re
 import struct
 import sys
 import tempfile
@@ -51,6 +52,46 @@ class PublicBuildTests(unittest.TestCase):
             self.assertEqual({p: p.read_bytes() for p in original}, original)
             with self.assertRaises(ValueError):
                 mkxdf128.build(boot, loader, program, program)
+
+    def test_kernel_slot_exact_limit_and_overflow(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            boot,loader,program,output=[root/name for name in ('boot','loader','APP.X','out.xdf')]
+            boot.write_bytes(b"\x60\x00");program.write_bytes(b"HU"+bytes(62))
+            size=136*1024
+            loader.write_bytes(b'K'*size)
+            with contextlib.redirect_stdout(io.StringIO()):
+                mkxdf128.build(boot,loader,program,output)
+            image=output.read_bytes()
+            root_offset=5*1024
+            self.assertEqual(struct.unpack_from('<I',image,root_offset+28)[0],size)
+            self.assertEqual(image[11*1024:147*1024],b'K'*size)
+            self.assertEqual(struct.unpack_from('<H',image,root_offset+32+26)[0],138)
+            fat=image[1024:3072]
+            for cluster in range(2,138):
+                off=cluster+cluster//2
+                value=int.from_bytes(fat[off:off+2],'little')
+                value=(value>>4 if cluster&1 else value)&0xfff
+                self.assertEqual(value,cluster+1 if cluster<137 else 0xfff)
+            loader.write_bytes(b'K'*(size+1))
+            with self.assertRaisesRegex(ValueError,'136 sector'):
+                mkxdf128.build(boot,loader,program,output)
+            self.assertEqual(output.read_bytes(),image)
+
+    def test_stage_one_reads_entire_fixed_slot(self):
+        source=(ROOT/'src/boot.s').read_text()
+        reads=re.findall(r'move\.l #0x([0-9a-f]+),%d2[^\n]*\n\s*move\.l #(\d+),%d3\n\s*lea (0x[0-9a-f]+),%a1',source)
+        lba,address=11,0x4000
+        for encoded,count,destination in reads:
+            encoded=int(encoded,16);count=int(count)
+            cylinder=(encoded>>16)&255;side=(encoded>>8)&255;sector=encoded&255
+            self.assertEqual(cylinder*16+side*8+sector-1,lba)
+            self.assertEqual(int(destination,16),address)
+            self.assertEqual(count%1024,0)
+            self.assertLessEqual(count//1024,9-sector)
+            lba+=count//1024;address+=count
+        self.assertEqual(lba,147)
+        self.assertEqual(address,0x26000)
 
     def test_tree_capacity_failure_preserves_existing_output(self):
         with tempfile.TemporaryDirectory() as temporary:

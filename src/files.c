@@ -76,6 +76,8 @@ static struct file_name_cache files_names_storage;
 #endif
 #define FILES (&files_state_storage)
 static struct file_ctty_state ctty_state;
+#include "file_sessions.h"
+static struct file_session_pool file_sessions;
 #define WRITER ((struct write_session *)0x3500UL)
 #define METADATA (&files_metadata_storage)
 #define LOOKUP_CURSOR ((unsigned short *)0x3576UL)
@@ -535,8 +537,82 @@ static void sharing_ignore(void)
     sharing_prompt_active = 0;
     console_puts("\r\n");
 }
+/* FX sessions are deliberately limited to unmapped A/B paths and canonical
+ * CTTY. Stable FCBs and descriptor ownership remain shared, never copied. */
+static int files_session_snapshot(struct file_session *s,int restore)
+{
+    unsigned i;int status;
+    status=restore ? file_session_load_bindings(s,FILES->handles) :
+        file_session_save_bindings(s,FILES->handles);
+    if(status<0)return status;
+    if(restore)drives.current=s->drive;else s->drive=drives.current;
+#define SESSION_COPY(a,b,n) file_session_copy(restore?(void *)(a):(void *)(b),restore?(const void *)(b):(const void *)(a),n)
+    SESSION_COPY(&FILES->input,&s->input,sizeof s->input);
+    SESSION_COPY(FILES->current,s->cwd[0],64);
+    SESSION_COPY(PHYSICAL_CURRENT,s->cwd[1],64);
+    SESSION_COPY(readonly_volume.current,s->cwd[2],64);
+    SESSION_COPY(readonly_volume.physical,s->cwd[3],64);
+    for(i=0;i<2;++i)SESSION_COPY(block_driver_dpb(i)+28,s->dpb[i],66);
+#undef SESSION_COPY
+    return 0;
+}
+int files_session_save(unsigned task)
+{
+    if(!file_sessions.count)return 0;
+    { struct file_session *s=file_session_find(&file_sessions,task);
+      if(s!=file_sessions.current)return 0;
+      return files_session_snapshot(s,0); }
+}
+int files_session_load(unsigned task)
+{
+    struct file_session *s;int status;
+    if(!file_sessions.count)return 0;
+    s=file_session_find(&file_sessions,task);
+    if(s==file_sessions.current)return 0;
+    status=files_session_snapshot(s,1);
+    if(!status)file_sessions.current=s;
+    return status;
+}
+int files_session_create(unsigned task)
+{
+    struct file_session *s=0;unsigned i;int status,first=!file_sessions.count;
+    if(!task||file_sessions.count==FILE_SESSION_LIMIT)return -4;
+    if(file_session_find(&file_sessions,task)!=file_sessions.context)return -4;
+    if(drives.current>=2||drives.mounted>=2||readonly_volume.unit>=2||
+        !file_session_canonical_defaults(FILES->handles))return -1;
+    for(i=0;i<26;++i)if(drives.physical[i]!=i||assignments.entry[i].active)return -1;
+    if(first){
+        status=file_session_reserve(file_sessions.context,FILES->handles,&FILES->ownership,0);
+        if(status<0)return status;
+        status=files_session_snapshot(file_sessions.context,0);
+        if(status<0){file_session_release(file_sessions.context,FILES->handles,&FILES->ownership);return status;}
+    }
+    for(i=1;i<FILE_SESSION_CONTEXTS;++i)if(!file_session_at(&file_sessions,i)->active){s=file_session_at(&file_sessions,i);break;}
+    status=file_session_reserve(s,FILES->handles,&FILES->ownership,task);
+    if(status>=0)status=files_session_snapshot(s,0);
+    if(status<0){file_session_release(s,FILES->handles,&FILES->ownership);
+        if(first)file_session_release(file_sessions.context,FILES->handles,&FILES->ownership);
+        return status;}
+    ++file_sessions.count;return 0;
+}
+int files_session_destroy(unsigned task)
+{
+    struct file_session *s;int status;
+    if(!file_sessions.count)return 0;
+    s=file_session_find(&file_sessions,task);
+    if(s==file_sessions.context)return -1;
+    if(file_sessions.current==s||file_sessions.count==1){
+        status=files_session_snapshot(file_sessions.context,1);if(status<0)return status;
+        file_sessions.current=file_sessions.context;
+    }
+    file_session_release(s,FILES->handles,&FILES->ownership);
+    if(!--file_sessions.count)file_session_release(file_sessions.context,FILES->handles,&FILES->ownership);
+    return 0;
+}
 void files_initialize(void) {
     unsigned i;
+    file_sessions.count=0;file_sessions.current=file_sessions.context;
+    for(i=0;i<FILE_SESSION_CONTEXTS;++i)file_session_at(&file_sessions,i)->active=0;
     for(i=0;i<DEVICE_RUNTIME_UNITS;++i){external_devices[i]=0;external_attached[i]=external_status[i]=0;}
     hdd_attempted=0;hdd_volume.mounted=0;hdd_volume.write=0;
     drive_initialize(&drives, (*(volatile const unsigned short *)0x3000 >> 8) & 3);
@@ -694,7 +770,7 @@ void files_process_finish(void)
     int error = 0;
     if(memory_keep_pending(FILES->ownership.current)) return;
     for (h = FILE_FIRST_HANDLE; h < FILE_DESCRIPTOR_COUNT; ++h)
-        if (FILES->handles[h].used && FILES->ownership.descriptor[h] == FILES->ownership.current) {
+        if (FILES->handles[h].used && !file_session_reserved(&file_sessions,h) && FILES->ownership.descriptor[h] == FILES->ownership.current) {
             if(file_ctty_dead_binding(FILES->handles,h)) FILES->ownership.descriptor[h]=0;
             else if (dos_close(h) < 0) error = 1;
         }
@@ -820,6 +896,7 @@ int dos_newfile(const char *name,unsigned attribute)
 
 int dos_lock(unsigned mode, unsigned handle, unsigned offset, unsigned length)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     /* The default local-volume reference rejects all observed live requests,
      * including invalid mode/range, without touching cursor, cache or media. */
     (void)mode; (void)offset; (void)length;
@@ -981,6 +1058,7 @@ int dos_rmdir(const char *name)
 }
 int dos_chdir(const char *name)
 {
+    if(file_sessions.count&&assign_input_logical(&drives,name)>=2)return -15;
     if(hdd_path(name)){const char *leaf=hdd_leaf(name);return !leaf?-3:*leaf && !(leaf[0]=='.' && !leaf[1])?-3:hdd_prepare();}
     struct file_volume *v;
     char *current,*physical;
@@ -1037,6 +1115,7 @@ int dos_assign(unsigned mode,const char *name,char *other,unsigned flags)
     unsigned logical,slot,unit,physical;
     const char *current="";
     mode&=65535U;
+    if(file_sessions.count&&mode)return -1;
     if(mode!=0 && mode!=1 && mode!=4) return -14;
     logical=assign_drive_name(name);
     if(logical>=26) return -14;
@@ -1092,6 +1171,7 @@ static const unsigned char *cached_name(unsigned handle)
 }
 int dos_filedate(unsigned handle, unsigned stamp)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     if(hdd_file(file_lookup(FILES->handles,handle)))return stamp?-12:(int)file_lookup(FILES->handles,handle)->stamp;
     struct file_io_context io;
     struct file_handle *f;
@@ -1140,6 +1220,7 @@ int dos_filedate(unsigned handle, unsigned stamp)
 int dos_conctrl(unsigned mode, unsigned first, unsigned second)
 {
     static unsigned screen_mode;
+    if(file_sessions.count&&mode==16)return -1;
     if (mode == 14)return console_function_control(first);
     if (mode == 16) {
         int previous=console_control_screen(first,&screen_mode,console_function_mode(),console_control_iocs);
@@ -1174,6 +1255,7 @@ void dos_kflush_input(void)
 }
 int dos_ioctrl(unsigned mode, unsigned handle)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     struct file_handle *f=file_lookup(FILES->handles,handle);
     /* Foreign character devices currently dispatch raw READ/WRITE only. */
     if(dynamic_character(f) && mode>=2)return -1;
@@ -1184,6 +1266,7 @@ int dos_ioctrl(unsigned mode, unsigned handle)
 }
 int dos_ioctrl_set(unsigned handle, unsigned value)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     struct file_handle *f=file_lookup(FILES->handles,handle);
     int status=file_ioctrl_set(FILES->handles,handle,value,handle_drive(f));
     if(status>=0 && f && f->first!=FILE_DEVICE &&
@@ -1236,16 +1319,19 @@ static int close_metadata(unsigned handle)
 }
 int dos_close(unsigned handle)
 {
-    int status = close_metadata(handle);
+    int status;
+    if(file_session_reserved(&file_sessions,handle))return -4;
+    status = close_metadata(handle);
     int released = owned_file_close(FILES->handles, &FILES->ownership, handle);
     return status ? status : released;
 }
 int dos_dup0(unsigned source,unsigned target)
-{ return file_ctty_dup0(FILES->handles,source,target); }
-int dos_dup(unsigned handle) { return owned_file_dup(FILES->handles, &FILES->ownership, handle); }
+{ return file_sessions.count ? -1 : file_ctty_dup0(FILES->handles,source,target); }
+int dos_dup(unsigned handle) { if(file_session_reserved(&file_sessions,handle))return -4; return owned_file_dup(FILES->handles, &FILES->ownership, handle); }
 int dos_dup2(unsigned source, unsigned target)
 {
     int status;
+    if(file_session_reserved(&file_sessions,source)||file_session_reserved(&file_sessions,target))return -4;
     if (source >= FILE_DESCRIPTOR_COUNT) return -4;
     if (!file_lookup(FILES->handles, source)) return -6;
     if (target >= FILE_DESCRIPTOR_COUNT) return -4;
@@ -1260,6 +1346,7 @@ int dos_dup2(unsigned source, unsigned target)
 }
 int dos_fgetc(unsigned handle)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     struct file_handle *hf=file_lookup(FILES->handles,handle);if(hdd_file(hf)){unsigned char byte;int n=hdd_transfer(hf,&byte,1,0);return n==1?byte:n?n:-1;}
     if(dynamic_character(hf)) {
         unsigned char byte;int n;
@@ -1286,6 +1373,7 @@ int dos_fgetc(unsigned handle)
 }
 int dos_read(unsigned handle, unsigned char *destination, unsigned count)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     struct file_handle *f;
     struct file_volume *volume;
     /* Public zero READ bypasses even bad/closed handle validation. */
@@ -1350,6 +1438,7 @@ int dos_read(unsigned handle, unsigned char *destination, unsigned count)
 /* A permission query must never issue WRITE(0), which truncates files. */
 int dos_output_access(unsigned handle)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     struct file_handle *f;
     if (handle >= FILE_DESCRIPTOR_COUNT) return -4;
     f = file_lookup(FILES->handles, handle);
@@ -1377,6 +1466,7 @@ int dos_fflush(void)
 }
 int dos_write(unsigned handle, const unsigned char *source, unsigned count)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     struct file_io_context io;
     struct file_handle *f = file_lookup(FILES->handles, handle);
     int status;
@@ -1492,6 +1582,7 @@ int dos_prnout(unsigned character)
 
 int dos_seek(unsigned handle, int offset, unsigned mode)
 {
+    if(file_session_reserved(&file_sessions,handle))return -4;
     return stale_file(handle) ? -13 : file_seek(FILES->handles, handle, offset, mode);
 }
 
@@ -1536,6 +1627,7 @@ int dos_curdrv(void)
 }
 int dos_drvxchg(unsigned old,unsigned next)
 {
+    if(file_sessions.count)return -1;
     return drive_exchange(&drives,old,next);
 }
 static int drive_control_flush(unsigned unit)
@@ -1596,6 +1688,7 @@ int dos_drvctrl(unsigned mode)
 int dos_chgdrv(unsigned drive)
 {
     unsigned logical=drive&255U,slot=assign_drive_slot(&drives,logical);
+    if(file_sessions.count&&logical>=2)return -15;
     if(logical<26 && external_by_unit(slot)){drives.current=logical;return 26;}
     if(logical==2 && !hdd_prepare()){drives.current=2;return 26;}
     if(logical<26 && assignments.entry[slot].active==2) return (int)logical;

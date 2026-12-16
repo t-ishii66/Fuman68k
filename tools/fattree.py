@@ -5,6 +5,7 @@ from pathlib import Path
 import os
 import stat
 import struct
+from mkxdf128 import KERNEL_SECTORS
 
 
 def _name(name):
@@ -83,8 +84,8 @@ def add_tree(image: bytes, folder: Path) -> tuple[bytes, dict]:
     names=validate(existing)
     # A tree insertion must never relocate or change the reserved loader slot.
     kernel=[e for _,e in existing if e[:11]==b'FUMAN   SYS']
-    if len(kernel)!=1 or struct.unpack_from('<I',kernel[0],28)[0]!=128*1024 or chain(struct.unpack_from('<H',kernel[0],26)[0])!=list(range(2,130)):
-        raise ValueError('expected fixed 128-sector FUMAN.SYS chain')
+    if len(kernel)!=1 or struct.unpack_from('<I',kernel[0],28)[0]!=KERNEL_SECTORS*1024 or chain(struct.unpack_from('<H',kernel[0],26)[0])!=list(range(2,2+KERNEL_SECTORS)):
+        raise ValueError(f'expected fixed {KERNEL_SECTORS}-sector FUMAN.SYS chain')
     free=[c for c in range(2,count+2) if get(c)==0]
     limit=len(free)*clusterbytes;needed=0;filecount=0;dircount=0
     def scan(path):
