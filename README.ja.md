@@ -7,6 +7,8 @@ lang: ja
 
 # Fuman68k 0.01（開発中）
 
+[English](README.md)
+
 **Free Disk Operating System inspired by Human68k**。X680x0 / X68000Z向けの、
 Human68k公開DOS ABIとの互換を目指す独立実装OSです。
 開発初期の版であり、完全互換版ではありません。
@@ -26,6 +28,29 @@ Human68kのシステムディスクを使わずに**X68000用の自作プログ�
 MAME上でのFuman68k 0.01の起動画面（MC68000、10MHz、RAM 12MiB）。
 
 本書は開発中の現行版を説明しています。将来の版では、実装・仕様・操作方法・ビルド手順が本書の記載から変更される可能性があります。
+
+## ドキュメント一覧
+
+まず起動するには**ビルドガイド**、コマンドを追加するには**ツール入りXDF**、
+Fuman上でC言語をコンパイルするには**開発ツールとHello World**を参照してください。
+GCC・make・Vimなどの外部ツールは別途用意する構成で、必要な資材とライセンス表示も各手順で説明します。
+「—」は独立した日本語版がない文書です。
+
+| 文書でわかること | English | 日本語 |
+| --- | --- | --- |
+| **ビルドと起動** — Ubuntu環境、SDK、ソース取得、XDF生成と起動 | [Build guide](docs/BUILD.md) | [ビルドガイド](docs/BUILD.ja.md) |
+| **コマンド入りディスク** — LS.X・VIM.Xの追加、Cannaあり／なし、A/Bディスク構成 | [XDF recipes](docs/XDF-GUIDE.md) | [ツール入りXDF](docs/XDF-GUIDE.ja.md) |
+| **C言語の開発環境** — GCC.X・MAKE.X、ヘッダ・ライブラリ、Hello WorldとMakefile | [Development tools](docs/DEVTOOLS.md) | [開発ツールとHello World](docs/DEVTOOLS.ja.md) |
+| **SHELLの操作** — コマンド、環境変数、スクリプト、AUTOEXEC.SH | [Shell reference](docs/shell.md) | — |
+| **バックグラウンド処理** — CONFIG.SYSのPROCESS指定、タスクAPIと制限 | [Task reference](docs/tasks.md) | — |
+| **日本語入力** — Canna、Ctrl+Space、常駐FEP、Vim設定、Shift-JIS | [Canna guide](docs/canna.md) | [Cannaガイド](docs/canna.ja.md) |
+| **互換性と制限** — 現在対応している範囲と未対応事項 | [Known limitations](docs/LIMITATIONS.md) | — |
+| **版ごとの変更** — 公開版の変更内容 | [Changelog](CHANGELOG.md) | — |
+| **ライセンスの区分** — 独自コードと外部依存、再配布時の扱い | [Third-party components](THIRD_PARTY.md) | — |
+| **ライセンス文書一覧** — SDK・runtimeの表示とライセンス原文 | [Notice index](LICENSES/index.md) | — |
+| **Canna・辞書の条件** — 配布時に保持する許諾条項と表示 | [Canna terms](LICENSES/CANNA.md) | [日本語併記](LICENSES/CANNA.md) |
+| **開発ツールの条件** — GCC・make・Vimと関連ツールのライセンス | [Tool terms](LICENSES/DEVTOOLS.md) | [日本語併記](LICENSES/DEVTOOLS.md) |
+| **Fumanのライセンス** — 独自のOS・SHELL・ツールに適用するMIT条項 | [MIT license](LICENSE) | — |
 
 ## ビルド
 

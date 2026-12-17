@@ -7,6 +7,8 @@ permalink: /
 
 # Fuman68k 0.01 — development
 
+[日本語](README.ja.md)
+
 **Free Disk Operating System inspired by Human68k** for X680x0 / X68000Z.
 An independently implemented OS targeting the public Human68k DOS ABI.
 This is an early development version, not complete Human68k compatibility.
@@ -27,6 +29,29 @@ of disk images. The software is provided without warranty; see [LICENSE](LICENSE
 Fuman68k 0.01 booting in MAME (MC68000, 10 MHz, 12 MiB RAM).
 
 This documentation describes the current development version. Future versions may change the implementation, specifications, controls or build procedures described here.
+
+## Documentation
+
+Start with **Build** to boot Fuman, **Command/tool disks** to add commands,
+or **C development** to compile programs inside Fuman. External tools such as
+GCC, make and Vim are supplied separately; the recipes explain the required
+inputs and license notices. A dash means no separate Japanese edition is available.
+
+| Topic and contents | English | 日本語 |
+| --- | --- | --- |
+| **Build** — Ubuntu setup, SDK, source checkout, XDF generation and booting | [Build guide](docs/BUILD.md) | [ビルドガイド](docs/BUILD.ja.md) |
+| **Command/tool disks** — add LS.X/VIM.X, choose Canna or no Canna, use A/B disks | [XDF recipes](docs/XDF-GUIDE.md) | [ツール入りXDF](docs/XDF-GUIDE.ja.md) |
+| **C development** — GCC.X/MAKE.X toolchain, headers/libraries, Hello World and Makefile | [Development tools](docs/DEVTOOLS.md) | [開発ツールとHello World](docs/DEVTOOLS.ja.md) |
+| **SHELL** — commands, environment, scripts and AUTOEXEC.SH | [Shell reference](docs/shell.md) | — |
+| **Background tasks** — CONFIG.SYS PROCESS settings, task interfaces and limits | [Task reference](docs/tasks.md) | — |
+| **Japanese input** — Canna, Ctrl+Space, resident FEP, Vim settings and Shift-JIS | [Canna guide](docs/canna.md) | [Cannaガイド](docs/canna.ja.md) |
+| **Compatibility and limits** — current supported scope and restrictions | [Known limitations](docs/LIMITATIONS.md) | — |
+| **Release changes** — changes recorded for published versions | [Changelog](CHANGELOG.md) | — |
+| **License boundaries** — original code, external dependencies and redistribution | [Third-party components](THIRD_PARTY.md) | — |
+| **License notices** — SDK/runtime notices and links to original terms | [Notice index](LICENSES/index.md) | — |
+| **Canna/dictionary licenses** — terms and notices to retain when distributing | [Canna terms](LICENSES/CANNA.md) | [日本語併記](LICENSES/CANNA.md) |
+| **Development-tool licenses** — GCC, make, Vim and supporting components | [Tool terms](LICENSES/DEVTOOLS.md) | [日本語併記](LICENSES/DEVTOOLS.md) |
+| **Fuman license** — MIT terms for original OS, SHELL and tools | [MIT license](LICENSE) | — |
 
 ## Build
 
