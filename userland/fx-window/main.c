@@ -3,6 +3,7 @@
  * KILL_PR destroys an owner group: only the detached, idle GUI calls it. */
 #include "client.h"
 #include "draw.h"
+#include "drag.h"
 #include "platform.h"
 #include "layout.h"
 #include "ime.h"
@@ -176,13 +177,28 @@ static unsigned key_bytes(int key,unsigned char *out)
  if(c){out[0]=(unsigned char)c;return 1;}
  return 0;
 }
+/* Outline is a temporary GVRAM overlay, never part of the shadow image.
+ * No compositing may run until it has been erased. Group both toggles under
+ * one mouse hide/show pair; moving the mouse never redraws terminal contents. */
+static int outline_visible;
+static struct fxw_rect outline_rect;
+static void outline_update(const struct fxw_rect *next)
+{
+ if(outline_visible&&next&&outline_rect.x==next->x&&outline_rect.y==next->y&&
+    outline_rect.w==next->w&&outline_rect.h==next->h)return;
+ if(!outline_visible&&!next)return;
+ fxp_begin_draw();
+ if(outline_visible)(void)fxp_outline(outline_rect.x,outline_rect.y,outline_rect.w,outline_rect.h);
+ outline_visible=0;
+ if(next){outline_rect=*next;outline_visible=fxp_outline(next->x,next->y,next->w,next->h)>0;}
+ fxp_end_draw();
+}
 static void controller(void) __attribute__((noreturn));
 static void controller(void)
 {
  unsigned i,pump,pending_count=0,pending_offset=0;unsigned char pending[FXIME_BYTES];
  unsigned pending_session=0,pending_generation=0;
- int quitting=0,dragging=0,drag_x=0,drag_y=0;
- fxw_handle drag_window=0;
+ int quitting=0;struct fxdrag_state drag={0};
  struct fxp_mouse mouse={0,0,0},previous={0,0,0};
  gui_id=self_id();
  if(setup_error || gui_id<1){_dos_print("FX-WINDOW: insufficient PROCESS task slots\r\n");goto finish;}
@@ -213,6 +229,10 @@ static void controller(void)
    if(key<0)break;
    if(key>=0){
     FXP_COUNT(1,1);
+    if(drag.active){
+     outline_update(NULL);(void)fxdrag_finish(&drag,&windows,0);
+     if((key&255)==27)continue; /* Escape cancels the move, not the application. */
+    }
 #ifdef FX_DEBUG_KEYS
     status_result("raw key",key);
 #endif
@@ -257,14 +277,18 @@ static void controller(void)
     }else if(part==FXL_MINIMIZE){
      (void)fxw_minimize(&windows,hit);
     }else if(part==FXL_TITLE){
-     dragging=1;drag_window=hit;drag_x=mouse.x-v->rect.x;drag_y=mouse.y-v->rect.y;
+     (void)fxdrag_begin(&drag,&windows,hit,mouse.x,mouse.y);
     }
    }else if(!quitting && fxl_contains(fxl_icon(),mouse.x,mouse.y))open_terminal();
   }
-  if(dragging){
-   if(!(mouse.buttons&FXP_MOUSE_LEFT))dragging=0;
-   else if(mouse.x!=previous.x || mouse.y!=previous.y)
-    (void)fxw_move(&windows,drag_window,mouse.x-drag_x,mouse.y-drag_y);
+  if(drag.active){
+   if(!(mouse.buttons&FXP_MOUSE_LEFT)){
+    outline_update(NULL);(void)fxdrag_motion(&drag,&windows,mouse.x,mouse.y);
+    (void)fxdrag_finish(&drag,&windows,1);
+   }else{
+    (void)fxdrag_motion(&drag,&windows,mouse.x,mouse.y);
+    outline_update(drag.active?&drag.preview:NULL);
+   }
   }
   previous=mouse;FXP_MARK(1130);
   if(fxw_take_damage(&windows,&damage)>0){fxd_damage(&display,&damage);dirty=1;}
@@ -282,14 +306,16 @@ static void controller(void)
    status_dirty=0;
   }
   FXP_MARK(1150);FXP_MARK(140);
-  (void)dirty;(void)fxd_render(&display,&windows,&terminals);FXP_MARK(1140);
+  /* Continue draining application output while dragging, but accumulate its
+   * damage. Repaint the latest contents once, after outline removal/release. */
+  (void)dirty;if(!drag.active)(void)fxd_render(&display,&windows,&terminals);FXP_MARK(1140);
   FXP_MARK(1100);
   if(quitting && !active())break;
   FXP_MARK(160);(void)_dos_sleep_pr(10);FXP_MARK(1160);
  }
  /* Never free shared channel while a task/process route remains. */
  while(fxc_detach()==FXT_BUSY)(void)_dos_sleep_pr(10);
- fxp_close(&platform);
+ outline_update(NULL);fxp_close(&platform);
 finish:
  fxime_close(&ime);
  /* Daemon has KEEPPR'ed, so this owner differs from live main task zero. */

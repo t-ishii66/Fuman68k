@@ -20,6 +20,12 @@ void fxg_bitmap(int x,int y,const unsigned char *bits,unsigned width,unsigned he
  * retained destinations are already presented, not marked dirty again.
  * 1 copied, 0 invalid/no-op (does not flush pending changes on rejection). */
 int fxg_scroll(int x,int y,int width,int height,int dy);
+/* Toggle a temporary one-pixel outer frame directly in GVRAM (low4bits XOR15).
+ * Shadow and current clipping are unchanged; valid rectangles must fit wholly
+ * in the screen. Pending normal pixels are presented before a valid toggle.
+ * Caller hides the mouse and toggles the frame off before normal drawing.
+ * 1 toggled, 0 rejected without flushing pending updates. */
+int fxg_outline(int x,int y,int width,int height);
 /* Transfer only the dirty half-open span of each row; clean rows untouched. */
 void fxg_present(void);
 #endif

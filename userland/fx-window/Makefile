@@ -16,6 +16,8 @@ test:
 	$(OUTPUT)/test_terminal
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined window.c ../../tests/test_fx_window.c -o $(OUTPUT)/test_window
 	$(OUTPUT)/test_window
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. window.c drag.c ../../tests/test_fx_drag.c -o $(OUTPUT)/test_drag
+	$(OUTPUT)/test_drag
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined ../../tests/test_fx_layout.c -o $(OUTPUT)/test_layout
 	$(OUTPUT)/test_layout
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. terminal.c window.c draw.c ../../tests/test_fx_draw.c -o $(OUTPUT)/test_draw
@@ -43,9 +45,9 @@ endif
 
 .PHONY: FORCE_FX
 FORCE_FX:
-$(OUTPUT)/FXSRV.X: FORCE_FX main.c client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h layout.h graphics.c graphics.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
+$(OUTPUT)/FXSRV.X: FORCE_FX main.c drag.c drag.h client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h layout.h graphics.c graphics.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
 	mkdir -p $(OUTPUT)
-	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(IME_FLAGS) main.c client.c terminal.c window.c platform.c graphics.c draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
+	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(IME_FLAGS) main.c drag.c client.c terminal.c window.c platform.c graphics.c draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
 $(OUTPUT)/FXWIN.X: launcher.c
 	mkdir -p $(OUTPUT)
 	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror launcher.c -o $@

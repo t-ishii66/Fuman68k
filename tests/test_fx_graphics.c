@@ -194,4 +194,55 @@ static void present_pairs(void)
  assert(sink[0]==0x1234&&sink[512U*512U+1U]==0xabcd);
  fxg_close();free(sink);puts("PASS all 256 present pairs, odd edges/tails and word-aligned sink");
 }
-int main(void){legacy();glyph_reference();scroll_reference();present_pairs();return 0;}
+static void outline_reference(void)
+{
+ static const struct {int x,y,w,h;} cases[]={
+  {20,20,480,384},{21,21,479,383},{0,0,512,512},{511,511,1,1},
+  {0,0,1,1},{20,20,1,17},{20,20,17,1},{20,20,2,2},
+  {0,511,512,1},{511,0,1,512}
+ };
+ uint16_t *sink=malloc((512U*512U+2U)*sizeof *sink);
+ uint16_t *before=malloc(512U*512U*sizeof *before);assert(sink&&before);
+ sink[0]=0x1234;sink[512U*512U+1U]=0xabcd;assert(!fxg_open(sink+1));
+ fxg_present();
+ /* Preserve even non-color bits in a target word; the overlay owns only the
+  * low four bits. The current clip does not trim a screen-contained frame. */
+ for(unsigned n=0;n<512U*512U;++n)sink[1+n]=(uint16_t)(n*37U+0x1234U);
+ memcpy(before,sink+1,512U*512U*sizeof *before);fxg_clip(100,100,2,2);
+ for(unsigned n=0;n<sizeof cases/sizeof cases[0];++n){
+  int x=cases[n].x,y=cases[n].y,w=cases[n].w,h=cases[n].h;unsigned changed=0;
+  assert(fxg_outline(x,y,w,h)==1);
+  for(unsigned row=0;row<512;++row)for(unsigned col=0;col<512;++col){
+   unsigned at=row*512+col;int edge=(int)col>=x&&(int)col<x+w&&(int)row>=y&&(int)row<y+h&&
+    ((int)col==x||(int)col==x+w-1||(int)row==y||(int)row==y+h-1);
+   assert(sink[1+at]==(uint16_t)(before[at]^(edge?15U:0U)));changed+=(unsigned)edge;
+  }
+  assert(changed==(unsigned)(w==1?h:h==1?w:2*w+2*h-4));
+  assert(fxg_outline(x,y,w,h)==1);assert(!memcmp(before,sink+1,512U*512U*sizeof *before));
+  assert(sink[0]==0x1234&&sink[512U*512U+1U]==0xabcd);
+ }
+ /* Invalid arguments must neither touch VRAM nor flush pending pixels. */
+ fxg_clip(0,0,512,512);fxg_fill(0,0,512,512,3);fxg_present();
+ fxg_fill(100,100,1,1,7);memcpy(before,sink+1,512U*512U*sizeof *before);
+ assert(!fxg_outline(-1,0,2,2));assert(!fxg_outline(0,-1,2,2));
+ assert(!fxg_outline(0,0,0,2));assert(!fxg_outline(0,0,2,0));
+ assert(!fxg_outline(0,0,-1,2));assert(!fxg_outline(512,0,1,1));
+ assert(!fxg_outline(0,512,1,1));assert(!fxg_outline(511,0,2,1));
+ assert(!fxg_outline(0,511,1,2));assert(!fxg_outline(INT_MIN,0,INT_MAX,2));
+ assert(!fxg_outline(0,INT_MIN,2,INT_MAX));assert(!fxg_outline(INT_MAX,0,1,1));
+ assert(!fxg_outline(0,0,INT_MAX,2));assert(!fxg_outline(0,0,2,INT_MAX));
+ assert(!memcmp(before,sink+1,512U*512U*sizeof *before));
+ /* A valid frame first flushes pending drawing, including one of its edges. */
+ assert(fxg_outline(100,100,2,2));assert(sink[1+100*512+100]==(7U^15U));
+ assert(fxg_outline(100,100,2,2));assert(sink[1+100*512+100]==7U);
+ /* Prove the overlay did not modify packed shadow: repaint only two pixels
+  * on either side to upload the untouched shadow between them. */
+ assert(fxg_outline(20,20,12,8));assert(sink[1+20*512+25]==(3U^15U));
+ fxg_fill(19,20,1,1,3);fxg_fill(32,20,1,1,3);fxg_present();
+ for(unsigned x=19;x<=32;++x)assert(sink[1+20*512+x]==3U);
+ fxg_fill(0,0,512,512,3);fxg_present();
+ assert(sink[0]==0x1234&&sink[512U*512U+1U]==0xabcd);
+ fxg_close();assert(!fxg_outline(0,0,1,1));free(before);free(sink);
+ puts("PASS temporary XOR outline, exact/degenerate perimeter, twice restore, invalid/pending flush and unchanged shadow");
+}
+int main(void){legacy();glyph_reference();scroll_reference();present_pairs();outline_reference();return 0;}

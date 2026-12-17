@@ -198,6 +198,25 @@ int fxg_scroll(int x,int y,int w,int h,int dy)
   * subsequent caller repaint of the exposed band should mark new damage. */
  return 1;
 }
+/* A temporary rubber-band is deliberately not part of the shadow. Its owner
+ * must toggle it off before another normal compositor update. Ignore clipping:
+ * an outline is accepted only as a complete screen-contained rectangle. */
+int fxg_outline(int x,int y,int w,int h)
+{
+ int row,col;
+ if(!shadow||w<=0||h<=0||x<0||y<0||x>=FXG_WIDTH||y>=FXG_HEIGHT||
+    w>FXG_WIDTH-x||h>FXG_HEIGHT-y)return 0;
+ fxg_present();
+ for(col=x;col<x+w;++col){
+  vram[(unsigned)y*FXG_WIDTH+(unsigned)col]^=15U;
+  if(h>1)vram[(unsigned)(y+h-1)*FXG_WIDTH+(unsigned)col]^=15U;
+ }
+ for(row=y+1;row<y+h-1;++row){
+  vram[(unsigned)row*FXG_WIDTH+(unsigned)x]^=15U;
+  if(w>1)vram[(unsigned)row*FXG_WIDTH+(unsigned)(x+w-1)]^=15U;
+ }
+ return 1;
+}
 /* A numeric pair becomes two adjacent GVRAM words on big-endian 68000.
  * MOVE.L requires only word alignment; host targets keep uint16 accesses. */
 static inline void present_pair(volatile uint16_t **target,unsigned code)

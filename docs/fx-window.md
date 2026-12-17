@@ -129,8 +129,14 @@ backend, not a separately installed console FEP. Files remain Shift-JIS.
 - **F4**: minimize the focused terminal.
 - **F10**: request desktop shutdown.
 - Click the **Terminal** icon to restore or open a terminal. Click a window to
-  focus it; drag its title bar to move it. The minimize button minimizes it,
-  and the close button requests closure.
+  focus it; drag its title bar to move its outline, then release the mouse
+  button to commit the move and redraw the contents. Esc cancels a move.
+  Other keys cancel the move before being delivered normally. The minimize
+  button minimizes the window, and the close button requests closure.
+
+While dragging, application execution and output collection continue, but screen
+updates are deferred until release or cancellation. The preview is only a thin
+outline; terminal text is not repainted on every mouse movement.
 
 Closing a window or pressing F10 marks its title with an exit request. This
 initial version does not inject `exit` or other text and does not forcibly kill
@@ -186,8 +192,14 @@ Selected rendering-only measurements for a warmed-up 60×20 terminal on a
 | One hundred single-character updates | 4.00 | 1.66 |
 
 These are not end-to-end command or emulator wall-clock timing guarantees.
-Large window redraws are still synchronous and can be visibly progressive on a
-10 MHz 68000; smooth dragging is not guaranteed. This is not a Unix process
+A separate dense-terminal move test using the same renderer compared ten full
+window moves/redraws with ten outline updates and one final redraw: 27.61 versus
+2.94 simulated seconds. The outline updates themselves took 0.24 seconds;
+release and the final redraw took 2.70 seconds. This compares movement strategies,
+not emulator wall-clock response.
+
+Large window redraws, including the final repaint after a move, are still
+synchronous and can be visibly progressive on a 10 MHz 68000. This is not a Unix process
 environment or a security boundary. Available memory limits the applications that can run;
 a two-terminal Canna configuration is not guaranteed to fit in 2 MiB.
 

@@ -107,6 +107,8 @@ void fxp_fill(int x,int y,int w,int h,unsigned color){fxg_fill(x,y,w,h,color);}
 void fxp_present(void){fxg_present();}
 int fxp_scroll(int x,int y,int width,int height,int dy)
 {return fxg_scroll(x,y,width,height,dy);}
+int fxp_outline(int x,int y,int width,int height)
+{return fxg_outline(x,y,width,height);}
 void fxp_glyph(int x,int y,uint16_t glyph,unsigned fg,unsigned bg,int wide)
 {
  struct iocs_fntbuf font;const unsigned char *bits;unsigned i,slot;
