@@ -1,15 +1,23 @@
-# FX-WINDOW experimental terminal desktop
+# FX-WINDOW experimental graphical desktop
 
-FX-WINDOW is a lightweight text-cell desktop for Fuman68k, with movable windows
-and up to two independent DOS-console SHELL sessions. It is **under development
-and has not completed acceptance testing**. Use writable copies of disposable
-images. This is not a general Human68k application windowing compatibility claim.
+FX-WINDOW is a lightweight **512×512, 16-color graphical desktop** for Fuman68k.
+It draws colored desktop icons, pixel window borders, title bars and buttons,
+with up to two independent DOS-console SHELL sessions. The default terminal is
+60 columns by 20 rows, using 8×16-pixel characters and 16×16-pixel Shift-JIS glyphs.
+Window decorations are graphical; only terminal contents use a character grid.
 
-Known blockers: with two terminals, long keyboard input can become very slow or
-lose characters, and the display can become black. Do not use this desktop for
-normal work yet. Kana input has been observed, but kanji conversion, GCC
-compilation from the desktop, and clean console restoration have not completed
-acceptance testing.
+This implementation is **under development and has not completed acceptance
+testing**. It is experimental work awaiting integration into the main branch.
+Use writable copies of disposable images. It does not claim general Human68k
+application windowing compatibility.
+
+Selected emulator checks have confirmed two real SHELL sessions, independent
+working directories, keyboard focus/minimize/restore, long command input,
+Canna kanji conversion and GCC assembly generation. Another terminal remained
+responsive while a CPU-bound application ran. The ASCII desktop has run with
+2 MiB RAM; the Canna and compiler checks used 12 MiB. Mouse window operations
+and console restoration are still under acceptance testing. These selected
+checks do not establish general application compatibility.
 
 ## Build an image on Ubuntu
 
@@ -47,6 +55,11 @@ Both images contain:
 - `/BIN/SHELL.X`: the actual Fuman shell executed by each terminal worker.
 - `/CONFIG.SYS`: background scheduling configuration, currently `PROCESS=8 2 10`.
 
+FX-WINDOW manages applications, terminal sessions, windows, focus and their
+cooperative shutdown policy. Fuman provides the underlying task switching,
+EXEC lifecycle, supported console routing and protection of shared DOS state.
+The desktop does not replace the kernel scheduler.
+
 The launcher and server must stay together. If moving them to another boot
 image, retain `/BIN/FXSRV.X`, `/BIN/SHELL.X` and enable `PROCESS` in `CONFIG.SYS`
 before rebooting. The current launcher uses drive A. Other programs and
@@ -55,11 +68,12 @@ optional development tools are not added by this image target.
 ## Controls
 
 - **F2**: restore a minimized terminal, or open another terminal if a worker is free.
-- **F3**: focus the next visible terminal.
+- **F3**: focus the next terminal, restoring it if minimized.
 - **F4**: minimize the focused terminal.
 - **F10**: request desktop shutdown.
 - Click the **Terminal** icon to restore or open a terminal. Click a window to
-  focus it; drag its title bar to move it. `[-]` minimizes and `[X]` requests closure.
+  focus it; drag its title bar to move it. The minimize button minimizes it,
+  and the close button requests closure.
 
 Closing a window or pressing F10 marks its title with an exit request. This
 initial version does not inject `exit` or other text and does not forcibly kill
@@ -77,10 +91,21 @@ is **Shift-JIS**, not UTF-8. Input state is separate for each terminal.
 
 ## Current limits
 
-The display uses the existing 768×512 text mode and a limited ANSI/CSI terminal
-model. ASCII, half-width kana and two-cell Shift-JIS are supported. This is not a
-complete VT100 emulation. Arbitrary Vim versions and general interactive editor
-operation inside FX-WINDOW have not been accepted as working.
+Start FX-WINDOW from the ordinary text console. It switches to a 512×512,
+16-color graphics mode and owns the graphics framebuffer while running. Do not
+run it with a RAM-disk driver that uses graphics VRAM. Existing graphics VRAM
+contents are not preserved, so launching it over another graphical application
+is unsupported. Console screen restoration is an acceptance item, not a promise
+that an arbitrary previous graphics environment can be recovered.
+
+Fonts are requested from the running machine's ROM through IOCS at runtime.
+No ROM image or extracted ROM font data is included in the source or generated
+FX-WINDOW image. Use the machine/emulator's appropriately supplied ROMs.
+
+The terminal implements a limited ANSI/CSI model with ASCII, half-width kana and
+two-cell Shift-JIS. It is not a complete VT100 emulation. Arbitrary Vim versions
+and general interactive editor operation inside FX-WINDOW have not been
+accepted as working.
 
 Only applications using supported DOS console input/output can be routed to
 these terminals. Programs that access IOCS input, IOCS graphics or VRAM directly
@@ -101,7 +126,8 @@ Optional host state tests require a host compiler with ASan/UBSan:
 make -C userland/fx-window test HOST_CC=clang
 ```
 
-These tests cover bounded terminal/window/input state and rendering logic;
+These tests cover bounded terminal/window/input state, pixel layout, graphical
+rendering and framebuffer transfer logic;
 they do not establish emulator or application acceptance.
 
 The original FX-WINDOW code is MIT licensed; retain Fuman's [LICENSE](../../LICENSE).

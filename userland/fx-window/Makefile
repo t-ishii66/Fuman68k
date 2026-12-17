@@ -16,8 +16,12 @@ test:
 	$(OUTPUT)/test_terminal
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined window.c ../../tests/test_fx_window.c -o $(OUTPUT)/test_window
 	$(OUTPUT)/test_window
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined ../../tests/test_fx_layout.c -o $(OUTPUT)/test_layout
+	$(OUTPUT)/test_layout
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. terminal.c window.c draw.c ../../tests/test_fx_draw.c -o $(OUTPUT)/test_draw
 	$(OUTPUT)/test_draw
+	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined graphics.c ../../tests/test_fx_graphics.c -o $(OUTPUT)/test_graphics
+	$(OUTPUT)/test_graphics
 	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. ime.c ../canna/compose.c ../canna/text.c ../../tests/test_fx_ime.c -o $(OUTPUT)/test_ime
 	$(OUTPUT)/test_ime
 check-image: check
@@ -39,9 +43,9 @@ endif
 
 .PHONY: FORCE_FX
 FORCE_FX:
-$(OUTPUT)/FXSRV.X: FORCE_FX main.c client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
+$(OUTPUT)/FXSRV.X: FORCE_FX main.c client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h layout.h graphics.c graphics.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
 	mkdir -p $(OUTPUT)
-	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(IME_FLAGS) main.c client.c terminal.c window.c platform.c draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
+	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(IME_FLAGS) main.c client.c terminal.c window.c platform.c graphics.c draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
 $(OUTPUT)/FXWIN.X: launcher.c
 	mkdir -p $(OUTPUT)
 	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror launcher.c -o $@
@@ -49,11 +53,15 @@ $(CANNA_TARGET)/libRK.a:
 	$(MAKE) -C ../.. build/optional/canna/package/MANIFEST.TXT
 image: all
 	$(MAKE) -C ../.. build/boot.bin build/loader.bin build/SHELL.X $(if $(filter 1,$(FX_CANNA)),build/optional/canna/package/MANIFEST.TXT)
-	mkdir -p $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN
+	mkdir -p $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES
 ifeq ($(FX_CANNA),1)
 	cp -R ../../build/optional/canna/package/SHARE ../../build/optional/canna/package/LICENSES $(OUTPUT)/tree-gui-$(FX_CANNA)/
 endif
 	cp ../../LICENSE $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSE
+	cp ../../LICENSES/elf2x68k-src-LICENSE.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/SDK-BSD.TXT
+	cp ../../LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/NEWLIB.TXT
+	cp ../../LICENSES/GCC-13.4.0-COPYING3.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/GCC-GPL.TXT
+	cp ../../LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/GCC-RT.TXT
 	cp $(OUTPUT)/FXSRV.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/FXSRV.X
 	cp ../../build/SHELL.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/SHELL.X
 	printf 'PROCESS=8 2 10\r\n' > $(OUTPUT)/CONFIG.SYS

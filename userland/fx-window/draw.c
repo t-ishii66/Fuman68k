@@ -1,140 +1,186 @@
-/* SPDX-License-Identifier: MIT */
+/* SPDX-License-Identifier: MIT
+ * Pixel desktop painter. No full-screen terminal-cell scan or framebuffer copy.
+ * The platform owns clipping, runtime fonts and physical graphics operations. */
 #include "draw.h"
+#include "platform.h"
 #include <string.h>
-static void cell(struct fxd_display *d,int x,int y,unsigned glyph,unsigned attr,unsigned wide)
+static int intersect(struct fxw_rect a,struct fxw_rect b,struct fxw_rect *out)
 {
- struct fxd_cell *c;
- if(x<0 || y<0 || x>=FXP_COLS || y>=FXP_ROWS) return;
- c=&d->next[y*FXP_COLS+x];
- c->glyph=(uint16_t)glyph; c->attr=(uint8_t)attr; c->wide=(uint8_t)wide;
+ int32_t right,bottom;
+ if(a.w<=0 || a.h<=0 || b.w<=0 || b.h<=0)return 0;
+ /* Public damage inputs may contain arbitrary signed coordinates. */
+ { int64_t ar=(int64_t)a.x+a.w,ab=(int64_t)a.y+a.h;
+   int64_t br=(int64_t)b.x+b.w,bb=(int64_t)b.y+b.h;
+   int64_t r=ar<br?ar:br,bot=ab<bb?ab:bb;
+   int32_t x=a.x>b.x?a.x:b.x,y=a.y>b.y?a.y:b.y;
+   if(r<=x || bot<=y)return 0;
+   /* Every caller clips against bounded screen/damage rectangles. */
+   right=(int32_t)r;bottom=(int32_t)bot;
+   *out=(struct fxw_rect){x,y,right-x,bottom-y};
+ }
+ return 1;
 }
-static void text(struct fxd_display *d,int x,int y,int width,const char *s,unsigned attr)
+void fxd_initialize(struct fxd_display *d)
+{if(d)memset(d,0,sizeof(*d));}
+void fxd_invalidate(struct fxd_display *d)
+{if(d)d->valid=0;}
+void fxd_damage(struct fxd_display *d,const struct fxw_rect *rectangle)
 {
- int i;
- for(i=0;i<width && s[i];++i) {
-  unsigned char c=(unsigned char)s[i];
-  cell(d,x+i,y,c>=32 && c<127?c:'?',attr,0);
+ struct fxw_rect r;int right,bottom;
+ const struct fxw_rect screen={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT};
+ if(!d || !rectangle || !intersect(*rectangle,screen,&r))return;
+ if(!d->damage.w){d->damage=r;return;}
+ right=d->damage.x+d->damage.w;bottom=d->damage.y+d->damage.h;
+ if(right<r.x+r.w)right=r.x+r.w;
+ if(bottom<r.y+r.h)bottom=r.y+r.h;
+ if(d->damage.x>r.x)d->damage.x=r.x;
+ if(d->damage.y>r.y)d->damage.y=r.y;
+ d->damage.w=right-d->damage.x;d->damage.h=bottom-d->damage.y;
+}
+void fxd_terminal_damage(struct fxd_display *d,const struct fxw_manager *m,fx_handle terminal,const struct fx_damage *td)
+{
+ fxw_handle order[FXW_MAX_WINDOWS];unsigned i,n;
+ if(!d || !m || !td || !td->w || !td->h)return;
+ n=fxw_order(m,order,FXW_MAX_WINDOWS);
+ for(i=0;i<n;++i){
+  const struct fxw_window *w=fxw_view(m,order[i]);struct fxl_parts p;struct fxw_rect r;
+  if(!w || w->client!=terminal || !fxl_layout(w->rect,&p))continue;
+  r=(struct fxw_rect){p.client.x+td->x*FXL_CELL_WIDTH,p.client.y+td->y*FXL_CELL_HEIGHT,
+                     td->w*FXL_CELL_WIDTH,td->h*FXL_CELL_HEIGHT};
+  if(intersect(r,p.client,&r))fxd_damage(d,&r);
  }
 }
-static unsigned attribute(unsigned color)
-{
- /* IOCS has cyan/yellow/white rather than ANSI's eight distinct colors. */
- static const unsigned char map[8]={0,2,1,2,1,3,1,3};
- unsigned fg=map[color&7U],bg=map[(color>>4)&7U];
- return fg|((color&8U)?4U:0U)|(bg?8U:0U);
-}
-void fxd_initialize(struct fxd_display *d) { if(d) memset(d,0,sizeof(*d)); }
-void fxd_invalidate(struct fxd_display *d) { if(d) d->valid=0; }
-static void window(struct fxd_display *d,const struct fxw_manager *m,
- const struct fx_system *system,fxw_handle h)
-{
- const struct fxw_window *w=fxw_view(m,h);
- const struct fx_terminal *t;
- int x,y,left,top,right,bottom;
- unsigned border;
- if(!w) return;
- left=w->rect.x; top=w->rect.y;
- right=left+w->rect.w-1; bottom=top+w->rect.h-1;
- border=m->focus==h?15U:3U;
- for(y=top;y<=bottom;++y) for(x=left;x<=right;++x) {
-  unsigned c=' ',a=3;
-  if(y==top || y==bottom) { c='-'; a=border; }
-  if(x==left || x==right) { c='|'; a=border; }
-  if((y==top || y==bottom) && (x==left || x==right)) c='+';
-  cell(d,x,y,c,a,0);
- }
- if(w->rect.w>8) {
-  text(d,left+2,top,w->rect.w-10,w->title,border);
-  text(d,right-6,top,6,"[-][X]",border);
- }
- t=fx_view(system,w->client);
- if(!t) return;
- for(y=0;y<t->rows && y<w->rect.h-2;++y)
-  for(x=0;x<t->cols && x<w->rect.w-2;++x) {
-   const struct fx_cell *c=&t->cells[y*FX_MAX_COLS+x];
-   unsigned a=attribute(c->color);
-   if(t->cursor && m->focus==h && y==t->y &&
-      (x==t->x || (c->wide==FX_WIDE_TAIL && x==t->x+1))) a^=8;
-   if(c->wide==FX_WIDE_LEAD && (x+1>=t->cols || x+1>=w->rect.w-2))
-    cell(d,left+1+x,top+1+y,' ',a,0);
-   else cell(d,left+1+x,top+1+y,c->glyph?c->glyph:' ',a,c->wide);
-  }
-}
-static int equal(const struct fxd_cell *a,const struct fxd_cell *b)
-{ return a->glyph==b->glyph && a->attr==b->attr && a->wide==b->wide; }
-unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
-{
- fxw_handle order[FXW_MAX_WINDOWS];
- unsigned count,i,runs=0;
- int x,y;
- if(!d || !m || !s) return 0;
- for(y=0;y<FXP_ROWS;++y) for(x=0;x<FXP_COLS;++x)
-  cell(d,x,y,' ',y==0 || y==FXP_ROWS-1?11U:1U,0);
- text(d,1,0,94,"FX-WINDOW | F2 terminal | F3 next | F4 minimize | F10 exit",11);
- text(d,2,3,12,"+--------+",3);
- text(d,2,4,12,"|  >_    |",3);
- text(d,2,5,12,"+--------+",3);
- text(d,3,6,12,"Terminal",3);
- text(d,1,FXP_ROWS-1,94,"F2: terminal | F3: next | F4: minimize | title: drag | [X]: close | F10: exit",11);
- count=fxw_order(m,order,FXW_MAX_WINDOWS);
- for(i=0;i<count;++i) window(d,m,s,order[i]);
- /* Occlusion can expose half a Shift-JIS glyph. Never send an orphan byte. */
- for(y=0;y<FXP_ROWS;++y) for(x=0;x<FXP_COLS;++x) {
-  struct fxd_cell *c=&d->next[y*FXP_COLS+x];
-  if(c->wide==FX_WIDE_LEAD) {
-   if(x==FXP_COLS-1 || c[1].wide!=FX_WIDE_TAIL || c[1].glyph!=c->glyph || c[1].attr!=c->attr)
-    { c->glyph=' '; c->wide=0; }
-  } else if(c->wide==FX_WIDE_TAIL) {
-   if(!x || c[-1].wide!=FX_WIDE_LEAD || c[-1].glyph!=c->glyph || c[-1].attr!=c->attr)
-    { c->glyph=' '; c->wide=0; }
-  }
- }
- /* Whole changed attribute runs also repair either half of an old wide glyph. */
- for(y=0;y<FXP_ROWS;++y) {
-  x=0;
-  while(x<FXP_COLS) {
-   int start=x,end=x,changed=0,n=0,j;
-   unsigned attr=d->next[y*FXP_COLS+x].attr;
-   char buffer[FXP_COLS*2+1];
-   while(end<FXP_COLS && d->next[y*FXP_COLS+end].attr==attr) ++end;
-   for(j=start;j<end;++j) if(!d->valid || !equal(&d->next[y*FXP_COLS+j],&d->previous[y*FXP_COLS+j])) changed=1;
-   if(changed) {
-    for(j=start;j<end;++j) {
-     const struct fxd_cell *c=&d->next[y*FXP_COLS+j];
-     if(c->wide==FX_WIDE_TAIL) continue;
-     if(c->wide==FX_WIDE_LEAD) buffer[n++]=(char)(c->glyph>>8);
-     buffer[n++]=(char)c->glyph;
-    }
-    buffer[n]=0;
-    if(!runs) fxp_begin_draw();
-    fxp_putrun((unsigned)start,(unsigned)y,(unsigned)(end-start),attr,buffer);
-    ++runs;
-   }
-   x=end;
-  }
- }
- if(runs) fxp_end_draw();
- memcpy(d->previous,d->next,sizeof(d->next)); d->valid=1;
- return runs;
-}
-
-/* Bounded status composition; never split a wide glyph at the cell edge. */
-static unsigned status_copy(char *out,const unsigned char *in,unsigned cells,unsigned *bytes)
+static unsigned status_copy(char *out,const unsigned char *in,unsigned cells)
 {
  unsigned used=0,n=0;
- while(*in && used<cells){
+ while(in && *in && used<cells){
   unsigned c=*in,wide=(c>=0x81&&c<=0x9f)||(c>=0xe0&&c<=0xfc);
-  if(wide){if(!in[1]||used+2>cells)break;out[n++]=(char)*in++;out[n++]=(char)*in++;used+=2;}
+  if(wide){if(!in[1] || used+2>cells)break;out[n++]=(char)*in++;out[n++]=(char)*in++;used+=2;}
   else{out[n++]=(char)*in++;++used;}
  }
  while(used++<cells)out[n++]=' ';
- *bytes=n;return n;
+ return n;
 }
-void fxd_status_line(char out[FXP_COLS*2+1],const char *status,const unsigned char *preedit,int mode)
+void fxd_status(struct fxd_display *d,const char *status,const unsigned char *preedit,int mode)
 {
- unsigned n=0,part;
- if(mode<0){status_copy(out,(const unsigned char *)status,FXP_COLS,&n);out[n]=0;return;}
- status_copy(out,(const unsigned char *)status,48,&n);
- status_copy(out+n,(const unsigned char *)(mode?" IME ON  ":" IME OFF "),9,&part);n+=part;
- status_copy(out+n,preedit,FXP_COLS-57,&part);n+=part;out[n]=0;
+ char buffer[FXD_STATUS_CELLS*2+1];unsigned n;
+ struct fxw_rect r=fxl_status();
+ if(!d)return;
+ if(mode<0)n=status_copy(buffer,(const unsigned char *)status,FXD_STATUS_CELLS);
+ else{
+  n=status_copy(buffer,(const unsigned char *)status,32);
+  n+=status_copy(buffer+n,(const unsigned char *)(mode?" IME ON  ":" IME OFF "),9);
+  n+=status_copy(buffer+n,preedit,FXD_STATUS_CELLS-41);
+ }
+ buffer[n]=0;
+ if(strcmp(buffer,d->status)){memcpy(d->status,buffer,n+1);fxd_damage(d,&r);}
+}
+static void fill(struct fxd_display *d,struct fxw_rect clip,int x,int y,int w,int h,unsigned color)
+{
+ struct fxw_rect r;
+ if(intersect((struct fxw_rect){x,y,w,h},clip,&r)){
+  fxp_fill(r.x,r.y,r.w,r.h,color);++d->calls;
+ }
+}
+static void glyph(struct fxd_display *d,struct fxw_rect clip,int x,int y,unsigned code,unsigned fg,unsigned bg,int wide)
+{
+ struct fxw_rect r;
+ if(intersect((struct fxw_rect){x,y,wide?16:8,16},clip,&r)){
+  fxp_glyph(x,y,(uint16_t)code,fg,bg,wide);++d->calls;
+ }
+}
+static void text(struct fxd_display *d,struct fxw_rect clip,int x,int y,int width,const char *s,unsigned fg,unsigned bg)
+{
+ int used=0;
+ if(!s)return;
+ while(*s && used<width){
+  unsigned c=(unsigned char)*s++,code=c;int wide=(c>=0x81&&c<=0x9f)||(c>=0xe0&&c<=0xfc);
+  if(wide){if(!*s || used+2>width)break;code=(c<<8)|(unsigned char)*s++;}
+  glyph(d,clip,x+used*8,y,code,fg,bg,wide);used+=wide?2:1;
+ }
+}
+static void bevel(struct fxd_display *d,struct fxw_rect clip,struct fxw_rect r,unsigned face)
+{
+ fill(d,clip,r.x,r.y,r.w,r.h,face);
+ fill(d,clip,r.x,r.y,r.w,2,15);fill(d,clip,r.x,r.y,2,r.h,15);
+ fill(d,clip,r.x,r.y+r.h-2,r.w,2,8);fill(d,clip,r.x+r.w-2,r.y,2,r.h,8);
+}
+static void desktop(struct fxd_display *d,struct fxw_rect clip)
+{
+ struct fxw_rect icon=fxl_icon(),status=fxl_status();
+ fill(d,clip,clip.x,clip.y,clip.w,clip.h,4);
+ fill(d,clip,0,0,FXL_SCREEN_WIDTH,24,1);
+ text(d,clip,12,4,62,"FX-WINDOW",15,1);
+ /* Original geometric terminal icon: monitor, screen and stand. */
+ bevel(d,clip,(struct fxw_rect){icon.x+3,icon.y+3,42,32},7);
+ fill(d,clip,icon.x+7,icon.y+7,34,23,0);
+ fill(d,clip,icon.x+11,icon.y+12,2,2,10);
+ fill(d,clip,icon.x+13,icon.y+14,2,2,10);
+ fill(d,clip,icon.x+11,icon.y+16,2,2,10);
+ fill(d,clip,icon.x+20,icon.y+19,10,2,10);
+ fill(d,clip,icon.x+20,icon.y+35,8,6,7);
+ fill(d,clip,icon.x+12,icon.y+41,24,3,15);
+ text(d,clip,icon.x-8,icon.y+50,8,"Terminal",15,4);
+ fill(d,clip,status.x,status.y,status.w,status.h,7);
+ fill(d,clip,status.x,status.y,status.w,1,15);
+ text(d,clip,status.x,status.y+2,FXD_STATUS_CELLS,d->status,0,7);
+}
+static void button(struct fxd_display *d,struct fxw_rect clip,struct fxw_rect r,int close)
+{
+ int i;bevel(d,clip,r,7);
+ if(close)for(i=4;i<12;++i){
+  fill(d,clip,r.x+i,r.y+i,1,1,0);fill(d,clip,r.x+15-i,r.y+i,1,1,0);
+ }else fill(d,clip,r.x+4,r.y+10,8,2,0);
+}
+static void paint_window(struct fxd_display *d,struct fxw_rect damage,const struct fxw_manager *m,const struct fx_system *s,fxw_handle handle)
+{
+ const struct fxw_window *w=fxw_view(m,handle);const struct fx_terminal *t;
+ struct fxl_parts p;struct fxw_rect clip,client_clip;
+ const struct fxw_rect workspace={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT};
+ int x,y,x0,x1,y0,y1,cols,rows;unsigned title_color;
+ if(!w || !fxl_layout(w->rect,&p) || !intersect(p.outer,damage,&clip) || !intersect(clip,workspace,&clip))return;
+ fxp_clip(clip.x,clip.y,clip.w,clip.h);
+ bevel(d,clip,p.outer,7);
+ title_color=m->focus==handle?1U:8U;
+ fill(d,clip,p.title.x,p.title.y,p.title.w,p.title.h,title_color);
+ text(d,clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,15,title_color);
+ button(d,clip,p.minimize,0);button(d,clip,p.close,1);
+ fill(d,clip,p.client.x,p.client.y,p.client.w,p.client.h,0);
+ t=fx_view(s,w->client);
+ if(!t || !intersect(p.client,clip,&client_clip))return;
+ /* Only rows/cells intersecting damage are visited. One preceding lead cell
+  * is sufficient when the first visible cell is a Shift-JIS trailing half. */
+ fxp_clip(client_clip.x,client_clip.y,client_clip.w,client_clip.h);
+ cols=p.client.w/8;if(cols>t->cols)cols=t->cols;
+ rows=p.client.h/16;if(rows>t->rows)rows=t->rows;
+ x0=(client_clip.x-p.client.x)/8;x1=(client_clip.x+client_clip.w-p.client.x+7)/8;
+ y0=(client_clip.y-p.client.y)/16;y1=(client_clip.y+client_clip.h-p.client.y+15)/16;
+ if(x1>cols)x1=cols;
+ if(y1>rows)y1=rows;
+ for(y=y0;y<y1;++y){
+  int first=x0;
+  if(first>0 && first<cols && t->cells[y*FX_MAX_COLS+first].wide==FX_WIDE_TAIL)--first;
+  for(x=first;x<x1;++x){
+   const struct fx_cell *c=&t->cells[y*FX_MAX_COLS+x];unsigned code=c->glyph?c->glyph:' ';
+   int wide=c->wide==FX_WIDE_LEAD;
+   if(c->wide==FX_WIDE_TAIL)continue;
+   if(wide && (x+1>=cols || c[1].wide!=FX_WIDE_TAIL || c[1].glyph!=c->glyph)){wide=0;code='?';}
+   glyph(d,client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
+  }
+ }
+ if(m->focus==handle && t->cursor && t->x<cols && t->y<rows){
+  const struct fx_cell *c=&t->cells[t->y*FX_MAX_COLS+t->x];
+  fill(d,client_clip,p.client.x+t->x*8,p.client.y+t->y*16+14,c->wide==FX_WIDE_LEAD?16:8,2,15);
+ }
+}
+unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
+{
+ struct fxw_rect clip;fxw_handle order[FXW_MAX_WINDOWS];unsigned i,n;
+ if(!d || !m || !s)return 0;
+ if(!d->valid){const struct fxw_rect all={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT};fxd_damage(d,&all);}
+ if(!d->damage.w)return 0;
+ clip=d->damage;d->calls=0;fxp_begin_draw();fxp_clip(clip.x,clip.y,clip.w,clip.h);
+ desktop(d,clip);n=fxw_order(m,order,FXW_MAX_WINDOWS);
+ for(i=0;i<n;++i)paint_window(d,clip,m,s,order[i]);
+ fxp_end_draw();d->valid=1;memset(&d->damage,0,sizeof(d->damage));return d->calls;
 }

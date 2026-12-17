@@ -1,72 +1,154 @@
 /* SPDX-License-Identifier: MIT
  * The single physical-display/input owner. All font rendering stays in IOCS. */
 #include "platform.h"
+#include "graphics.h"
 #include <stdlib.h>
 #include <string.h>
 #include <x68k/iocs.h>
-struct fxp_bitmap { unsigned short width,height; unsigned char data[FXP_COLS*8*FXP_ROWS*16/4]; };
+struct fxp_bitmap { unsigned short width,height; unsigned char data[768*512/8]; };
+static unsigned char ascii_bits[256][16],ascii_valid[256];
+struct cached_glyph { unsigned code;unsigned char bits[32]; };
+static struct cached_glyph wide_cache[32];
+static unsigned wide_next;
 static int drawing_mouse;
+#ifdef FX_PROFILE
+volatile uint16_t fxp_probe;
+volatile uint32_t fxp_counts[5];
+#endif
+static int mouse_visible(void)
+{
+ int16_t state;FXP_MARK(5);state=(int16_t)_iocs_ms_stat();FXP_MARK(1005);
+ return state!=0;
+}
+static void mouse_hide(void)
+{FXP_MARK(6);_iocs_ms_curof();FXP_MARK(1006);}
+static void mouse_show(void)
+{FXP_MARK(7);_iocs_ms_curon();FXP_MARK(1007);}
+static uint32_t mouse_position(void)
+{uint32_t p;FXP_MARK(3);p=(uint32_t)_iocs_ms_curgt();FXP_MARK(1003);return p;}
+/* B_CONSOL's D1 return is an offset X/8+Y*128, not packed X/Y.
+ * The SDK returns D2 only, so query both documented registers directly. */
+static void console_bounds(struct fxp_platform *p)
+{
+ register uint32_t call __asm__("d0")=0x2e;
+ register uint32_t origin __asm__("d1")=UINT32_MAX;
+ register uint32_t size __asm__("d2")=UINT32_MAX;
+ __asm__ volatile("trap #15":"+d"(call),"+d"(origin),"+d"(size)::"a0","a1","cc","memory");
+ p->console_origin=origin;p->console_size=size;
+}
 int fxp_open(struct fxp_platform *p)
 {
- int mode;
- struct fxp_bitmap *bitmap;
- if(!p) return -1;
- memset(p,0,sizeof(*p));
- mode=_iocs_crtmod(-1);
- if(mode!=16 && mode!=20 && mode!=24) return -1;
- bitmap=malloc(sizeof(*bitmap));
- if(!bitmap) return -1;
- p->mouse_visible=_iocs_ms_stat()!=0;
- p->saved_mouse=(uint32_t)_iocs_ms_curgt();
- _iocs_ms_curof();
- _iocs_b_curoff();
- bitmap->width=FXP_COLS*8;
- bitmap->height=FXP_ROWS*16;
- _iocs_textget(0,0,(struct iocs_fntbuf *)bitmap);
- p->saved_text=bitmap;
- p->opened=1;
- _iocs_ms_curon();
- return 0;
+ int mode;unsigned i;struct fxp_bitmap *bitmap;
+ static const unsigned short palette[16]={0,0x003e,0x07c0,0x07fe,0xf800,0xf83e,0xffc0,0x8420,
+  0x4200,0x423e,0x47c0,0x47fe,0xfc00,0xfc3e,0xffe0,0xfffe};
+ if(!p)return -1;
+ memset(p,0,sizeof(*p));mode=_iocs_crtmod(-1);
+ if(mode!=16&&mode!=20&&mode!=24)return -1;
+ bitmap=malloc(2*sizeof(*bitmap));if(!bitmap)return -1;
+ if(fxg_open((volatile uint16_t *)0xc00000UL)<0){free(bitmap);return -1;}
+ p->saved_mode=mode;p->saved_text=bitmap;
+ p->saved_cursor=(uint32_t)_iocs_b_locate(-1,-1);
+ p->saved_color=(unsigned)(uint8_t)_iocs_b_color(-1)&15U;
+ p->mouse_visible=mouse_visible();p->saved_mouse=mouse_position();mouse_hide();
+ _iocs_b_curoff();console_bounds(p);
+ for(i=0;i<16;++i){p->graph_palette[i]=_iocs_gpalet((int)i,-1);p->text_palette[i]=_iocs_tpalet2((int)i,-1);}
+ for(i=0;i<2;++i){
+  bitmap[i].width=768;bitmap[i].height=512;_iocs_tcolor(1U<<i);
+  FXP_MARK(9);_iocs_textget(0,0,(struct iocs_fntbuf *)(bitmap+i));FXP_MARK(1009);
+ }
+ _iocs_tcolor(0);_iocs_crtmod(4);_iocs_g_clr_on();_iocs_b_curoff();
+ /* Mode4 has four 16-color pages: show only our C00000 page at origin. */
+ (void)_iocs_apage(0);(void)_iocs_home(0,0,0);(void)_iocs_vpage(1);
+ for(i=0;i<16;++i)(void)_iocs_gpalet((int)i,palette[i]);
+ _iocs_ms_init();_iocs_ms_limit(0,0,FXP_WIDTH-1,FXP_HEIGHT-1);
+ _iocs_ms_curst(FXP_WIDTH/2,FXP_HEIGHT/2);
+ memset(ascii_valid,0,sizeof ascii_valid);memset(wide_cache,0,sizeof wide_cache);wide_next=0;
+ p->opened=1;mouse_show();return 0;
 }
 void fxp_close(struct fxp_platform *p)
 {
- if(!p || !p->opened) return;
- _iocs_ms_curof();
- _iocs_textput(0,0,(const struct iocs_fntbuf *)p->saved_text);
+ unsigned i;struct fxp_bitmap *bitmap;
+ if(!p||!p->opened)return;
+ bitmap=p->saved_text;mouse_hide();_iocs_crtmod(p->saved_mode);_iocs_b_curoff();
+ for(i=0;i<16;++i){(void)_iocs_gpalet((int)i,p->graph_palette[i]);(void)_iocs_tpalet2((int)i,p->text_palette[i]);}
+ for(i=0;i<2;++i){_iocs_tcolor(1U<<i);
+  FXP_MARK(10);_iocs_textput(0,0,(const struct iocs_fntbuf *)(bitmap+i));FXP_MARK(1010);
+ }
+ _iocs_tcolor(0);
+ (void)_iocs_b_consol((int)((p->console_origin&127U)*8U),(int)(p->console_origin>>7),
+     (int)(p->console_size>>16),(int)(p->console_size&65535U));
+ (void)_iocs_b_color((int)p->saved_color);
+ (void)_iocs_b_locate((int)(p->saved_cursor>>16),(int)(p->saved_cursor&65535U));
+ _iocs_ms_init();_iocs_ms_limit(0,0,767,511);
  _iocs_ms_curst((int)(p->saved_mouse>>16),(int)(p->saved_mouse&65535U));
- if(p->mouse_visible) _iocs_ms_curon();
- _iocs_b_curon();
- free(p->saved_text);
- memset(p,0,sizeof(*p));
+ if(p->mouse_visible)mouse_show();
+ _iocs_b_curon();fxg_close();free(bitmap);memset(p,0,sizeof(*p));
 }
 int fxp_key(void)
 {
- if(!_iocs_b_keysns()) return -1;
- return _iocs_b_keyinp()&65535;
+ int status,key;
+ FXP_MARK(1);status=_iocs_b_keysns();FXP_MARK(1001);
+ if(!status)return -1;
+ FXP_MARK(2);key=_iocs_b_keyinp();FXP_MARK(1002);
+ return key&65535;
 }
 void fxp_mouse(struct fxp_mouse *m)
 {
- uint32_t position=(uint32_t)_iocs_ms_curgt();
+ uint32_t position=mouse_position();
  if(!m) return;
- m->x=(int)((position>>16)&65535U)/8;
- m->y=(int)(position&65535U)/16;
- if(m->x>=FXP_COLS) m->x=FXP_COLS-1;
- if(m->y>=FXP_ROWS) m->y=FXP_ROWS-1;
- m->buttons=(uint16_t)_iocs_ms_getdt();
+ m->x=(int)((position>>16)&65535U);
+ m->y=(int)(position&65535U);
+ if(m->x>=FXP_WIDTH)m->x=FXP_WIDTH-1;
+ if(m->y>=FXP_HEIGHT)m->y=FXP_HEIGHT-1;
+ FXP_MARK(4);m->buttons=(uint16_t)_iocs_ms_getdt();FXP_MARK(1004);
+}
+void fxp_clip(int x,int y,int w,int h){fxg_clip(x,y,w,h);}
+void fxp_fill(int x,int y,int w,int h,unsigned color){fxg_fill(x,y,w,h,color);}
+void fxp_present(void){fxg_present();}
+void fxp_glyph(int x,int y,uint16_t glyph,unsigned fg,unsigned bg,int wide)
+{
+ struct iocs_fntbuf font;const unsigned char *bits;unsigned i,slot;
+ if(!wide&&glyph==32U){fxg_fill(x,y,8,16,bg);return;}
+ if(!wide){
+  unsigned c=glyph&255U;
+  if(!ascii_valid[c]){
+   memset(&font,0,sizeof font);(void)_iocs_fntget(8,(int)c,&font);
+   if(font.xl!=8||font.yl!=16){fxg_fill(x,y,8,16,bg);return;}
+   memcpy(ascii_bits[c],font.buffer,16);ascii_valid[c]=1;
+  }
+  bits=ascii_bits[c];
+ }else{
+  for(i=0;i<32;++i)if(wide_cache[i].code==glyph)break;
+  if(i==32){
+   memset(&font,0,sizeof font);(void)_iocs_fntget(8,(int)glyph,&font);
+   if(font.xl!=16||font.yl!=16){fxg_fill(x,y,16,16,bg);return;}
+   slot=wide_next++&31U;wide_cache[slot].code=glyph;
+   memcpy(wide_cache[slot].bits,font.buffer,32);i=slot;
+  }
+  bits=wide_cache[i].bits;
+ }
+ fxg_bitmap(x,y,bits,wide?16U:8U,16,fg,bg);
 }
 void fxp_putrun(unsigned x,unsigned y,unsigned width,unsigned attr,const char *text)
 {
- if(x>=FXP_COLS || y>=FXP_ROWS || !width || !text) return;
- if(width>FXP_COLS-x) width=FXP_COLS-x;
- _iocs_b_putmes((int)(attr&15U),(int)x,(int)y,(int)width-1,text);
+ unsigned i=0,fg=attr&3U,bg=0;
+ if(attr&8U){bg=fg;fg=0;}
+ if(!text||x>=FXP_COLS||y>=FXP_ROWS)return;
+ if(width>FXP_COLS-x)width=FXP_COLS-x;
+ while(i<width&&*text){
+  unsigned c=(unsigned char)*text++,wide=(c>=0x81U&&c<=0x9fU)||(c>=0xe0U&&c<=0xfcU);
+  if(wide){if(!*text||i+2>width)break;c=(c<<8)|(unsigned char)*text++;}
+  fxp_glyph((int)(x+i)*8,(int)y*16,(uint16_t)c,fg,bg,(int)wide);i+=wide?2U:1U;
+ }
 }
 void fxp_begin_draw(void)
 {
- drawing_mouse=_iocs_ms_stat()!=0;
- if(drawing_mouse) _iocs_ms_curof();
+ drawing_mouse=mouse_visible();
+ if(drawing_mouse) mouse_hide();
 }
 void fxp_end_draw(void)
 {
- if(drawing_mouse) _iocs_ms_curon();
+ fxg_present();
+ if(drawing_mouse) mouse_show();
  drawing_mouse=0;
 }

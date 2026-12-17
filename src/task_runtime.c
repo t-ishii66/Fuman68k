@@ -15,14 +15,14 @@ struct runtime {
 };
 static struct runtime saved[TASK_LIMIT];
 /* The scheduler guard remains set while copying file contexts. Keep MFP
- * receive IRQs (level 6) serviceable; a 68000 byte serial receiver cannot
+ * receive IRQs (level 6) and SCC mouse IRQs (level 5) serviceable; a 68000 byte serial receiver cannot
  * tolerate a millisecond-scale all-interrupts-masked snapshot. Nested timer
  * callbacks only advance time and never switch or mutate task records. */
 static unsigned session_interrupts(void)
 {
     unsigned short previous,enabled;
     __asm__ volatile("move.w %%sr,%0":"=d"(previous));
-    enabled=(unsigned short)((previous&~0x0700U)|0x0500U);
+    enabled=(unsigned short)((previous&~0x0700U)|0x0400U);
     __asm__ volatile("move.w %0,%%sr"::"d"(enabled):"cc","memory");
     return previous;
 }

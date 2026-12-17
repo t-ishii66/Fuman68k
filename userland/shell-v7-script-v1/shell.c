@@ -56,7 +56,7 @@ static int execute(const char *line,int quiet,int *fatal)
  if(io_status<0){print_result("SHELL: restore standard IO error ",io_status);*fatal=1;return 127;}
  if(status<0){print_result("SHELL: exec error ",status);return 126;}
  if((unsigned)status>65535U){print_result("SHELL: abnormal exit ",status);return 126;}
- if(!quiet)print_result("SHELL: status ",status);
+ if(!quiet && status)print_result("SHELL: status ",status);
  return status;
 }
 static int dispatch(const char *line,int command_mode,int *leave,int *fatal)

@@ -12,7 +12,8 @@ int main(void)
  struct dos_psp *psp;
  char filename[258]="A:\\BIN\\FXSRV.X";
  unsigned char command[258]={0};
- int id,my,status;
+ int id,my,status;unsigned owner;
+ unsigned char server_name[16];
  memset(&info,0,sizeof(info));strcpy((char *)info.name,GUI_NAME);
  if(_dos_get_pr(-1,&info)>=1){_dos_print("FX-WINDOW: already active\r\n");return 1;}
  my=_dos_get_pr(-2,&info);
@@ -25,10 +26,17 @@ int main(void)
  if(status!=0x10000){_dos_print("FX-WINDOW: cannot create resident controller\r\n");return 1;}
  memset(&info,0,sizeof(info));strcpy((char *)info.name,GUI_NAME);
  id=_dos_get_pr(-1,&info);
- if(id<1 || _dos_send_pr(my,id,0xfffb,NULL,0)<0){
+ if(id<1){_dos_print("FX-WINDOW: resident controller not found; reboot required\r\n");return 1;}
+ owner=info.psp_id;memcpy(server_name,info.name,sizeof server_name);
+ if(_dos_send_pr(my,id,0xfffb,NULL,0)<0){
   _dos_print("FX-WINDOW: controller wake failed; reboot required\r\n");return 1;
  }
- /* Do not time out and free a resident group still executing user programs. */
- while(_dos_get_pr(id,&info)>=0)(void)_dos_sleep_pr(100);
+ /* Wait for this controller, not a later task reusing its numeric ID.
+  * No timeout frees a resident group still executing user programs. */
+ for(;;){
+  if(_dos_get_pr(id,&info)<0 || info.psp_id!=owner ||
+     memcmp(info.name,server_name,sizeof server_name))break;
+  (void)_dos_sleep_pr(100);
+ }
  return 0;
 }

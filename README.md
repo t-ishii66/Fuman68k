@@ -158,8 +158,8 @@ on the build and is printed by the image builder. See the [Canna guide](docs/can
 ## Experimental FX-WINDOW
 
 An optional [FX-WINDOW desktop build](userland/fx-window/README.md) provides
-terminal windows. It is not ready for normal use: long input and display
-problems remain with two terminals. It does not replace the default console.
+graphical terminal windows. Acceptance testing of multiple terminals and
+console restoration is still in progress. It does not replace the default console.
 
 ## Scope
 
