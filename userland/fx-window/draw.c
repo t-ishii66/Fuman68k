@@ -165,6 +165,9 @@ static void paint_window(struct fxd_display *d,struct fxw_rect damage,const stru
    int wide=c->wide==FX_WIDE_LEAD;
    if(c->wide==FX_WIDE_TAIL)continue;
    if(wide && (x+1>=cols || c[1].wide!=FX_WIDE_TAIL || c[1].glyph!=c->glyph)){wide=0;code='?';}
+   /* The clipped client background was already cleared above. Most shell
+    * cells are blank: do not clear their sixteen scanlines a second time. */
+   if(!wide&&code==' '&&!(c->color>>4))continue;
    glyph(d,client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
   }
  }

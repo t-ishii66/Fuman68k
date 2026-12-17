@@ -157,9 +157,10 @@ on the build and is printed by the image builder. See the [Canna guide](docs/can
 
 ## Experimental FX-WINDOW
 
-An optional [FX-WINDOW desktop build](userland/fx-window/README.md) provides
-graphical terminal windows. Acceptance testing of multiple terminals and
-console restoration is still in progress. It does not replace the default console.
+An optional [FX-WINDOW desktop build](docs/fx-window.md) provides
+graphical windows with two independent SHELL sessions and optional Canna
+Japanese input. The guide describes controls, tested configurations and current
+limits. It does not replace the default console.
 
 ## Scope
 

@@ -97,6 +97,9 @@ int fxw_focus(struct fxw_manager *m,fxw_handle h)
 {
  struct fxw_window *p=lookup(m,h);unsigned i=h&65535U;
  if(!p||p->minimized)return FXW_INVALID;
+ /* Clicking an already focused top window does not expose any pixels.
+  * Avoid a full repaint before the first drag motion can be consumed. */
+ if(m->focus==h&&m->count&&m->z[m->count-1U]==i-1U)return FXW_OK;
  remove_z(m,i-1U);m->z[m->count++]=(uint8_t)(i-1U);damage(m,p->rect);set_focus(m,h);return FXW_OK;
 }
 int fxw_close(struct fxw_manager *m,fxw_handle h)

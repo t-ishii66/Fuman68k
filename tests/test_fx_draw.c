@@ -40,8 +40,15 @@ int main(void)
  a=fxw_open(&m,(struct fxw_rect){14,96,484,408},"Pixel terminal",terminal);assert(a);
  assert(fxl_layout(fxw_view(&m,a)->rect,&p));
  assert(fx_write(&s,terminal,(const uint8_t *)"AB\x82\xa0",4)==0);
+ {const char colored[]="\x1b[2;2H\x1b[44m \x1b[0m";
+  assert(fx_write(&s,terminal,(const uint8_t *)colored,sizeof colored-1)==0);}
  fxd_initialize(&d);fxd_status(&d,"F2 new | F10 exit",(const unsigned char *)"",-1);
  window_damage(&d,&m);count=fxd_render(&d,&m,&s);assert(count&&wide_glyphs);
+ /* An almost empty 1440-cell terminal must not issue 1440 glyph draws.
+  * Its blank client pixels still need the correct cleared background. */
+ assert(glyphs<160);
+ assert(pixels[(p.client.y+10*16)*512+p.client.x+10*8]==0);
+ assert(pixels[(p.client.y+16)*512+p.client.x+8]==4);
  assert(fxd_render(&d,&m,&s)==0);assert(begins==ends);
  /* Single-cell dirty repaint must not visit every terminal cell. */
  assert(fx_take_damage(&s,terminal,&td)>0);

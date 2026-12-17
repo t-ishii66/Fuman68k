@@ -47,6 +47,8 @@ int main(void)
  assert(fxw_order(m,order,8)==2&&order[0]==a&&order[1]==b);
  assert(fxw_focus(m,a)==0&&fxw_hit(m,12,8)==a&&m->focus==a);
  assert(fxw_take_damage(m,&d)==1&&d.x==2&&d.y==3&&d.w==40&&d.h==17);
+ assert(fxw_focus(m,a)==0&&fxw_take_damage(m,&d)==0);
+ assert(fxw_order(m,order,8)==2&&order[0]==b&&order[1]==a);
  assert(fxw_move(m,a,INT32_MAX,INT32_MIN)==0&&fxw_view(m,a)->rect.x==66&&fxw_view(m,a)->rect.y==0);
  assert(fxw_take_damage(m,&d)==1&&d.x==2&&d.y==0&&d.w==94&&d.h==15);
  assert(fxw_minimize(m,a)==0&&m->focus==b&&fxw_order(m,order,8)==1&&order[0]==b);

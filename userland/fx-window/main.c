@@ -17,6 +17,8 @@
 #define WORKERS 2
 #define STACK_BYTES 32768
 #define GUI_NAME "FX-WINDOW"
+#define CLOSING_TITLE "Closing: finish app / exit"
+typedef char closing_title_fits[(sizeof(CLOSING_TITLE)<=FXW_TITLE_BYTES)?1:-1];
 unsigned int _stack_size=16384;
 unsigned int _heap_size=262144;
 struct worker {
@@ -107,7 +109,7 @@ static void closing(struct worker *w)
  if(!w || !w->terminal)return;
  w->closing=1;
  (void)fxw_restore(&windows,w->window);
- (void)fxw_title(&windows,w->window,"Closing: finish app / exit shell");
+ (void)fxw_title(&windows,w->window,CLOSING_TITLE);
 }
 static void open_terminal(void)
 {
