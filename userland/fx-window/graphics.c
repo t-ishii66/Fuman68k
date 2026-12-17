@@ -167,6 +167,90 @@ static void vram_copy(volatile uint16_t *out,const volatile uint16_t *in,unsigne
  while(pixels--)*out++=*in++;
 #endif
 }
+/* Reverse word/long copy is needed when a same-row destination overlaps
+ * to the right. As with forward copies, 68000 word alignment is sufficient. */
+static void vram_copy_reverse(volatile uint16_t *out,const volatile uint16_t *in,unsigned pixels)
+{
+ out+=pixels;in+=pixels;
+#if defined(__m68k__)
+ if(pixels&1U){*--out=*--in;--pixels;}
+ unsigned pairs=pixels/2;
+ while(pairs>=8){
+  __asm__ volatile("move.l -(%1),-(%0)\n\tmove.l -(%1),-(%0)\n\t"
+                   "move.l -(%1),-(%0)\n\tmove.l -(%1),-(%0)\n\t"
+                   "move.l -(%1),-(%0)\n\tmove.l -(%1),-(%0)\n\t"
+                   "move.l -(%1),-(%0)\n\tmove.l -(%1),-(%0)"
+                   :"+&a"(out),"+&a"(in)::"cc","memory");
+  pairs-=8;
+ }
+ while(pairs--)
+  __asm__ volatile("move.l -(%1),-(%0)":"+&a"(out),"+&a"(in)::"cc","memory");
+#else
+ while(pixels--)*--out=*--in;
+#endif
+}
+static int rect_inside(int x,int y,int w,int h)
+{return w>0&&h>0&&x>=0&&y>=0&&x<FXG_WIDTH&&y<FXG_HEIGHT&&w<=FXG_WIDTH-x&&h<=FXG_HEIGHT-y;}
+/* Copy packed pixels without disturbing either edge's neighboring nibble.
+ * A different nibble phase needs one row snapshot, then grouped nibble realignment;
+ * the common same-phase case stays on the library's optimized memmove path. */
+static void shadow_copy_row(int sx,int sy,int w,int dx,int dy)
+{
+ unsigned char *out=shadow+(unsigned)dy*(FXG_WIDTH/2)+(unsigned)dx/2;
+ const unsigned char *in=shadow+(unsigned)sy*(FXG_WIDTH/2)+(unsigned)sx/2;
+ unsigned bytes=((unsigned)(sx&1)+(unsigned)w+1U)/2U;
+ if(!((sx^dx)&1)){
+  unsigned high=(dx&1)?out[0]&240U:0U,low=((dx+w)&1)?out[bytes-1]&15U:0U;
+  memmove(out,in,bytes);
+  if(dx&1)out[0]=(unsigned char)((out[0]&15U)|high);
+  if((dx+w)&1)out[bytes-1]=(unsigned char)((out[bytes-1]&240U)|low);
+ }else{
+  uint32_t saved_words[FXG_WIDTH/8+1] __attribute__((aligned(4)));
+  unsigned char *saved=(unsigned char *)saved_words;unsigned at=(unsigned)sx&1U,count=(unsigned)w;
+  memcpy(saved,in,bytes);
+  if(dx&1){
+   unsigned color=(saved[at/2]>>(at&1U?0:4))&15U;
+   *out=(unsigned char)((*out&240U)|color);++out;++at;--count;
+  }
+  /* Different source/destination parity and the optional left peel always
+   * leave the source one nibble into the aligned row snapshot. Four output
+   * bytes are a source long shifted by four, plus the next source nibble. */
+  in=saved;
+  while(count>=8){
+   uint32_t value;
+#if defined(__m68k__)
+   __asm__("move.l (%1),%0\n\tlsl.l #4,%0":"=&d"(value):"a"(in):"cc","memory");
+#else
+   value=((uint32_t)in[0]<<28)|((uint32_t)in[1]<<20)|((uint32_t)in[2]<<12)|((uint32_t)in[3]<<4);
+#endif
+   value|=in[4]>>4;
+#if defined(__m68k__)
+   if(!((uintptr_t)out&1U))__asm__ volatile("move.l %1,(%0)"::"a"(out),"d"(value):"cc","memory");
+   else
+#endif
+   {out[0]=(unsigned char)(value>>24);out[1]=(unsigned char)(value>>16);out[2]=(unsigned char)(value>>8);out[3]=(unsigned char)value;}
+   in+=4;out+=4;count-=8;
+  }
+  for(unsigned n=0;n<count/2;++n){*out++=(unsigned char)((in[0]<<4)|(in[1]>>4));++in;}
+  if(count&1U)*out=(unsigned char)((*out&15U)|((*in&15U)<<4));
+ }
+}
+int fxg_copy(int sx,int sy,int w,int h,int dx,int dy)
+{
+ int row,first,last,step;
+ if(!shadow||!rect_inside(sx,sy,w,h)||!rect_inside(dx,dy,w,h)||(sx==dx&&sy==dy))return 0;
+ if(dx<cx||dy<cy||w>cx+cw-dx||h>cy+ch-dy)return 0;
+ fxg_present();
+ if(dy>sy){first=h-1;last=-1;step=-1;}else{first=0;last=h;step=1;}
+ for(row=first;row!=last;row+=step)shadow_copy_row(sx,sy+row,w,dx,dy+row);
+ for(row=first;row!=last;row+=step){
+  volatile uint16_t *out=vram+(unsigned)(dy+row)*FXG_WIDTH+(unsigned)dx;
+  const volatile uint16_t *in=vram+(unsigned)(sy+row)*FXG_WIDTH+(unsigned)sx;
+  if(sy==dy&&dx>sx&&dx<sx+w)vram_copy_reverse(out,in,(unsigned)w);
+  else vram_copy(out,in,(unsigned)w);
+ }
+ return 1;
+}
 int fxg_scroll(int x,int y,int w,int h,int dy)
 {
  int row,start,finish,step;

@@ -28,6 +28,12 @@ void fxd_terminal_damage(struct fxd_display *,const struct fxw_manager *,fx_hand
 /* Copies bounded Shift-JIS; changes invalidate only the 20-pixel status bar.
  * mode=-1 hides the IME indicator, 0=off, 1=on. */
 void fxd_status(struct fxd_display *,const char *status,const unsigned char *preedit,int mode);
+/* Move once with the ordinary FXW_OK/FXW_INVALID result. A clean, unchanged,
+ * fully visible focused top window may reuse its rendered pixels. Otherwise
+ * ordinary model damage is retained. Caller must erase temporary outlines
+ * before calling, then collect model damage and render queued exposure damage.
+ * The compositor is not run here. */
+int fxd_move_window(struct fxd_display *,struct fxw_manager *,const struct fx_system *,fxw_handle,int32_t x,int32_t y);
 /* Repaint only damage in z order. Does not acknowledge model damage.
  * Returns the number of intersecting fill/glyph primitives; clean means zero. */
 unsigned fxd_render(struct fxd_display *,const struct fxw_manager *,const struct fx_system *);

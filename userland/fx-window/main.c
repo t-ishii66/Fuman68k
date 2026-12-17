@@ -283,10 +283,18 @@ static void controller(void)
   }
   if(drag.active){
    if(!(mouse.buttons&FXP_MOUSE_LEFT)){
-    outline_update(NULL);(void)fxdrag_motion(&drag,&windows,mouse.x,mouse.y);
-    (void)fxdrag_finish(&drag,&windows,1);
+    outline_update(NULL);
+    if(fxdrag_motion(&drag,&windows,mouse.x,mouse.y)){
+     fxw_handle moved=drag.window;struct fxw_rect target=drag.preview;
+     target.x&=~1; /* Keep packed pixels byte-aligned for the common move. */
+     (void)fxdrag_finish(&drag,&windows,0);
+     /* The compositor can reuse an unchanged, fully visible top window.
+      * It commits the move once and falls back safely when pixels are stale. */
+     (void)fxd_move_window(&display,&windows,&terminals,moved,target.x,target.y);
+    }
    }else{
     (void)fxdrag_motion(&drag,&windows,mouse.x,mouse.y);
+    if(drag.active)drag.preview.x&=~1; /* Two-pixel horizontal drag grid. */
     outline_update(drag.active?&drag.preview:NULL);
    }
   }

@@ -130,13 +130,15 @@ backend, not a separately installed console FEP. Files remain Shift-JIS.
 - **F10**: request desktop shutdown.
 - Click the **Terminal** icon to restore or open a terminal. Click a window to
   focus it; drag its title bar to move its outline, then release the mouse
-  button to commit the move and redraw the contents. Esc cancels a move.
+  button to commit the move. An unchanged, fully visible focused top window
+  reuses its rendered image; other moves redraw normally. Esc cancels a move.
   Other keys cancel the move before being delivered normally. The minimize
   button minimizes the window, and the close button requests closure.
 
 While dragging, application execution and output collection continue, but screen
 updates are deferred until release or cancellation. The preview is only a thin
-outline; terminal text is not repainted on every mouse movement.
+outline; terminal text is not repainted on every mouse movement. Horizontal dragging
+uses two-pixel steps; vertical dragging uses single-pixel steps.
 
 Closing a window or pressing F10 marks its title with an exit request. This
 initial version does not inject `exit` or other text and does not forcibly kill
@@ -182,24 +184,22 @@ restrictions; unsupported changes are rejected. HDD current-directory operation
 is not supported for these sessions. Terminal scrolling reuses retained pixels,
 repaints changed cells and skips fully hidden output. Updates wholly inside the
 top terminal also skip the desktop, lower windows and window decorations.
-Selected rendering-only measurements for a warmed-up 60×20 terminal on a
-10 MHz MC68000 are shown below (simulated seconds):
+When moving a clean, fully visible focused top window, the compositor copies
+its existing pixels and repaints only the background exposed at the old
+position. Pending output, changed contents/cursor, focus changes, or other damage
+use the normal repaint path to avoid reusing stale pixels.
 
-| Update | Previous optimized renderer | Current renderer |
-| --- | ---: | ---: |
-| Ten sparse-line scrolls | 3.20 | 2.67 |
-| Ten dense-line scrolls | 6.16 | 5.45 |
-| One hundred single-character updates | 4.00 | 1.66 |
+In selected 60×20 dense-terminal tests on a 10 MHz MC68000, ten diagonal moves
+with two-pixel horizontal steps took 23.21 simulated seconds with full repainting
+versus 5.88 seconds with image reuse. Ten horizontal moves took 23.25 versus
+6.67 seconds. The same renderer, contents and movement path were used for both
+strategies; native checks found no pixel differences.
+These are rendering-only measurements, not emulator wall-clock or end-to-end
+interaction guarantees. They do not establish parity with other window systems.
 
-These are not end-to-end command or emulator wall-clock timing guarantees.
-A separate dense-terminal move test using the same renderer compared ten full
-window moves/redraws with ten outline updates and one final redraw: 27.61 versus
-2.94 simulated seconds. The outline updates themselves took 0.24 seconds;
-release and the final redraw took 2.70 seconds. This compares movement strategies,
-not emulator wall-clock response.
-
-Large window redraws, including the final repaint after a move, are still
-synchronous and can be visibly progressive on a 10 MHz 68000. This is not a Unix process
+Large window redraws and copies remain synchronous. Initial display and moves
+that require a full repaint can still be visibly progressive on a 10 MHz 68000.
+This is not a Unix process
 environment or a security boundary. Available memory limits the applications that can run;
 a two-terminal Canna configuration is not guaranteed to fit in 2 MiB.
 

@@ -8,7 +8,8 @@
 static unsigned char pixels[512*512];
 static int cx,cy,cw,ch;
 static unsigned fills,glyphs,wide_glyphs,begins,ends,scrolls,scroll_up,scroll_down,scroll_failed;
-static int scroll_fail;
+static int scroll_fail,copy_fail;
+static unsigned copies,copy_attempts,copy_failed;
 static unsigned filled_pixels;
 static unsigned narrow_scrolls,right_edge_scrolls;
 static int watched_x=-1,watched_y=-1;static unsigned watched_code;
@@ -42,6 +43,16 @@ int fxp_scroll(int x,int y,int w,int h,int dy)
  if(dy<0)for(row=0;row<h+dy;++row)memmove(pixels+(y+row)*512+x,pixels+(y+row-dy)*512+x,(unsigned)w);
  else for(row=h-1;row>=dy;--row)memmove(pixels+(y+row)*512+x,pixels+(y+row-dy)*512+x,(unsigned)w);
  return 1;
+}
+int fxp_copy(int sx,int sy,int w,int h,int dx,int dy)
+{
+ int row;++copy_attempts;
+ if(copy_fail){++copy_failed;return 0;}
+ assert(sx>=0&&sy>=0&&dx>=0&&dy>=0&&w>0&&h>0&&sx+w<=512&&dx+w<=512&&sy+h<=512&&dy+h<=512);
+ assert(sx>=cx&&sy>=cy&&sx+w<=cx+cw&&sy+h<=cy+ch&&dx>=cx&&dy>=cy&&dx+w<=cx+cw&&dy+h<=cy+ch);
+ if(dy>sy)for(row=h-1;row>=0;--row)memmove(pixels+(dy+row)*512+dx,pixels+(sy+row)*512+sx,(unsigned)w);
+ else for(row=0;row<h;++row)memmove(pixels+(dy+row)*512+dx,pixels+(sy+row)*512+sx,(unsigned)w);
+ ++copies;return 1;
 }
 static void window_damage(struct fxd_display *d,struct fxw_manager *m)
 {struct fxw_rect r;if(fxw_take_damage(m,&r)>0)fxd_damage(d,&r);}
@@ -102,6 +113,64 @@ static void cache_comparison(void)
   if(round==13){unsigned idle;for(idle=0;idle<20;++idle)assert(!fxd_render(&fast,&manager,&sys));}
  }
  assert(scrolls>before_scroll&&scroll_up&&scroll_down&&scroll_failed&&narrow_scrolls&&right_edge_scrolls);
+}
+static void move_comparison(int small)
+{
+ static struct fxd_display fast,reference;static struct fx_system sys;
+ static unsigned char actual[512*512];
+ static const int32_t targets[][2]={{15,97},{13,95},{16,96},{14,98},{28,148},{INT_MIN,INT_MAX},{INT_MAX,INT_MIN}};
+ unsigned mode,row,before_copies,before_attempts,before_fills,before_glyphs;char line[96];
+ for(mode=0;mode<20;++mode){
+  struct fxw_manager manager,expected,normalized;struct fx_damage ignored;
+  struct fxw_rect r={14,96,small?84:484,small?72:344};
+  fx_handle term,lower_term;fxw_handle win,lower,requested;int32_t x,y;int status,expect_copy;
+  fx_initialize(&sys);assert(!fxw_initialize(&manager,512,mode==19?512:492));
+  lower_term=fx_open(&sys,20,8);assert(lower_term);
+  lower=fxw_open(&manager,(struct fxw_rect){2,60,164,152},"lower window",lower_term);assert(lower);
+  {const unsigned char text[]="\x1b[42mLOWER \x82\xa0";assert(!fx_write(&sys,lower_term,text,sizeof text-1));}
+  term=fx_open(&sys,small?10:60,small?3:20);assert(term);
+  win=fxw_open(&manager,r,"move unchanged pixels",term);assert(win);requested=win;
+  for(row=0;row<(small?3U:20U);++row){
+   int n=snprintf(line,sizeof line,"\x1b[%u;1H\x1b[44mR%02u \x82\xa0\x1b[0m tail",row+1,row);
+   assert(n>0&&(unsigned)n<sizeof line);assert(!fx_write(&sys,term,(const uint8_t *)line,(unsigned)n));
+  }
+  assert(!fx_write(&sys,term,(const uint8_t *)"\x1b[2;6H",6)); /* cursor on the SJIS trailing half */
+  (void)fx_take_damage(&sys,term,&ignored);(void)fx_take_damage(&sys,lower_term,&ignored);
+  fxd_initialize(&fast);fxd_initialize(&reference);memset(pixels,0,sizeof pixels);
+  window_damage(&fast,&manager);assert(fxd_render(&fast,&manager,&sys));
+  assert(fast.cache_valid&&!manager.damage.w&&!fast.damage_count);
+  x=mode<7?targets[mode][0]:r.x+1;y=mode<7?targets[mode][1]:r.y+1;
+  if(small&&mode==4){x=300;y=300;} /* disjoint source/destination */
+  expect_copy=mode<7;
+  if(mode==7){x=r.x;y=r.y;} /* no-op */
+  else if(mode==8)copy_fail=1;
+  else if(mode==9){const char change[]="\x1b[1;1HCHANGED";assert(!fx_write(&sys,term,(const uint8_t *)change,sizeof change-1));}
+  else if(mode==10){const char change[]="\x1b[3;2H";assert(!fx_write(&sys,term,(const uint8_t *)change,sizeof change-1));}
+  else if(mode==11){struct fx_damage pending={0,0,(uint16_t)(small?10:60),(uint16_t)(small?3:20)};
+   fxd_terminal_damage(&fast,&manager,term,&pending);assert(fast.pending);
+  }else if(mode==12){fxd_status(&fast,"existing status damage",0,-1);fxd_status(&reference,"existing status damage",0,-1);}
+  else if(mode==13)assert(!fxw_title(&manager,win,"new title"));
+  else if(mode==14)assert(!fxw_focus(&manager,lower));
+  else if(mode==15)fast.cache_valid=0;
+  else if(mode==16)fast.valid=0;
+  else if(mode==17){assert(!fxw_close(&manager,win));assert(fxw_open(&manager,r,"new generation",term)!=win);}
+  else if(mode==18)assert(!fxw_minimize(&manager,win));
+  else if(mode==19)y=INT_MAX; /* destination overlaps the reserved status area */
+  expected=manager;status=fxw_move(&expected,requested,x,y);
+  before_copies=copies;before_attempts=copy_attempts;before_fills=fills;before_glyphs=glyphs;
+  assert(fxd_move_window(&fast,&manager,&sys,requested,x,y)==status);copy_fail=0;
+  /* Only the move's damage acknowledgement can differ from the ordinary API. */
+  assert(fills==before_fills&&glyphs==before_glyphs); /* move never runs compositor */
+  if(!expect_copy)assert(!memcmp(&manager,&expected,sizeof expected));
+  normalized=manager;normalized.damage=expected.damage;assert(!memcmp(&normalized,&expected,sizeof expected));
+  assert(copies-before_copies==(unsigned)expect_copy);
+  assert(copy_attempts-before_attempts==(unsigned)(expect_copy||mode==8));
+  if(expect_copy)assert(!manager.damage.w); /* successful copy acknowledged self damage */
+  window_damage(&fast,&manager);(void)fxd_render(&fast,&manager,&sys);memcpy(actual,pixels,sizeof actual);
+  memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);assert(fxd_render(&reference,&manager,&sys));
+  assert(!memcmp(actual,pixels,sizeof actual));
+ }
+ assert(copy_failed);
 }
 /* Independent endpoint-based oracle for the public arbitrary-int32 damage
  * boundary; production uses unsigned distances instead of int64 arithmetic. */
@@ -217,6 +286,6 @@ int main(void)
   assert(fxd_render(&d,&m,&s));
   for(i=0;i<7;++i)assert(!fxw_close(&m,cover[i]));
  }
- extreme_damage_comparison();cache_comparison();
- puts("PASS pixel renderer dirty/occlusion/SJIS + cached up/down/odd/cursor/failure/exposure full-image equivalence");return 0;
+ extreme_damage_comparison();cache_comparison();move_comparison(0);move_comparison(1);
+ puts("PASS pixel renderer dirty/occlusion/SJIS + cached scroll + copied window move/fallback full-image equivalence");return 0;
 }

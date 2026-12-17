@@ -20,6 +20,12 @@ void fxg_bitmap(int x,int y,const unsigned char *bits,unsigned width,unsigned he
  * retained destinations are already presented, not marked dirty again.
  * 1 copied, 0 invalid/no-op (does not flush pending changes on rejection). */
 int fxg_scroll(int x,int y,int width,int height,int dy);
+/* Copy a fully screen-contained source rectangle to a fully screen/clip-
+ * contained destination. Overlap and different packed-nibble phases are safe.
+ * Caller owns the visible source plane, has erased overlays and hides mouse.
+ * Pending pixels are presented first; both shadow and GVRAM are committed,
+ * with no retained dirty span. 0 invalid/same-coordinate (no flush), 1 copied. */
+int fxg_copy(int sx,int sy,int width,int height,int dx,int dy);
 /* Toggle a temporary one-pixel outer frame directly in GVRAM (low4bits XOR15).
  * Shadow and current clipping are unchanged; valid rectangles must fit wholly
  * in the screen. Pending normal pixels are presented before a valid toggle.

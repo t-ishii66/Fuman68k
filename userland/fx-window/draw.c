@@ -4,22 +4,22 @@
 #include "draw.h"
 #include "platform.h"
 #include <string.h>
-static int intersect(struct fxw_rect a,struct fxw_rect b,struct fxw_rect *out)
+static int intersect(const struct fxw_rect *a,const struct fxw_rect *b,struct fxw_rect *out)
 {
  int32_t x,y;uint32_t offset,w,h,remain;
- if(a.w<=0 || a.h<=0 || b.w<=0 || b.h<=0)return 0;
+ if(a->w<=0 || a->h<=0 || b->w<=0 || b->h<=0)return 0;
  /* Compare starts, then subtract unsigned distances rather than forming
   * endpoints. Even INT32_MIN..INT32_MAX inputs need no 64-bit arithmetic.
   * A surviving distance is smaller than a positive, representable extent. */
- x=a.x>b.x?a.x:b.x;y=a.y>b.y?a.y:b.y;
- offset=(uint32_t)x-(uint32_t)a.x;if(offset>=(uint32_t)a.w)return 0;
- w=(uint32_t)a.w-offset;
- offset=(uint32_t)x-(uint32_t)b.x;if(offset>=(uint32_t)b.w)return 0;
- remain=(uint32_t)b.w-offset;if(w>remain)w=remain;
- offset=(uint32_t)y-(uint32_t)a.y;if(offset>=(uint32_t)a.h)return 0;
- h=(uint32_t)a.h-offset;
- offset=(uint32_t)y-(uint32_t)b.y;if(offset>=(uint32_t)b.h)return 0;
- remain=(uint32_t)b.h-offset;if(h>remain)h=remain;
+ x=a->x>b->x?a->x:b->x;y=a->y>b->y?a->y:b->y;
+ offset=(uint32_t)x-(uint32_t)a->x;if(offset>=(uint32_t)a->w)return 0;
+ w=(uint32_t)a->w-offset;
+ offset=(uint32_t)x-(uint32_t)b->x;if(offset>=(uint32_t)b->w)return 0;
+ remain=(uint32_t)b->w-offset;if(w>remain)w=remain;
+ offset=(uint32_t)y-(uint32_t)a->y;if(offset>=(uint32_t)a->h)return 0;
+ h=(uint32_t)a->h-offset;
+ offset=(uint32_t)y-(uint32_t)b->y;if(offset>=(uint32_t)b->h)return 0;
+ remain=(uint32_t)b->h-offset;if(h>remain)h=remain;
  *out=(struct fxw_rect){x,y,(int32_t)w,(int32_t)h};return 1;
 }
 void fxd_initialize(struct fxd_display *d)
@@ -30,8 +30,8 @@ void fxd_damage(struct fxd_display *d,const struct fxw_rect *rectangle)
 {
  struct fxw_rect r;unsigned i;
  const struct fxw_rect screen={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT};
- if(!d || !rectangle || !intersect(*rectangle,screen,&r))return;
- if(d->cache_valid){struct fxw_rect hit;if(intersect(r,d->cache_client,&hit))d->cache_valid=0;}
+ if(!d || !rectangle || !intersect(rectangle,&screen,&r))return;
+ if(d->cache_valid){struct fxw_rect hit;if(intersect(&r,&d->cache_client,&hit))d->cache_valid=0;}
  for(i=0;i<d->damage_count;++i){
   struct fxw_rect *old=d->damage+i;
   if(r.x>=old->x&&r.y>=old->y&&r.x+r.w<=old->x+old->w&&r.y+r.h<=old->y+old->h)return;
@@ -49,7 +49,7 @@ static int subtract_rect(struct fxw_rect source,struct fxw_rect cover,
     struct fxw_rect *out,unsigned *count)
 {
  struct fxw_rect hit,pieces[4];unsigned n=0,i;
- if(!intersect(source,cover,&hit))pieces[n++]=source;
+ if(!intersect(&source,&cover,&hit))pieces[n++]=source;
  else{
   if(source.y<hit.y)pieces[n++]=(struct fxw_rect){source.x,source.y,source.w,hit.y-source.y};
   if(hit.y+hit.h<source.y+source.h)pieces[n++]=(struct fxw_rect){source.x,hit.y+hit.h,source.w,source.y+source.h-hit.y-hit.h};
@@ -71,7 +71,7 @@ void fxd_terminal_damage(struct fxd_display *d,const struct fxw_manager *m,fx_ha
   if(!w || w->client!=terminal || !fxl_layout(w->rect,&p))continue;
   r=(struct fxw_rect){p.client.x+td->x*FXL_CELL_WIDTH,p.client.y+td->y*FXL_CELL_HEIGHT,
                      td->w*FXL_CELL_WIDTH,td->h*FXL_CELL_HEIGHT};
-  if(!intersect(r,p.client,&r))continue;
+  if(!intersect(&r,&p.client,&r))continue;
   /* Defer large top-client updates until render has access to current cells. */
   if(i+1==n&&d->cache_valid&&d->cache_window==order[i]&&d->cache_terminal==terminal&&
      d->cache_focus==m->focus&&p.client.x==d->cache_client.x&&p.client.y==d->cache_client.y&&
@@ -114,21 +114,21 @@ void fxd_status(struct fxd_display *d,const char *status,const unsigned char *pr
  buffer[n]=0;
  if(strcmp(buffer,d->status)){memcpy(d->status,buffer,n+1);fxd_damage(d,&r);}
 }
-static void fill(struct fxd_display *d,struct fxw_rect clip,int x,int y,int w,int h,unsigned color)
+static void fill(struct fxd_display *d,const struct fxw_rect *clip,int x,int y,int w,int h,unsigned color)
 {
  struct fxw_rect r;
- if(intersect((struct fxw_rect){x,y,w,h},clip,&r)){
+ if(intersect(&(struct fxw_rect){x,y,w,h},clip,&r)){
   fxp_fill(r.x,r.y,r.w,r.h,color);++d->calls;
  }
 }
-static void glyph(struct fxd_display *d,struct fxw_rect clip,int x,int y,unsigned code,unsigned fg,unsigned bg,int wide)
+static void glyph(struct fxd_display *d,const struct fxw_rect *clip,int x,int y,unsigned code,unsigned fg,unsigned bg,int wide)
 {
  struct fxw_rect r;
- if(intersect((struct fxw_rect){x,y,wide?16:8,16},clip,&r)){
+ if(intersect(&(struct fxw_rect){x,y,wide?16:8,16},clip,&r)){
   fxp_glyph(x,y,(uint16_t)code,fg,bg,wide);++d->calls;
  }
 }
-static void text(struct fxd_display *d,struct fxw_rect clip,int x,int y,int width,const char *s,unsigned fg,unsigned bg)
+static void text(struct fxd_display *d,const struct fxw_rect *clip,int x,int y,int width,const char *s,unsigned fg,unsigned bg)
 {
  int used=0;
  if(!s)return;
@@ -138,20 +138,20 @@ static void text(struct fxd_display *d,struct fxw_rect clip,int x,int y,int widt
   glyph(d,clip,x+used*8,y,code,fg,bg,wide);used+=wide?2:1;
  }
 }
-static void bevel(struct fxd_display *d,struct fxw_rect clip,struct fxw_rect r,unsigned face)
+static void bevel(struct fxd_display *d,const struct fxw_rect *clip,const struct fxw_rect *r,unsigned face)
 {
- fill(d,clip,r.x,r.y,r.w,r.h,face);
- fill(d,clip,r.x,r.y,r.w,2,15);fill(d,clip,r.x,r.y,2,r.h,15);
- fill(d,clip,r.x,r.y+r.h-2,r.w,2,8);fill(d,clip,r.x+r.w-2,r.y,2,r.h,8);
+ fill(d,clip,r->x,r->y,r->w,r->h,face);
+ fill(d,clip,r->x,r->y,r->w,2,15);fill(d,clip,r->x,r->y,2,r->h,15);
+ fill(d,clip,r->x,r->y+r->h-2,r->w,2,8);fill(d,clip,r->x+r->w-2,r->y,2,r->h,8);
 }
-static void desktop(struct fxd_display *d,struct fxw_rect clip)
+static void desktop(struct fxd_display *d,const struct fxw_rect *clip)
 {
  struct fxw_rect icon=fxl_icon(),status=fxl_status();
- fill(d,clip,clip.x,clip.y,clip.w,clip.h,4);
+ fill(d,clip,clip->x,clip->y,clip->w,clip->h,4);
  fill(d,clip,0,0,FXL_SCREEN_WIDTH,24,1);
  text(d,clip,12,4,62,"FX-WINDOW",15,1);
  /* Original geometric terminal icon: monitor, screen and stand. */
- bevel(d,clip,(struct fxw_rect){icon.x+3,icon.y+3,42,32},7);
+ bevel(d,clip,&(struct fxw_rect){icon.x+3,icon.y+3,42,32},7);
  fill(d,clip,icon.x+7,icon.y+7,34,23,0);
  fill(d,clip,icon.x+11,icon.y+12,2,2,10);
  fill(d,clip,icon.x+13,icon.y+14,2,2,10);
@@ -164,31 +164,31 @@ static void desktop(struct fxd_display *d,struct fxw_rect clip)
  fill(d,clip,status.x,status.y,status.w,1,15);
  text(d,clip,status.x,status.y+2,FXD_STATUS_CELLS,d->status,0,7);
 }
-static void button(struct fxd_display *d,struct fxw_rect clip,struct fxw_rect r,int close)
+static void button(struct fxd_display *d,const struct fxw_rect *clip,const struct fxw_rect *r,int close)
 {
  int i;bevel(d,clip,r,7);
  if(close)for(i=4;i<12;++i){
-  fill(d,clip,r.x+i,r.y+i,1,1,0);fill(d,clip,r.x+15-i,r.y+i,1,1,0);
- }else fill(d,clip,r.x+4,r.y+10,8,2,0);
+  fill(d,clip,r->x+i,r->y+i,1,1,0);fill(d,clip,r->x+15-i,r->y+i,1,1,0);
+ }else fill(d,clip,r->x+4,r->y+10,8,2,0);
 }
-static void paint_window(struct fxd_display *d,struct fxw_rect damage,const struct fxw_manager *m,const struct fx_system *s,fxw_handle handle,int client_only)
+static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,const struct fxw_manager *m,const struct fx_system *s,fxw_handle handle,int client_only)
 {
  const struct fxw_window *w=fxw_view(m,handle);const struct fx_terminal *t;
  struct fxl_parts p;struct fxw_rect clip,client_clip;
  const struct fxw_rect workspace={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT};
  int x,y,x0,x1,y0,y1,cols,rows;unsigned title_color;
- if(!w || !fxl_layout(w->rect,&p) || !intersect(p.outer,damage,&clip) || !intersect(clip,workspace,&clip))return;
+ if(!w || !fxl_layout(w->rect,&p) || !intersect(&p.outer,damage,&clip) || !intersect(&clip,&workspace,&clip))return;
  fxp_clip(clip.x,clip.y,clip.w,clip.h);
  if(!client_only){
-  bevel(d,clip,p.outer,7);
+  bevel(d,&clip,&p.outer,7);
   title_color=m->focus==handle?1U:8U;
-  fill(d,clip,p.title.x,p.title.y,p.title.w,p.title.h,title_color);
-  text(d,clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,15,title_color);
-  button(d,clip,p.minimize,0);button(d,clip,p.close,1);
+  fill(d,&clip,p.title.x,p.title.y,p.title.w,p.title.h,title_color);
+  text(d,&clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,15,title_color);
+  button(d,&clip,&p.minimize,0);button(d,&clip,&p.close,1);
  }
- fill(d,clip,p.client.x,p.client.y,p.client.w,p.client.h,0);
+ fill(d,&clip,p.client.x,p.client.y,p.client.w,p.client.h,0);
  t=fx_view(s,w->client);
- if(!t || !intersect(p.client,clip,&client_clip))return;
+ if(!t || !intersect(&p.client,&clip,&client_clip))return;
  /* Only rows/cells intersecting damage are visited. One preceding lead cell
   * is sufficient when the first visible cell is a Shift-JIS trailing half. */
  fxp_clip(client_clip.x,client_clip.y,client_clip.w,client_clip.h);
@@ -209,16 +209,16 @@ static void paint_window(struct fxd_display *d,struct fxw_rect damage,const stru
    /* The clipped client background was already cleared above. Most shell
     * cells are blank: do not clear their sixteen scanlines a second time. */
    if(!wide&&code==' '&&!(c->color>>4))continue;
-   glyph(d,client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
+   glyph(d,&client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
   }
  }
  if(m->focus==handle && t->cursor && t->x<cols && t->y<rows){
   const struct fx_cell *c=&t->cells[t->y*FX_MAX_COLS+t->x];
-  fill(d,client_clip,p.client.x+t->x*8,p.client.y+t->y*16+14,c->wide==FX_WIDE_LEAD?16:8,2,15);
+  fill(d,&client_clip,p.client.x+t->x*8,p.client.y+t->y*16+14,c->wide==FX_WIDE_LEAD?16:8,2,15);
  }
 }
-static int same_rect(struct fxw_rect a,struct fxw_rect b)
-{return a.x==b.x&&a.y==b.y&&a.w==b.w&&a.h==b.h;}
+static int same_rect(const struct fxw_rect *a,const struct fxw_rect *b)
+{return a->x==b->x&&a->y==b->y&&a->w==b->w&&a->h==b->h;}
 static const struct fx_terminal *cache_top(const struct fxw_manager *m,const struct fx_system *s,
     fxw_handle *handle,struct fxw_rect *client)
 {
@@ -232,13 +232,13 @@ static const struct fx_terminal *cache_top(const struct fxw_manager *m,const str
     p.client.w!=t->cols*8||p.client.h!=t->rows*16)return 0;
  *client=p.client;return t;
 }
-static void cursor_damage(struct fxd_display *d,struct fxw_rect client,unsigned x,unsigned y,unsigned cols,unsigned rows)
+static void cursor_damage(struct fxd_display *d,const struct fxw_rect *client,unsigned x,unsigned y,unsigned cols,unsigned rows)
 {
  struct fxw_rect r;
  if(x>=cols||y>=rows)return;
  /* Include both halves if the cursor is on either half of a wide glyph. */
- r=(struct fxw_rect){client.x+(int)(x?x-1:0)*8,client.y+(int)y*16,x?24:16,16};
- if(intersect(r,client,&r))fxd_damage(d,&r);
+ r=(struct fxw_rect){client->x+(int)(x?x-1:0)*8,client->y+(int)y*16,x?24:16,16};
+ if(intersect(&r,client,&r))fxd_damage(d,&r);
 }
 static void prepare_cached_update(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
 {
@@ -247,7 +247,7 @@ static void prepare_cached_update(struct fxd_display *d,const struct fxw_manager
  if(!d->pending)return;
  d->pending=0;t=cache_top(m,s,&handle,&client);
  if(!d->valid||!d->cache_valid||!t||handle!=d->cache_window||m->focus!=d->cache_focus||
-    !same_rect(client,d->cache_client)||t->cols!=d->cache_cols||t->rows!=d->cache_rows){fxd_damage(d,&d->pending_client);return;}
+    !same_rect(&client,&d->cache_client)||t->cols!=d->cache_cols||t->rows!=d->cache_rows){fxd_damage(d,&d->pending_client);return;}
  rows=(int)t->rows;
  for(y=0;y<t->rows;++y)if(!memcmp(t->cells+y*FX_MAX_COLS,d->cache+y*FX_MAX_COLS,t->cols*sizeof(struct fx_cell)))++best;
  /* Prefer zero, then smaller shifts. A distance n can match at most
@@ -294,9 +294,9 @@ static void prepare_cached_update(struct fxd_display *d,const struct fxw_manager
   }
  }
  if(d->cache_cursor&&m->focus==handle){
-  if(!shift)cursor_damage(d,client,d->cache_x,d->cache_y,t->cols,t->rows);
+  if(!shift)cursor_damage(d,&client,d->cache_x,d->cache_y,t->cols,t->rows);
  }
- if(t->cursor&&m->focus==handle)cursor_damage(d,client,t->x,t->y,t->cols,t->rows);
+ if(t->cursor&&m->focus==handle)cursor_damage(d,&client,t->x,t->y,t->cols,t->rows);
  d->scroll_dy=shift*16;
  /* No pixels changed: retain the rendered cell cache and update only cursor
   * metadata (e.g. an invisible cursor moved). No idle-loop cell copying. */
@@ -310,7 +310,7 @@ static void erase_cached_cursor(struct fxd_display *d)
  if(c->wide==FX_WIDE_TAIL&&x){--x;--c;}
  wide=c->wide==FX_WIDE_LEAD;code=c->glyph?c->glyph:' ';
  fxp_clip(d->cache_client.x,d->cache_client.y,d->cache_client.w,d->cache_client.h);
- glyph(d,d->cache_client,d->cache_client.x+(int)x*8,d->cache_client.y+(int)y*16,code,c->color&15U,c->color>>4,wide);
+ glyph(d,&d->cache_client,d->cache_client.x+(int)x*8,d->cache_client.y+(int)y*16,code,c->color&15U,c->color>>4,wide);
 }
 static void snapshot_cache(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
 {
@@ -321,6 +321,47 @@ static void snapshot_cache(struct fxd_display *d,const struct fxw_manager *m,con
  d->cache_x=t->x;d->cache_y=t->y;d->cache_cursor=t->cursor;
  for(y=0;y<t->rows;++y)memcpy(d->cache+y*FX_MAX_COLS,t->cells+y*FX_MAX_COLS,t->cols*sizeof(struct fx_cell));
  d->cache_valid=1;
+}
+static int in_workspace(const struct fxw_rect *r)
+{
+ return r->x>=0&&r->y>=0&&r->w>0&&r->h>0&&r->w<=FXL_SCREEN_WIDTH-r->x&&
+        r->h<=FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT-r->y;
+}
+int fxd_move_window(struct fxd_display *d,struct fxw_manager *m,const struct fx_system *s,
+    fxw_handle window,int32_t x,int32_t y)
+{
+ const struct fxw_window *w;const struct fx_terminal *t;fxw_handle top=0;
+ struct fxw_rect old={0,0,0,0},client,next,exposed[FXD_DAMAGE_LIMIT],ignored;
+ unsigned row,count=0;int reusable=0,result,copied;
+ if(!d||!m||!s)return FXW_INVALID;
+ w=fxw_view(m,window);if(w)old=w->rect;
+ if(w&&d->valid&&d->cache_valid&&!d->pending&&!d->damage_count&&!m->damage.w&&
+    d->cache_window==window&&d->cache_focus==window&&m->focus==window&&in_workspace(&old)){
+  t=cache_top(m,s,&top,&client);
+  if(t&&top==window&&d->cache_terminal==w->client&&same_rect(&client,&d->cache_client)&&
+     t->cols==d->cache_cols&&t->rows==d->cache_rows&&t->x==d->cache_x&&t->y==d->cache_y&&
+     t->cursor==d->cache_cursor){
+   reusable=1;
+   for(row=0;row<t->rows;++row)
+    if(memcmp(t->cells+row*FX_MAX_COLS,d->cache+row*FX_MAX_COLS,t->cols*sizeof(struct fx_cell))){reusable=0;break;}
+  }
+ }
+ /* Preserve the ordinary move contract, including stale handles and clamping.
+  * This is the sole model move. Fallback retains its normal model damage. */
+ result=fxw_move(m,window,x,y);if(result!=FXW_OK)return result;
+ w=fxw_view(m,window);next=w->rect;
+ if(!reusable||!in_workspace(&next)||same_rect(&old,&next))return FXW_OK;
+ fxp_begin_draw();fxp_clip(0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT);
+ copied=fxp_copy(old.x,old.y,old.w,old.h,next.x,next.y);
+ fxp_end_draw();
+ if(copied<=0)return FXW_OK;
+ /* The whole opaque window, including title and cursor, is now at its new
+  * position. Repair only pixels exposed at the old position. There was no
+  * prior model damage, so acknowledging this move cannot lose another update. */
+ if(!subtract_rect(old,next,exposed,&count))return FXW_OK;
+ (void)fxw_take_damage(m,&ignored);
+ for(row=0;row<count;++row)fxd_damage(d,exposed+row);
+ snapshot_cache(d,m,s);return FXW_OK;
 }
 unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
 {
@@ -350,10 +391,10 @@ unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const stru
      clip.x+clip.w<=top_parts.client.x+top_parts.client.w&&
      clip.y+clip.h<=top_parts.client.y+top_parts.client.h&&
      clip.y+clip.h<=FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT)
-   paint_window(d,clip,m,s,order[n-1],1);
+   paint_window(d,&clip,m,s,order[n-1],1);
   else{
-   desktop(d,clip);
-   for(i=0;i<n;++i)paint_window(d,clip,m,s,order[i],0);
+   desktop(d,&clip);
+   for(i=0;i<n;++i)paint_window(d,&clip,m,s,order[i],0);
   }
  }
  fxp_end_draw();d->valid=1;d->damage_count=0;snapshot_cache(d,m,s);return d->calls;

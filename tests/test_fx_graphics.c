@@ -245,4 +245,78 @@ static void outline_reference(void)
  fxg_close();assert(!fxg_outline(0,0,1,1));free(before);free(sink);
  puts("PASS temporary XOR outline, exact/degenerate perimeter, twice restore, invalid/pending flush and unchanged shadow");
 }
-int main(void){legacy();glyph_reference();scroll_reference();present_pairs();outline_reference();return 0;}
+static void copy_reference(void)
+{
+ static const struct {int sx,sy,w,h,dx,dy;} cases[]={
+  {0,0,512,511,0,1},{0,1,512,511,0,0},
+  {0,0,511,512,1,0},{1,0,511,512,0,0},
+  {20,20,480,384,21,21},{21,21,479,383,20,20},
+  {20,20,480,384,22,22},{22,22,479,383,20,20},
+  {20,20,128,1,21,20},{21,20,128,1,20,20},
+  {20,20,127,1,21,20},{21,20,127,1,20,20},
+  {20,20,128,1,22,20},{22,20,128,1,20,20},
+  {511,511,1,1,0,0},{0,0,1,1,511,511},
+  {0,0,1,512,511,0},{511,0,1,512,0,0},
+  {0,0,512,1,0,511},{0,511,512,1,0,0},
+  {0,0,511,511,1,1},{1,1,511,511,0,0}
+ };
+ uint16_t *sink=malloc((512U*512U+2U)*sizeof *sink);assert(sink);
+ sink[0]=0x1234;sink[512U*512U+1U]=0xabcd;assert(!fxg_open(sink+1));
+ for(unsigned y=0;y<512;++y)for(unsigned x=0;x<512;x+=8){
+  unsigned color=(x/8+3*y+y/16)&15U;fxg_fill((int)x,(int)y,8,1,color);
+  for(unsigned n=0;n<8;++n)reference[y*512+x+n]=(uint8_t)color;
+ }
+ fxg_present();verify(sink);
+ for(unsigned test=0;test<sizeof cases/sizeof cases[0]+250;++test){
+  int sx,sy,w,h,dx,dy;
+  if(test<sizeof cases/sizeof cases[0]){
+   sx=cases[test].sx;sy=cases[test].sy;w=cases[test].w;h=cases[test].h;dx=cases[test].dx;dy=cases[test].dy;
+  }else{
+   w=1+(int)(random_value()%512);h=1+(int)(random_value()%512);
+   sx=(int)(random_value()%(513U-(unsigned)w));sy=(int)(random_value()%(513U-(unsigned)h));
+   dx=(int)(random_value()%(513U-(unsigned)w));dy=(int)(random_value()%(513U-(unsigned)h));
+   if(sx==dx&&sy==dy)continue;
+  }
+  memcpy(scroll_before,reference,sizeof reference);
+  for(int row=0;row<h;++row)for(int col=0;col<w;++col)
+   reference[(unsigned)(dy+row)*512+(unsigned)(dx+col)]=scroll_before[(unsigned)(sy+row)*512+(unsigned)(sx+col)];
+  fxg_clip(dx,dy,w,h);assert(fxg_copy(sx,sy,w,h,dx,dy)==1);verify(sink);
+  /* Copied destinations are committed, not uploaded again on present. */
+  sink[1+(unsigned)dy*512+(unsigned)dx]=0xface;fxg_present();
+  assert(sink[1+(unsigned)dy*512+(unsigned)dx]==0xface);
+  sink[1+(unsigned)dy*512+(unsigned)dx]=reference[(unsigned)dy*512+(unsigned)dx];
+  if(test%17==0){
+   /* Upload untouched shadow interiors by dirtying only the screen edges.
+    * This independently verifies packed-copy results and nibble neighbors. */
+   fxg_clip(0,0,512,512);
+   for(unsigned row=0;row<512;++row){
+    fxg_fill(0,(int)row,1,1,reference[row*512]);fxg_fill(511,(int)row,1,1,reference[row*512+511]);
+   }
+   fxg_present();verify(sink);
+  }
+ }
+ fxg_clip(0,0,512,512);fxg_fill(100,100,1,1,7);
+ /* Rejections must not flush the pending source change. */
+ unsigned old=sink[1+100*512+100];
+ assert(!fxg_copy(100,100,1,1,100,100));
+ assert(!fxg_copy(-1,0,2,2,0,0));assert(!fxg_copy(0,-1,2,2,0,0));
+ assert(!fxg_copy(0,0,2,2,-1,0));assert(!fxg_copy(0,0,2,2,0,-1));
+ assert(!fxg_copy(0,0,0,2,1,1));assert(!fxg_copy(0,0,2,0,1,1));
+ assert(!fxg_copy(511,0,2,2,0,0));assert(!fxg_copy(0,511,2,2,0,0));
+ assert(!fxg_copy(0,0,2,2,511,0));assert(!fxg_copy(0,0,2,2,0,511));
+ assert(!fxg_copy(INT_MIN,0,INT_MAX,2,0,0));assert(!fxg_copy(0,0,INT_MAX,2,0,0));
+ assert(!fxg_copy(0,0,2,INT_MAX,0,0));assert(!fxg_copy(0,0,1,1,INT_MAX,0));
+ assert(!fxg_copy(0,0,1,1,0,INT_MIN));
+ fxg_clip(111,110,1,2);assert(!fxg_copy(100,100,2,2,110,110));
+ fxg_clip(110,111,2,1);assert(!fxg_copy(100,100,2,2,110,110));
+ assert(sink[1+100*512+100]==old);
+ reference[100*512+100]=7;memcpy(scroll_before,reference,sizeof reference);
+ /* Only destination containment matters: source lies outside this clip. */
+ fxg_clip(110,110,2,2);assert(fxg_copy(100,100,2,2,110,110));
+ for(unsigned row=0;row<2;++row)for(unsigned col=0;col<2;++col)
+  reference[(110+row)*512+110+col]=scroll_before[(100+row)*512+100+col];
+ verify(sink);fxg_present();verify(sink);
+ fxg_close();assert(!fxg_copy(0,0,1,1,1,1));free(sink);
+ puts("PASS general packed/VRAM copy, all directions/parities/overlap, randomized oracle, shadow reupload, clip/rejection/pending and guards");
+}
+int main(void){legacy();glyph_reference();scroll_reference();present_pairs();outline_reference();copy_reference();return 0;}

@@ -48,6 +48,9 @@ void fxp_present(void);
 /* Move the retained pixels of a fully clipped client vertically. The caller
  * redraws its exposed rows. Negative dy scrolls up; zero means fallback. */
 int fxp_scroll(int x,int y,int width,int height,int dy);
+/* Copy a visible source to a screen/current-clip-contained destination.
+ * Caller owns source, erases overlays and brackets with begin/end_draw. */
+int fxp_copy(int sx,int sy,int width,int height,int dx,int dy);
 /* Temporary screen-contained drag frame. Caller brackets toggles with
  * begin/end_draw and erases before running the normal compositor. */
 int fxp_outline(int x,int y,int width,int height);
