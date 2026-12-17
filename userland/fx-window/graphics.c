@@ -53,13 +53,31 @@ static void glyph_colors(unsigned fg,unsigned bg)
                           ((n&2U?fg:bg)<<4)|(n&1U?fg:bg));
  glyph_fg=fg;glyph_bg=bg;glyph_lut_valid=1;
 }
-/* One font byte expands to four shadow bytes, using only byte stores: an
- * even pixel X can still put a uint16 shadow store at an odd bus address. */
+/* An eight-pixel glyph row occupies four packed bytes. Native 68000 MOVE.L
+ * needs only even byte alignment, but x/2 can be odd even when pixel X is even.
+ * Keep unaligned and odd-pixel edges on the byte-store path. */
 static void glyph_whole(int x,int y,const unsigned char *bits,unsigned width,unsigned height,unsigned fg,unsigned bg)
 {
  unsigned row,n,bytes=width>>3;int odd=x&1;
  unsigned char *line=shadow+(unsigned)y*(FXG_WIDTH/2)+(unsigned)x/2;
+ int aligned=!odd&&!((uintptr_t)line&1U);
  glyph_colors(fg,bg);
+ if(aligned){
+  for(row=0;row<height;++row,line+=FXG_WIDTH/2){
+   unsigned char *out=line;
+   for(n=0;n<bytes;++n,out+=4){
+    unsigned code=*bits++;
+    uint32_t value=((uint32_t)glyph_lut[code>>4]<<16)|glyph_lut[code&15U];
+#if defined(__m68k__)
+    __asm__ volatile("move.l %1,(%0)"::"a"(out),"d"(value):"cc","memory");
+#else
+    out[0]=(unsigned char)(value>>24);out[1]=(unsigned char)(value>>16);
+    out[2]=(unsigned char)(value>>8);out[3]=(unsigned char)value;
+#endif
+   }
+  }
+  return;
+ }
  for(row=0;row<height;++row,line+=FXG_WIDTH/2){
   unsigned char *out=line;
   for(n=0;n<bytes;++n,out+=4){

@@ -9,6 +9,7 @@ static unsigned char pixels[512*512];
 static int cx,cy,cw,ch;
 static unsigned fills,glyphs,wide_glyphs,begins,ends,scrolls,scroll_up,scroll_down,scroll_failed;
 static int scroll_fail;
+static unsigned filled_pixels;
 static unsigned narrow_scrolls,right_edge_scrolls;
 static int watched_x=-1,watched_y=-1;static unsigned watched_code;
 void fxp_begin_draw(void){++begins;}
@@ -23,6 +24,7 @@ static void put(int x,int y,unsigned color)
 void fxp_fill(int x,int y,int w,int h,unsigned color)
 {
  int i,j;assert(x>=0&&y>=0&&w>0&&h>0&&x+w<=512&&y+h<=512);++fills;
+ filled_pixels+=(unsigned)w*(unsigned)h;
  for(j=y;j<y+h;++j)for(i=x;i<x+w;++i)put(i,j,color);
 }
 void fxp_glyph(int x,int y,uint16_t code,unsigned fg,unsigned bg,int wide)
@@ -50,6 +52,8 @@ static void cache_comparison(void)
  struct fxw_manager manager;struct fx_damage dirty;struct fxw_rect rect;
  fx_handle term;fxw_handle win,cover=0;unsigned round,row,before_scroll;char text[100];
  fx_initialize(&sys);assert(!fxw_initialize(&manager,512,492));term=fx_open(&sys,60,20);assert(term);
+ /* A lower window must never be repainted through the opaque top client. */
+ assert(fxw_open(&manager,(struct fxw_rect){8,80,490,370},"underlying window",0));
  win=fxw_open(&manager,(struct fxw_rect){15,90,484,344},"cache",term);assert(win);
  fxd_initialize(&fast);fxd_initialize(&reference);memset(pixels,0,sizeof pixels);
  for(row=0;row<20;++row){int n=snprintf(text,sizeof text,"\x1b[%u;1HRow%02u \x1b[44m\x82\xa0\x1b[0m",row+1,row);assert(!fx_write(&sys,term,(const uint8_t *)text,(unsigned)n));}
@@ -99,6 +103,30 @@ static void cache_comparison(void)
  }
  assert(scrolls>before_scroll&&scroll_up&&scroll_down&&scroll_failed&&narrow_scrolls&&right_edge_scrolls);
 }
+/* Independent endpoint-based oracle for the public arbitrary-int32 damage
+ * boundary; production uses unsigned distances instead of int64 arithmetic. */
+static void extreme_damage_comparison(void)
+{
+ static const int32_t starts[]={INT_MIN,INT_MIN+1,-513,-512,-1,0,1,511,512,INT_MAX-1,INT_MAX};
+ static const int32_t sizes[]={INT_MIN,-1,0,1,2,511,512,INT_MAX};
+ static struct fxd_display display;
+ unsigned xi,yi,wi,hi;
+ for(xi=0;xi<sizeof starts/sizeof *starts;++xi)
+  for(yi=0;yi<sizeof starts/sizeof *starts;++yi)
+   for(wi=0;wi<sizeof sizes/sizeof *sizes;++wi)
+    for(hi=0;hi<sizeof sizes/sizeof *sizes;++hi){
+     struct fxw_rect r={starts[xi],starts[yi],sizes[wi],sizes[hi]};
+     int64_t left=r.x,top=r.y,right=left+r.w,bottom=top+r.h;int visible;
+     if(left<0)left=0;if(top<0)top=0;
+     if(right>512)right=512;if(bottom>512)bottom=512;
+     visible=r.w>0&&r.h>0&&right>left&&bottom>top;
+     fxd_initialize(&display);fxd_damage(&display,&r);
+     assert(display.damage_count==(unsigned)visible);
+     if(visible){const struct fxw_rect *got=display.damage;
+      assert(got->x==left&&got->y==top&&got->w==right-left&&got->h==bottom-top);
+     }
+    }
+}
 int main(void)
 {
  static struct fxd_display d;static struct fx_system s;
@@ -123,7 +151,12 @@ int main(void)
  assert(fx_take_damage(&s,terminal,&td)>0);
  td=(struct fx_damage){1,0,1,1};fxd_terminal_damage(&d,&m,terminal,&td);
  outside=pixels[(p.client.y+40)*512+p.client.x+30];before=glyphs;
- assert(fxd_render(&d,&m,&s));assert(glyphs-before<=2);
+ {unsigned before_fills=fills,before_pixels=filled_pixels;
+  assert(fxd_render(&d,&m,&s));assert(glyphs-before<=2);
+  /* The one-cell top-client damage needs one black fill, never a desktop
+   * fill followed by grey frame and black client fills. Cursor is outside. */
+  assert(fills-before_fills==1&&filled_pixels-before_pixels==8U*16U);
+ }
  assert(pixels[(p.client.y+40)*512+p.client.x+30]==outside);
  /* Damage on the trailing half still paints the complete SJIS glyph clipped. */
  td=(struct fx_damage){3,0,1,1};before=wide_glyphs;fxd_terminal_damage(&d,&m,terminal,&td);
@@ -184,6 +217,6 @@ int main(void)
   assert(fxd_render(&d,&m,&s));
   for(i=0;i<7;++i)assert(!fxw_close(&m,cover[i]));
  }
- cache_comparison();
+ extreme_damage_comparison();cache_comparison();
  puts("PASS pixel renderer dirty/occlusion/SJIS + cached up/down/odd/cursor/failure/exposure full-image equivalence");return 0;
 }

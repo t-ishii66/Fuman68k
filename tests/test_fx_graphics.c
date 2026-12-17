@@ -49,11 +49,12 @@ static void glyph_reference(void)
  sink[0]=0x1234;sink[512U*512U+1U]=0xabcd;
  assert(fxg_open(sink+1)==0);fxg_fill(0,0,512,512,3);fxg_present();
  /* All font byte values and all foreground/background pairs, for both
-  * widths and X parities. x=22 is also an odd SHADOW byte address. */
+  * widths and four X residues. x=20 uses aligned long stores; x=22
+  * is an odd SHADOW byte address, while x=21/23 preserve nibble edges. */
  for(unsigned fg=0;fg<16;++fg)for(unsigned bg=0;bg<16;++bg)
   for(unsigned code=0;code<256;++code)for(unsigned wide=0;wide<2;++wide)
-   for(unsigned odd=0;odd<2;++odd){
-    unsigned x=22+odd,width=wide?16U:8U;
+   for(unsigned residue=0;residue<4;++residue){
+    unsigned x=20+residue,width=wide?16U:8U;
     unsigned char bits[2]={(unsigned char)code,(unsigned char)(code^0xa5U)};
     fxg_fill(20,29,24,3,3);fxg_bitmap((int)x,30,bits,width,1,fg,bg);fxg_present();
     for(unsigned yy=29;yy<32;++yy)for(unsigned xx=20;xx<44;++xx){

@@ -174,10 +174,18 @@ that an application working on the ordinary Fuman console works in FX-WINDOW.
 While FX-WINDOW terminal sessions exist, CTTY, DUP0, ASSIGN and DRVXCHG have
 restrictions; unsupported changes are rejected. HDD current-directory operation
 is not supported for these sessions. Terminal scrolling reuses retained pixels,
-repaints changed cells and skips fully hidden output. In a selected 60×20,
-10 MHz MC68000 rendering-only test, ten distinct sparse lines took 3.20 simulated
-seconds instead of 21.19 seconds before these changes (about 6.6 times faster).
-This is not an end-to-end command or emulator wall-clock timing guarantee.
+repaints changed cells and skips fully hidden output. Updates wholly inside the
+top terminal also skip the desktop, lower windows and window decorations.
+Selected rendering-only measurements for a warmed-up 60×20 terminal on a
+10 MHz MC68000 are shown below (simulated seconds):
+
+| Update | Previous optimized renderer | Current renderer |
+| --- | ---: | ---: |
+| Ten sparse-line scrolls | 3.20 | 2.67 |
+| Ten dense-line scrolls | 6.16 | 5.45 |
+| One hundred single-character updates | 4.00 | 1.66 |
+
+These are not end-to-end command or emulator wall-clock timing guarantees.
 Large window redraws are still synchronous and can be visibly progressive on a
 10 MHz 68000; smooth dragging is not guaranteed. This is not a Unix process
 environment or a security boundary. Available memory limits the applications that can run;

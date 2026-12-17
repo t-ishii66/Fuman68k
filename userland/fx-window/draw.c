@@ -6,19 +6,21 @@
 #include <string.h>
 static int intersect(struct fxw_rect a,struct fxw_rect b,struct fxw_rect *out)
 {
- int32_t right,bottom;
+ int32_t x,y;uint32_t offset,w,h,remain;
  if(a.w<=0 || a.h<=0 || b.w<=0 || b.h<=0)return 0;
- /* Public damage inputs may contain arbitrary signed coordinates. */
- { int64_t ar=(int64_t)a.x+a.w,ab=(int64_t)a.y+a.h;
-   int64_t br=(int64_t)b.x+b.w,bb=(int64_t)b.y+b.h;
-   int64_t r=ar<br?ar:br,bot=ab<bb?ab:bb;
-   int32_t x=a.x>b.x?a.x:b.x,y=a.y>b.y?a.y:b.y;
-   if(r<=x || bot<=y)return 0;
-   /* Every caller clips against bounded screen/damage rectangles. */
-   right=(int32_t)r;bottom=(int32_t)bot;
-   *out=(struct fxw_rect){x,y,right-x,bottom-y};
- }
- return 1;
+ /* Compare starts, then subtract unsigned distances rather than forming
+  * endpoints. Even INT32_MIN..INT32_MAX inputs need no 64-bit arithmetic.
+  * A surviving distance is smaller than a positive, representable extent. */
+ x=a.x>b.x?a.x:b.x;y=a.y>b.y?a.y:b.y;
+ offset=(uint32_t)x-(uint32_t)a.x;if(offset>=(uint32_t)a.w)return 0;
+ w=(uint32_t)a.w-offset;
+ offset=(uint32_t)x-(uint32_t)b.x;if(offset>=(uint32_t)b.w)return 0;
+ remain=(uint32_t)b.w-offset;if(w>remain)w=remain;
+ offset=(uint32_t)y-(uint32_t)a.y;if(offset>=(uint32_t)a.h)return 0;
+ h=(uint32_t)a.h-offset;
+ offset=(uint32_t)y-(uint32_t)b.y;if(offset>=(uint32_t)b.h)return 0;
+ remain=(uint32_t)b.h-offset;if(h>remain)h=remain;
+ *out=(struct fxw_rect){x,y,(int32_t)w,(int32_t)h};return 1;
 }
 void fxd_initialize(struct fxd_display *d)
 {if(d)memset(d,0,sizeof(*d));}
@@ -169,7 +171,7 @@ static void button(struct fxd_display *d,struct fxw_rect clip,struct fxw_rect r,
   fill(d,clip,r.x+i,r.y+i,1,1,0);fill(d,clip,r.x+15-i,r.y+i,1,1,0);
  }else fill(d,clip,r.x+4,r.y+10,8,2,0);
 }
-static void paint_window(struct fxd_display *d,struct fxw_rect damage,const struct fxw_manager *m,const struct fx_system *s,fxw_handle handle)
+static void paint_window(struct fxd_display *d,struct fxw_rect damage,const struct fxw_manager *m,const struct fx_system *s,fxw_handle handle,int client_only)
 {
  const struct fxw_window *w=fxw_view(m,handle);const struct fx_terminal *t;
  struct fxl_parts p;struct fxw_rect clip,client_clip;
@@ -177,11 +179,13 @@ static void paint_window(struct fxd_display *d,struct fxw_rect damage,const stru
  int x,y,x0,x1,y0,y1,cols,rows;unsigned title_color;
  if(!w || !fxl_layout(w->rect,&p) || !intersect(p.outer,damage,&clip) || !intersect(clip,workspace,&clip))return;
  fxp_clip(clip.x,clip.y,clip.w,clip.h);
- bevel(d,clip,p.outer,7);
- title_color=m->focus==handle?1U:8U;
- fill(d,clip,p.title.x,p.title.y,p.title.w,p.title.h,title_color);
- text(d,clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,15,title_color);
- button(d,clip,p.minimize,0);button(d,clip,p.close,1);
+ if(!client_only){
+  bevel(d,clip,p.outer,7);
+  title_color=m->focus==handle?1U:8U;
+  fill(d,clip,p.title.x,p.title.y,p.title.w,p.title.h,title_color);
+  text(d,clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,15,title_color);
+  button(d,clip,p.minimize,0);button(d,clip,p.close,1);
+ }
  fill(d,clip,p.client.x,p.client.y,p.client.w,p.client.h,0);
  t=fx_view(s,w->client);
  if(!t || !intersect(p.client,clip,&client_clip))return;
@@ -321,11 +325,16 @@ static void snapshot_cache(struct fxd_display *d,const struct fxw_manager *m,con
 unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
 {
  struct fxw_rect clip;fxw_handle order[FXW_MAX_WINDOWS];unsigned i,j,n;
+ struct fxl_parts top_parts;const struct fxw_window *top=0;int top_client=0;
  if(!d || !m || !s)return 0;
  if(!d->valid){const struct fxw_rect all={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT};fxd_damage(d,&all);}
  d->scroll_dy=0;prepare_cached_update(d,m,s);
  if(!d->damage_count&&!d->scroll_dy)return 0;
  d->calls=0;fxp_begin_draw();n=fxw_order(m,order,FXW_MAX_WINDOWS);
+ if(n){
+  top=fxw_view(m,order[n-1]);
+  top_client=top&&fx_view(s,top->client)&&fxl_layout(top->rect,&top_parts);
+ }
  if(d->scroll_dy){
   erase_cached_cursor(d);
   fxp_clip(d->cache_client.x,d->cache_client.y,d->cache_client.w,d->cache_client.h);
@@ -333,8 +342,19 @@ unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const stru
    fxd_damage(d,&d->cache_client);
  }
  for(j=0;j<d->damage_count;++j){
-  clip=d->damage[j];fxp_clip(clip.x,clip.y,clip.w,clip.h);desktop(d,clip);
-  for(i=0;i<n;++i)paint_window(d,clip,m,s,order[i]);
+  clip=d->damage[j];fxp_clip(clip.x,clip.y,clip.w,clip.h);
+  /* A topmost opaque client completely replaces everything beneath it.
+   * Avoid painting desktop, lower windows and the frame's grey face only to
+   * immediately overwrite them with the terminal's black background. */
+  if(top_client&&clip.x>=top_parts.client.x&&clip.y>=top_parts.client.y&&
+     clip.x+clip.w<=top_parts.client.x+top_parts.client.w&&
+     clip.y+clip.h<=top_parts.client.y+top_parts.client.h&&
+     clip.y+clip.h<=FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT)
+   paint_window(d,clip,m,s,order[n-1],1);
+  else{
+   desktop(d,clip);
+   for(i=0;i<n;++i)paint_window(d,clip,m,s,order[i],0);
+  }
  }
  fxp_end_draw();d->valid=1;d->damage_count=0;snapshot_cache(d,m,s);return d->calls;
 }
