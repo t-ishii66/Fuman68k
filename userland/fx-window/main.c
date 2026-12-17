@@ -141,11 +141,15 @@ static void service_workers(void)
 {
  unsigned i;unsigned char bytes[256];
  for(i=0;i<WORKERS;++i){
-  struct worker *w=&workers[i];int n;
+  struct worker *w=&workers[i];int n=0;unsigned batch;
   if(!w->terminal)continue;
-  /* Limit each iteration so a busy shell cannot starve GUI/input. */
-  n=fxc_output(&channel,w->session,w->generation,bytes,sizeof(bytes));
-  if(n>0){FXP_COUNT(3,(unsigned)n);(void)fx_write(&terminals,w->terminal,bytes,(unsigned)n);}
+  /* Coalesce output before painting, retaining bounded work and short queue
+   * critical sections. A screenful must not force a repaint every 256 bytes. */
+  for(batch=0;batch<4;++batch){
+   n=fxc_output(&channel,w->session,w->generation,bytes,sizeof(bytes));
+   if(n<=0)break;
+   FXP_COUNT(3,(unsigned)n);(void)fx_write(&terminals,w->terminal,bytes,(unsigned)n);
+  }
   if(w->done){
    int result;
    if(n>0)continue; /* Preserve trailing output until queue is drained. */
@@ -296,11 +300,17 @@ static void mailbox_init(struct dos_prcctrl *box,unsigned char *buffer)
 static int daemon(void)
 {
  struct dos_psp *psp=_dos_getpdb();unsigned i;uint32_t size;void *reserve;
+ char path_value[256];
  unsigned reserve_bytes;
  if(!psp || !psp->env)return 1;
  size=*(const uint32_t *)psp->env;
  if(size<6 || size>sizeof(environment))return 1;
  memcpy(environment,psp->env,size);psp->env=(char *)environment;
+ if(_dos_getenv("path",(const char *)environment,path_value)<0||!path_value[0]){
+  if(_dos_setenv("path",(const char *)environment,"A:\\BIN")<0){
+   _dos_print("FX-WINDOW: cannot initialize command path\r\n");return 1;
+  }
+ }
  ime_open_result=fxime_open(&ime,"A:\\SHARE\\IME");
  /* Initialize dictionaries first, then retain space for both the GUI screen
   * snapshot and conversion allocations before KEEPPR prevents heap growth. */

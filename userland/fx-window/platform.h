@@ -45,6 +45,9 @@ void fxp_clip(int x,int y,int width,int height);
 void fxp_fill(int x,int y,int width,int height,unsigned color);
 void fxp_glyph(int x,int y,uint16_t glyph,unsigned fg,unsigned bg,int wide);
 void fxp_present(void);
+/* Move the retained pixels of a fully clipped client vertically. The caller
+ * redraws its exposed rows. Negative dy scrolls up; zero means fallback. */
+int fxp_scroll(int x,int y,int width,int height,int dy);
 void fxp_begin_draw(void);
 void fxp_end_draw(void);
 #endif

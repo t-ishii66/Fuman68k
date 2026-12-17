@@ -19,7 +19,7 @@ int _dos_files(struct dos_filbuf *f,const char *p,int a){(void)f;assert(!strcmp(
 int _dos_nfiles(struct dos_filbuf *f){(void)f;assert(0);return -18;}
 int _dos_curdrv(void){return current_drive;}int _dos_curdir(int n,char *s){assert(n==0);++curdir_calls;strcpy(s,cwd_value);return curdir_status;}
 int _dos_chgdrv(int d){assert(d==1);++drive_count;return d;}int _dos_chdir(const char *s){assert(!strcmp(s,cd_expected));++cd_count;return cd_status;}
-int _dos_setenv(const char *n,const char *e,const char *v){assert(e==(const char *)environment);if(!strcmp(n,"path")){assert(!strcmp(v,"B:\\BIN"));++path_count;}else{assert(!strcmp(n,"FLAG")&&!strcmp(v,"YES"));++set_count;}return 0;}
+int _dos_setenv(const char *n,const char *e,const char *v){assert(e==(const char *)environment);if(!strcmp(n,"path")||!strcmp(n,"PATH")){assert(!strcmp(v,"B:\\BIN"));++path_count;}else{assert(!strcmp(n,"FLAG")&&!strcmp(v,"YES"));++set_count;}return 0;}
 int _dos_getenv(const char *n,const char *e,char *v){(void)n;(void)e;(void)v;return -1;}
 int _dos_exec2(int m,char *f,const char *c,const char *e){
  (void)c;++exec_calls;assert(((unsigned long)e&3UL)==0);assert(e==(const char *)environment);assert(!memcmp(e+4,"path=B:\\BIN\0temp=B:\\TMP\0MAKE_SHELL=A:\\SHELL.X\0\0",48));
@@ -29,7 +29,7 @@ int _dos_exec2(int m,char *f,const char *c,const char *e){
 int _dos_dup(int f){++dups;return f+5;}int _dos_dup2(int f,int target){assert(f==target+5);++restored;return 99;}
 int _dos_close(int f){if(f==20)return script_close_fail?-13:0;assert(f>=5&&f<10);++closed;return 0;}
 int _dos_gets(struct dos_inpptr *p){const char *s=gets_count++?"exit":"help";p->length=(unsigned char)strlen(s);strcpy(p->buffer,s);return 0;}
-int _dos_open(const char *n,int mode){assert((!strcmp(n,"A:\\AUTOEXEC.SH")||!strcmp(n,"DEMO.SH"))&&mode==0);++opened;return profile_data?20:-2;}
+int _dos_open(const char *n,int mode){assert((!strcmp(n,"A:\\AUTOEXEC.SH")||!strcmp(n,"DEMO.SH")||!strcmp(n,"B:\\DEMO.SH"))&&mode==0);++opened;return profile_data?20:-2;}
 int _dos_read(int fd,void *buf,int count){unsigned n;assert(fd==20);if(script_read_fail)return -13;n=(unsigned)strlen(profile_data)-profile_at;if(n>(unsigned)count)n=(unsigned)count;memcpy(buf,profile_data+profile_at,n);profile_at+=n;return (int)n;}
 static void reset(void){
  static const char entries[]="path=B:\\BIN\0temp=B:\\TMP\0MAKE_SHELL=A:\\SHELL.X\0\0";
@@ -54,7 +54,9 @@ int main(void){
  reset();cd_expected="B:\\WORK\\HELLO";assert(shell_main(3,cdslash)==0&&cd_count==1&&exec_calls==0);assert(!strcmp(cdslash[2],"cd B:/WORK/HELLO"));
  reset();cd_expected="B:\\WORK\\HELLO";assert(shell_main(3,cdback)==0&&cd_count==1&&exec_calls==0);
  reset();cd_expected="B:\\MISSING";cd_status=-3;assert(shell_main(3,badcd)==1&&cd_count==1&&strstr(output,"SHELL: directory error FFFFFFFD"));
- reset();assert(shell_main(3,rawargs)==42&&!strcmp(lookedup,rawargs[2])&&strstr(lookedup,"Two/Words")&&strstr(lookedup,"/Keep"));}
+ reset();assert(shell_main(3,rawargs)==42&&!strcmp(lookedup,"B:\\CHILD.X \"Two/Words\" /Keep")&&strstr(lookedup,"Two/Words")&&strstr(lookedup,"/Keep"));}
+ {char *pathslash[]={"SHELL.X","-c","path B:/BIN",0};
+  reset();assert(shell_main(3,pathslash)==0&&path_count==1);}
  {char *ls[]={"SHELL.X","-c"," ls ",0};char *args[]={"SHELL.X","-c","ls -l",0};char *explicit[]={"SHELL.X","-c","A:\\BIN\\LS.X",0};
  reset();assert(shell_main(3,ls)==0&&exec_calls==0&&dups==0&&!output[0]);
  reset();assert(shell_main(3,args)==0&&exec_calls==0);
@@ -73,6 +75,9 @@ int main(void){
  reset();assert(shell_main(3,sedargs)==42&&!strcmp(lookedup,sedargs[2]));
  reset();assert(shell_main(3,awkargs)==42&&!strcmp(lookedup,awkargs[2]));}
  {char *scriptv[]={"SH.X","DEMO.SH","yes","two words",0};
+ {char *scriptpath[]={"SHELL.X","B:/DEMO.SH",0};
+  reset();profile_data="export PATH='B:/BIN'\necho path-ready\n";
+  assert(shell_main(2,scriptpath)==0&&path_count==1&&!strcmp(output,"path-ready\r\n"));}
  reset();profile_data="#!/bin/sh\r\necho \"$1\" '$2' \"$2\" $# $0\nFLAG=YES\nexport FLAG\nB:\\CHILD.X \"B:\\WORK\\HELLO\"\nexit 9\n";assert(shell_main(4,scriptv)==9&&opened==1&&set_count==1&&gets_count==0&&exec_calls==2);assert(strstr(output,"yes $2 two words 2 DEMO.SH\r\n"));assert(!strcmp(lookedup,"B:\\CHILD.X \"B:\\WORK\\HELLO\""));
  reset();profile_data="echo must-not-run\nwhile true\n";assert(shell_main(2,scriptv)==2&&!exec_calls&&!strstr(output,"must-not-run")&&strstr(output,"line 2"));
  reset();profile_data=0;assert(shell_main(2,scriptv)==127&&strstr(output,"script open error"));

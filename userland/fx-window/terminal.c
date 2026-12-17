@@ -94,6 +94,22 @@ static void newline(struct fx_terminal *t)
  for(x=0;x<t->cols;++x)blank(t,x,t->rows-1U);
  damage(t,0,0,t->cols,t->rows);
 }
+/* Whole-line operations preserve both cells of a Shift-JIS glyph. */
+static void lines(struct fx_terminal *t,unsigned n,int insert)
+{
+ unsigned y,x,remaining=t->rows-t->y;
+ if(n>remaining)n=remaining;
+ if(insert){
+  memmove(t->cells+(t->y+n)*FX_MAX_COLS,t->cells+t->y*FX_MAX_COLS,
+          (remaining-n)*FX_MAX_COLS*sizeof *t->cells);
+  for(y=t->y;y<t->y+n;++y)for(x=0;x<t->cols;++x)blank(t,x,y);
+ }else{
+  memmove(t->cells+t->y*FX_MAX_COLS,t->cells+(t->y+n)*FX_MAX_COLS,
+          (remaining-n)*FX_MAX_COLS*sizeof *t->cells);
+  for(y=t->rows-n;y<t->rows;++y)for(x=0;x<t->cols;++x)blank(t,x,y);
+ }
+ damage(t,0,t->y,t->cols,remaining);t->wrap=0;
+}
 static void glyph(struct fx_terminal *t,unsigned code,unsigned width)
 {
  unsigned i;
@@ -118,6 +134,8 @@ static void csi(struct fx_terminal *t,unsigned final)
  case 'B':t->y=n>=(unsigned)(t->rows-t->y)?t->rows-1U:t->y+n;break;
  case 'C':t->x=n>=(unsigned)(t->cols-t->x)?t->cols-1U:t->x+n;break;
  case 'D':t->x=n>t->x?0:t->x-n;break;
+ case 'L':lines(t,n,1);break;
+ case 'M':lines(t,n,0);break;
  case 'H':case 'f':
   y=param(t,0,1)-1;x=param(t,1,1)-1;
   t->x=x<t->cols?x:t->cols-1U;t->y=y<t->rows?y:t->rows-1U;break;
@@ -134,6 +152,8 @@ static void csi(struct fx_terminal *t,unsigned final)
  case 'm':
   for(i=0;i<t->param_count;++i){unsigned v=t->params[i];
    if(!v)t->color=7;
+   else if(v==1)t->color|=8;
+   else if(v==22)t->color&=247;
    else if(v>=30&&v<=37)t->color=(t->color&240)|(v-30);
    else if(v>=40&&v<=47)t->color=(t->color&15)|((v-40)<<4);
    else if(v==39)t->color=(t->color&240)|7;
@@ -152,6 +172,17 @@ static void feed(struct fx_terminal *t,unsigned b)
   if((b>=0x40&&b<=0x7e)||(b>=0x80&&b<=0xfc)){glyph(t,(lead<<8)|b,2);return;}
   glyph(t,'?',1); /* Invalid trail is processed again, preserving control bytes. */
  }
+ /* Human68k's ESC '=' addressing transmits row, then column, plus 32.
+  * Keep the two-byte command intact across separate WRITE calls. */
+ if(t->escape==3||t->escape==4){
+  if(b>=32&&b!=127){
+   if(t->escape==3){t->params[0]=(uint16_t)(b-32);t->escape=4;}
+   else{t->y=t->params[0]<t->rows?t->params[0]:t->rows-1U;
+    t->x=b-32<t->cols?b-32:t->cols-1U;t->wrap=t->escape=0;}
+   return;
+  }
+  t->escape=0; /* Invalid position byte is processed as a control. */
+ }
  if(b==27){t->escape=1;return;}
  if(b<32||b==127){
   switch(b){
@@ -159,7 +190,7 @@ static void feed(struct fx_terminal *t,unsigned b)
   case '\n':newline(t);break;
   case '\b':t->wrap=0;if(t->x)--t->x;break;
   case '\t':{unsigned n=8-(t->x%8);while(n--)glyph(t,' ',1);break;}
-  case '\f':clear(t);t->x=t->y=t->wrap=0;break;
+  case '\f':case 26:clear(t);t->x=t->y=t->wrap=t->escape=0;break;
   default:break;
   }
   return;
@@ -167,6 +198,10 @@ static void feed(struct fx_terminal *t,unsigned b)
  if(t->escape==1){
   t->escape=0;
   if(b=='['){memset(t->params,0,sizeof t->params);t->param_count=1;t->private_mode=t->bad=0;t->escape=2;}
+  else if(b=='=')t->escape=3;
+  else if(b=='M'){if(t->y)--t->y;else lines(t,1,1);t->wrap=0;}
+  else if(b=='D')newline(t);
+  else if(b=='E'){t->x=0;newline(t);}
   else if(b=='c')reset_display(t);
   return;
  }

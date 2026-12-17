@@ -42,8 +42,12 @@ int fxc_unbind(unsigned task)
 }
 static unsigned lock(void)
 {
- unsigned short sr;
- __asm__ volatile("move.w %%sr,%0\n\tori.w #0x0700,%%sr":"=d"(sr)::"cc","memory");
+ unsigned short sr,masked;
+ __asm__ volatile("move.w %%sr,%0":"=d"(sr));
+ /* A nonzero saved IPL prevents scheduler preemption. Keep keyboard/MFP
+  * level6 and SCC mouse level5 serviceable during bounded queue copies. */
+ masked=(sr&0x0700U)>=0x0400U?sr:(unsigned short)((sr&~0x0700U)|0x0400U);
+ __asm__ volatile("move.w %0,%%sr"::"d"(masked):"cc","memory");
  return sr;
 }
 static void unlock(unsigned sr)

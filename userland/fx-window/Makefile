@@ -64,5 +64,6 @@ endif
 	cp ../../LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/GCC-RT.TXT
 	cp $(OUTPUT)/FXSRV.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/FXSRV.X
 	cp ../../build/SHELL.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/SHELL.X
+	cp VIMFX.SH FXVIM.RC $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/
 	printf 'PROCESS=8 2 10\r\n' > $(OUTPUT)/CONFIG.SYS
 	cd ../.. && python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin $(patsubst ../../%,%,$(OUTPUT))/FXWIN.X $(patsubst ../../%,%,$(OUTPUT))/fxwin.xdf --user-entry --file $(patsubst ../../%,%,$(OUTPUT))/CONFIG.SYS --tree $(patsubst ../../%,%,$(OUTPUT))/tree-gui-$(FX_CANNA)

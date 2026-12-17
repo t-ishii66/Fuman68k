@@ -5,15 +5,24 @@
 #include "window.h"
 #include "layout.h"
 #define FXD_STATUS_CELLS (FXL_SCREEN_WIDTH/FXL_CELL_WIDTH)
+#define FXD_DAMAGE_LIMIT 16U
 struct fxd_display {
- struct fxw_rect damage;
+ struct fxw_rect damage[FXD_DAMAGE_LIMIT];
+ unsigned damage_count;
  char status[FXD_STATUS_CELLS*2+1];
  unsigned calls;
- unsigned char valid;
+ unsigned char valid,cache_valid,pending;
+ fxw_handle cache_window,cache_focus;
+ fx_handle cache_terminal;
+ struct fxw_rect cache_client,pending_client,scroll_rect;
+ struct fx_cell cache[FX_MAX_COLS*FX_MAX_ROWS];
+ unsigned cache_cols,cache_rows,cache_x,cache_y,cache_cursor;
+ int scroll_dy;
 };
 void fxd_initialize(struct fxd_display *);
 void fxd_invalidate(struct fxd_display *);
-/* All damage coordinates are screen pixels. Rectangles are screen-clipped. */
+/* All damage coordinates are screen pixels. Up to 16 separate clipped regions;
+ * overflow conservatively repaints the screen. Model/exposure damage is kept. */
 void fxd_damage(struct fxd_display *,const struct fxw_rect *);
 void fxd_terminal_damage(struct fxd_display *,const struct fxw_manager *,fx_handle,const struct fx_damage *);
 /* Copies bounded Shift-JIS; changes invalidate only the 20-pixel status bar.

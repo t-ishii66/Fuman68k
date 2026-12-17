@@ -151,7 +151,8 @@ This FEP supports the Fuman DOS console. Short Japanese input and saving with
 SHELL and the current native Vim3 have been tested on MC68000 with 2 MiB and
 12 MiB. Larger sessions need more free memory. Vim compatibility is limited to the current
 native Vim3 build (277,386 bytes), not arbitrary Vim versions. Direct IOCS input,
-Human68k-standard FEP control, FX-WINDOW integration and learning are not supported.
+Human68k-standard FEP control and learning are not supported. The resident console
+FEP does not integrate with FX-WINDOW; the desktop uses its own optional Canna backend.
 The standard dictionaries occupy about 715 KiB; remaining XDF capacity depends
 on the build and is printed by the image builder. See the [Canna guide](docs/canna.md).
 
@@ -159,8 +160,9 @@ on the build and is printed by the image builder. See the [Canna guide](docs/can
 
 An optional [FX-WINDOW desktop build](docs/fx-window.md) provides
 graphical windows with two independent SHELL sessions and optional Canna
-Japanese input. The guide describes controls, tested configurations and current
-limits. It does not replace the default console.
+Japanese input. A separate Vim disk and the supplied adapter allow the selected
+native Vim3 build to run inside a terminal. The guide describes setup, controls,
+tested configurations and current limits. It does not replace the default console.
 
 ## Scope
 

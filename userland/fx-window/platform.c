@@ -105,6 +105,8 @@ void fxp_mouse(struct fxp_mouse *m)
 void fxp_clip(int x,int y,int w,int h){fxg_clip(x,y,w,h);}
 void fxp_fill(int x,int y,int w,int h,unsigned color){fxg_fill(x,y,w,h,color);}
 void fxp_present(void){fxg_present();}
+int fxp_scroll(int x,int y,int width,int height,int dy)
+{return fxg_scroll(x,y,width,height,dy);}
 void fxp_glyph(int x,int y,uint16_t glyph,unsigned fg,unsigned bg,int wide)
 {
  struct iocs_fntbuf font;const unsigned char *bits;unsigned i,slot;

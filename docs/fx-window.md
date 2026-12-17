@@ -22,7 +22,8 @@ Cooperative shutdown and ordinary-console input after restoration have been
 checked on both configurations; desktop relaunch was checked on the ASCII
 configuration. These selected checks used MAME 0.242 and do not establish
 general application compatibility.
-This graphical revision has not yet been accepted on MPX68K or ix68k.
+The updated desktop and Vim launcher have also been checked on ix68k with a
+10 MHz MC68000 and 4 MiB RAM. MPX68K acceptance is still pending.
 
 ## Build an image on Ubuntu
 
@@ -58,6 +59,8 @@ Both images contain:
 - `/FXWIN.X`: a small foreground launcher, selected as the boot program.
 - `/BIN/FXSRV.X`: the resident desktop and terminal server.
 - `/BIN/SHELL.X`: the actual Fuman shell executed by each terminal worker.
+- `/BIN/VIMFX.SH` and `/BIN/FXVIM.RC`: launcher/settings for the optional Vim below;
+  the Vim executable is supplied separately.
 - `/CONFIG.SYS`: background scheduling configuration, currently `PROCESS=8 2 10`.
 
 FX-WINDOW manages applications, terminal sessions, windows, focus and their
@@ -69,6 +72,55 @@ The launcher and server must stay together. If moving them to another boot
 image, retain `/BIN/FXSRV.X`, `/BIN/SHELL.X` and enable `PROCESS` in `CONFIG.SYS`
 before rebooting. The current launcher uses drive A. Other programs and
 optional development tools are not added by this image target.
+
+## Optional Vim inside a terminal
+
+The selected native X68000 **Vim 3.0 x68.7** build (277,386-byte `VIM.X`) has
+been checked inside an FX-WINDOW terminal: editing, saving, quitting, all four
+arrow keys and Canna input in Insert mode. This does not certify arbitrary Vim
+ports. Use at least 4 MiB for the tested Canna-plus-Vim configuration.
+
+The desktop image does **not** include Vim. Prepare the matching Vim binary,
+source/patches and notices separately, following the
+[development-tool input and license guidance](DEVTOOLS.md). Place `VIM.X` in
+`B:\BIN`; keep its notices and linked-runtime notices on B and corresponding
+sources alongside any distributed image. A full development kit and the Canna
+dictionaries need not fit together on one floppy.
+
+For example, after building the desktop above, prepare a separate B image from
+the repository root. `$HOME/fuman-devkit` is your separately prepared input:
+
+```sh
+mkdir -p build/fx-vim-b/BIN build/fx-vim-b/LICENSES
+cp "$HOME/fuman-devkit/bin/VIM.X" build/fx-vim-b/BIN/
+cp -a "$HOME/fuman-devkit/notices/b/." build/fx-vim-b/LICENSES/
+cp LICENSE build/fx-vim-b/LICENSE
+cp LICENSES/elf2x68k-src-LICENSE.txt build/fx-vim-b/LICENSES/SDK-BSD.TXT
+cp LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt build/fx-vim-b/LICENSES/NEWLIB.TXT
+cp LICENSES/GCC-13.4.0-COPYING3.txt build/fx-vim-b/LICENSES/GCC-GPL.TXT
+cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/fx-vim-b/LICENSES/GCC-RT.TXT
+printf 'Hello from FX-WINDOW.\r\n' > build/fx-vim-b/HELLO.TXT
+python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/fx-vim-b.xdf --user-entry --tree build/fx-vim-b
+```
+
+Insert the FX-WINDOW image in drive 0 (A) and `build/fx-vim-b.xdf` in drive 1
+(B), reset, then enter this at the window's SHELL prompt:
+
+```text
+SHELL A:/BIN/VIMFX.SH B:\HELLO.TXT
+```
+
+The wrapper sets the default 60-column, 20-row terminal size and B/A command
+search path. It uses `vim -d -n -T builtin_x68k`: **`-d` is this port's DOS-output
+option**, required to route output into the graphical terminal. The supplied
+settings disable its legacy FEP calls (`fc=0`), select Shift-JIS (`kt=1`), disable
+backup files, and match arrow-key escape sequences. Starting this Vim directly
+without the adapter can write to the physical console instead.
+
+Press `i` to insert, Esc to return to Normal mode, and `:wq` then Enter to save
+and quit. With the Canna desktop, enable **Ctrl+Space only in Insert mode** and
+turn it off before returning to Normal mode. This uses the desktop's Canna
+backend, not a separately installed console FEP. Files remain Shift-JIS.
 
 ## Controls
 
@@ -110,9 +162,9 @@ No ROM image or extracted ROM font data is included in the source or generated
 FX-WINDOW image. Use the machine/emulator's appropriately supplied ROMs.
 
 The terminal implements a limited ANSI/CSI model with ASCII, half-width kana and
-two-cell Shift-JIS. It is not a complete VT100 emulation. Arbitrary Vim versions
-and general interactive editor operation inside FX-WINDOW have not been
-accepted as working.
+two-cell Shift-JIS, with selected Human68k/Vim cursor and line controls. It is
+not a complete VT100 emulation. Editor acceptance is limited to the Vim build
+and adapter described above.
 
 Only applications using supported DOS console input/output can be routed to
 these terminals. Programs that access IOCS input, IOCS graphics or VRAM directly
@@ -121,7 +173,12 @@ that an application working on the ordinary Fuman console works in FX-WINDOW.
 
 While FX-WINDOW terminal sessions exist, CTTY, DUP0, ASSIGN and DRVXCHG have
 restrictions; unsupported changes are rejected. HDD current-directory operation
-is not supported for these sessions. Large window redraws are synchronous and can be visibly progressive on a
+is not supported for these sessions. Terminal scrolling reuses retained pixels,
+repaints changed cells and skips fully hidden output. In a selected 60×20,
+10 MHz MC68000 rendering-only test, ten distinct sparse lines took 3.20 simulated
+seconds instead of 21.19 seconds before these changes (about 6.6 times faster).
+This is not an end-to-end command or emulator wall-clock timing guarantee.
+Large window redraws are still synchronous and can be visibly progressive on a
 10 MHz 68000; smooth dragging is not guaranteed. This is not a Unix process
 environment or a security boundary. Available memory limits the applications that can run;
 a two-terminal Canna configuration is not guaranteed to fit in 2 MiB.

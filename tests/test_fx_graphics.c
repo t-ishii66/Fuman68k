@@ -5,8 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
+#include <string.h>
 #include "../userland/fx-window/graphics.h"
-int main(void){
+static void legacy(void){
  uint16_t *v=malloc((512U*512U+2U)*sizeof *v);assert(v);
  v[0]=0x1234;v[512U*512U+1U]=0xabcd;
  assert(!fxg_open(v+1));assert(fxg_open(v+1)<0);
@@ -32,3 +33,164 @@ int main(void){
  assert(v[0]==0x1234&&v[512U*512U+1U]==0xabcd);
  fxg_close();fxg_present();free(v);puts("PASS packed pixels, clipped fill/glyph, dirty blit, edge guards");
 }
+
+/* Independent unpacked-pixel oracle: no lookup tables or nibble arithmetic. */
+static uint8_t reference[512U*512U];
+static uint32_t rng=0x1397abcdU;
+static unsigned random_value(void){rng=rng*1664525U+1013904223U;return rng;}
+static void verify(const uint16_t *sink)
+{
+ for(unsigned i=0;i<512U*512U;++i)assert(sink[i+1]==reference[i]);
+ assert(sink[0]==0x1234&&sink[512U*512U+1U]==0xabcd);
+}
+static void glyph_reference(void)
+{
+ uint16_t *sink=malloc((512U*512U+2U)*sizeof *sink);assert(sink);
+ sink[0]=0x1234;sink[512U*512U+1U]=0xabcd;
+ assert(fxg_open(sink+1)==0);fxg_fill(0,0,512,512,3);fxg_present();
+ /* All font byte values and all foreground/background pairs, for both
+  * widths and X parities. x=22 is also an odd SHADOW byte address. */
+ for(unsigned fg=0;fg<16;++fg)for(unsigned bg=0;bg<16;++bg)
+  for(unsigned code=0;code<256;++code)for(unsigned wide=0;wide<2;++wide)
+   for(unsigned odd=0;odd<2;++odd){
+    unsigned x=22+odd,width=wide?16U:8U;
+    unsigned char bits[2]={(unsigned char)code,(unsigned char)(code^0xa5U)};
+    fxg_fill(20,29,24,3,3);fxg_bitmap((int)x,30,bits,width,1,fg,bg);fxg_present();
+    for(unsigned yy=29;yy<32;++yy)for(unsigned xx=20;xx<44;++xx){
+     unsigned expected=3;
+     if(yy==30&&xx>=x&&xx<x+width){unsigned c=xx-x;expected=(bits[c/8]&(128U>>(c%8)))?fg:bg;}
+     assert(sink[1+yy*512+xx]==expected);
+    }
+   }
+ fxg_fill(0,0,512,512,3);fxg_present();memset(reference,3,sizeof reference);
+ /* Deterministic arbitrary clip/width/height/position/color coverage. */
+ for(unsigned batch=0;batch<5;++batch){
+  for(unsigned n=0;n<100;++n){
+   unsigned char bits[32];for(unsigned i=0;i<sizeof bits;++i)bits[i]=(unsigned char)random_value();
+   int x=(int)(random_value()%528)-8,y=(int)(random_value()%528)-8;
+   unsigned w=1+random_value()%16,h=1+random_value()%16,fg=random_value()%32,bg=random_value()%32;
+   int clipx=x+(int)(random_value()%11)-5,clipy=y+(int)(random_value()%11)-5;
+   int clipw=(int)w+(int)(random_value()%11),cliph=(int)h+(int)(random_value()%11);
+   fxg_clip(clipx,clipy,clipw,cliph);fxg_bitmap(x,y,bits,w,h,fg,bg);
+   for(unsigned row=0;row<h;++row)for(unsigned col=0;col<w;++col){
+    int xx=x+(int)col,yy=y+(int)row;
+    if(xx>=0&&yy>=0&&xx<512&&yy<512&&xx>=clipx&&xx<clipx+clipw&&yy>=clipy&&yy<clipy+cliph)
+     {unsigned color=(bits[row*((w+7)/8)+col/8]&(128U>>(col%8)))?fg:bg;
+      reference[(unsigned)yy*512+(unsigned)xx]=(uint8_t)(color&15U);}
+   }
+  }
+  fxg_present();verify(sink);
+ }
+ /* Widely separated dirty rows must not write clean intermediate rows. */
+ fxg_clip(0,0,512,512);fxg_fill(0,0,512,512,3);fxg_present();
+ for(unsigned x=0;x<512;++x)sink[1+200*512+x]=0xface;
+ fxg_fill(1,0,2,1,7);fxg_fill(509,511,2,1,9);fxg_present();
+ for(unsigned x=0;x<512;++x)assert(sink[1+200*512+x]==0xface);
+ assert(sink[1]==3&&sink[2]==7&&sink[3]==7&&sink[4]==3);
+ assert(sink[1+511*512+508]==3&&sink[1+511*512+509]==9&&sink[1+511*512+510]==9&&sink[1+511*512+511]==3);
+ assert(sink[0]==0x1234&&sink[512U*512U+1U]==0xabcd);
+ /* Both odd-X whole glyph edges preserve outside neighbors and canaries. */
+ unsigned char edge[32];memset(edge,0xa5,sizeof edge);
+ fxg_bitmap(503,496,edge,8,16,31,18);fxg_bitmap(495,0,edge,16,16,30,17);fxg_present();
+ assert(sink[1+496*512+511]==3&&sink[0]==0x1234&&sink[512U*512U+1U]==0xabcd);
+ fxg_close();free(sink);
+ puts("PASS LUT every byte/color/width/parity, independent random clipping, odd-edge canaries and sparse dirty rows");
+}
+
+
+static uint8_t scroll_before[512U*512U];
+static void scroll_reference(void)
+{
+ static const struct {int x,y,w,h,dy;} cases[]={
+  {20,20,480,384,-16},{20,20,480,384,16},
+  {21,21,479,383,-3},{21,21,479,383,17},
+  {23,0,1,512,-1},{23,0,1,512,1},
+  {0,0,512,512,-17},{0,0,512,512,17},
+  {495,496,16,16,-1},{495,496,16,16,1},
+  {503,496,8,16,-15},{503,496,8,16,15},
+  {0,0,1,2,-1},{0,0,1,2,1},{511,510,1,2,-1},{511,510,1,2,1}
+ };
+ uint16_t *sink=malloc((512U*512U+2U)*sizeof *sink);assert(sink);
+ sink[0]=0x1234;sink[512U*512U+1U]=0xabcd;assert(fxg_open(sink+1)==0);
+ for(unsigned y=0;y<512;++y)for(unsigned x=0;x<512;x+=8){
+  unsigned color=(x/8+3*y+y/16)&15U;fxg_fill((int)x,(int)y,8,1,color);
+  for(unsigned n=0;n<8;++n)reference[y*512+x+n]=(uint8_t)color;
+ }
+ fxg_present();verify(sink);
+ for(unsigned test=0;test<sizeof cases/sizeof cases[0];++test){
+  int x=cases[test].x,y=cases[test].y,w=cases[test].w,h=cases[test].h,dy=cases[test].dy;
+  int first=dy<0?y:y+dy,last=dy<0?y+h+dy:y+h;
+  int expose=dy<0?y+h+dy:y;
+  memcpy(scroll_before,reference,sizeof reference);
+  for(int row=first;row<last;++row)for(int col=x;col<x+w;++col)
+   reference[(unsigned)row*512+(unsigned)col]=scroll_before[(unsigned)(row-dy)*512+(unsigned)col];
+  /* Source VRAM must match shadow within the rectangle. Only an unrelated
+   * neighboring pixel may carry a canary before the direct hardware copy. */
+  if(x)sink[1+(unsigned)first*512+(unsigned)x-1]=0xbeef;
+  fxg_clip(0,0,512,512);assert(fxg_scroll(x,y,w,h,dy)==1);
+  assert(sink[1+(unsigned)expose*512+(unsigned)x]==scroll_before[(unsigned)expose*512+(unsigned)x]);
+  if(x)assert(sink[1+(unsigned)first*512+(unsigned)x-1]==0xbeef);
+  if(x)sink[1+(unsigned)first*512+(unsigned)x-1]=reference[(unsigned)first*512+(unsigned)x-1];
+  verify(sink); /* Scroll commits before another present call. */
+  /* No retained or exposed rows should be uploaded again by present(). */
+  sink[1+(unsigned)expose*512+(unsigned)x]=0xface;
+  sink[1+(unsigned)first*512+(unsigned)x]=0xcafe;
+  fxg_present();
+  assert(sink[1+(unsigned)expose*512+(unsigned)x]==0xface);
+  assert(sink[1+(unsigned)first*512+(unsigned)x]==0xcafe);
+  sink[1+(unsigned)expose*512+(unsigned)x]=reference[(unsigned)expose*512+(unsigned)x];
+  sink[1+(unsigned)first*512+(unsigned)x]=reference[(unsigned)first*512+(unsigned)x];
+  verify(sink);
+ }
+ /* Pending source cursor/glyph pixels and unrelated status damage must be
+  * flushed before hardware source-copy, not expanded after the copy. */
+ fxg_clip(0,0,512,512);fxg_fill(21,23,3,3,14);fxg_fill(0,490,8,2,11);
+ for(unsigned row=23;row<26;++row)for(unsigned col=21;col<24;++col)reference[row*512+col]=14;
+ for(unsigned row=490;row<492;++row)for(unsigned col=0;col<8;++col)reference[row*512+col]=11;
+ memcpy(scroll_before,reference,sizeof reference);
+ for(unsigned row=21;row<403;++row)for(unsigned col=21;col<500;++col)
+  reference[row*512+col]=scroll_before[(row+1)*512+col];
+ assert(fxg_scroll(21,21,479,383,-1)==1);verify(sink);
+ /* A rejected scroll must not unexpectedly present another pending update. */
+ fxg_fill(100,100,1,1,7);assert(!fxg_scroll(100,100,20,20,0));
+ assert(sink[1+100*512+100]==reference[100*512+100]);
+ reference[100*512+100]=7;fxg_present();verify(sink);
+ /* No-op, range/overflow and partial-clip rejection must publish no damage. */
+ sink[1+100*512+100]=0xface;
+ fxg_clip(0,0,512,512);
+ assert(!fxg_scroll(100,100,20,20,0));assert(!fxg_scroll(100,100,20,20,20));
+ assert(!fxg_scroll(100,100,20,20,-20));assert(!fxg_scroll(100,100,20,20,INT_MIN));
+ assert(!fxg_scroll(INT_MIN,0,INT_MAX,2,1));assert(!fxg_scroll(0,0,INT_MAX,2,1));
+ assert(!fxg_scroll(0,511,2,2,1));assert(!fxg_scroll(-1,0,3,3,1));
+ fxg_clip(101,100,19,20);assert(!fxg_scroll(100,100,20,20,1));
+ fxg_clip(100,101,20,19);assert(!fxg_scroll(100,100,20,20,-1));
+ fxg_present();assert(sink[1+100*512+100]==0xface);
+ sink[1+100*512+100]=reference[100*512+100];verify(sink);
+ fxg_clip(21,21,479,383);memcpy(scroll_before,reference,sizeof reference);
+ for(unsigned row=21;row<403;++row)for(unsigned col=21;col<500;++col)
+  reference[row*512+col]=scroll_before[(row+1)*512+col];
+ assert(fxg_scroll(21,21,479,383,-1)==1);fxg_present();verify(sink);
+ fxg_close();assert(fxg_scroll(0,0,2,2,1)==0);free(sink);
+ puts("PASS direct VRAM/RAM scroll, independent up/down/odd/overlap/clip, pending flush, no redundant present and edge sentinels");
+}
+static void present_pairs(void)
+{
+ uint16_t *sink=malloc((512U*512U+2U)*sizeof *sink);assert(sink);
+ sink[0]=0x1234;sink[512U*512U+1U]=0xabcd;
+ assert(!fxg_open(sink+1));fxg_present();
+ /* Each byte value, both start parities, four-pair unroll and odd tails.
+  * sink+1 deliberately gives only two-byte alignment for native stores. */
+ for(unsigned code=0;code<256;++code)for(unsigned odd=0;odd<2;++odd){
+  unsigned x=20+odd;
+  fxg_fill(18,11,24,1,6);
+  for(unsigned n=0;n<17;++n)fxg_fill((int)(x+n),11,1,1,n&1U?code&15U:code>>4);
+  fxg_present();
+  for(unsigned n=0;n<24;++n){unsigned xx=18+n,expected=6;
+   if(xx>=x&&xx<x+17)expected=(xx-x)&1U?code&15U:code>>4;
+   assert(sink[1+11*512+xx]==expected);
+  }
+ }
+ assert(sink[0]==0x1234&&sink[512U*512U+1U]==0xabcd);
+ fxg_close();free(sink);puts("PASS all 256 present pairs, odd edges/tails and word-aligned sink");
+}
+int main(void){legacy();glyph_reference();scroll_reference();present_pairs();return 0;}

@@ -54,6 +54,32 @@ static int fx_terminal_cases(void)
  fx_initialize(s);a=fx_open(s,4,2);
  FX_CHECK(fx_write(s,a,(const uint8_t *)"abcdE\r\nF",8)==0);t=fx_view(s,a);
  FX_CHECK(t->cells[0].glyph=='E'&&t->cells[FX_MAX_COLS].glyph=='F');
+ /* Human terminal addressing and whole-line edits used by Vim3 x68. */
+ fx_initialize(s);a=fx_open(s,6,4);
+ {const char rows[]="\033[1;1HA\033[2;1HB\033[3;1HC\033[4;1HD";
+  FX_CHECK(fx_write(s,a,(const uint8_t *)rows,sizeof rows-1)==0);}
+ {const uint8_t address[]={27,'=',33},column[]={34,'X'};
+  FX_CHECK(fx_write(s,a,address,sizeof address)==0);
+  FX_CHECK(fx_write(s,a,column,sizeof column)==0);t=fx_view(s,a);
+  FX_CHECK(t->x==3&&t->y==1&&t->cells[FX_MAX_COLS+2].glyph=='X');}
+ {const char insert[]="\033[2L",remove[]="\033[M";
+  FX_CHECK(fx_write(s,a,(const uint8_t *)insert,sizeof insert-1)==0);t=fx_view(s,a);
+  FX_CHECK(t->cells[0].glyph=='A'&&t->cells[FX_MAX_COLS].glyph==' '&&
+           t->cells[2*FX_MAX_COLS].glyph==' '&&t->cells[3*FX_MAX_COLS].glyph=='B');
+  FX_CHECK(fx_write(s,a,(const uint8_t *)remove,sizeof remove-1)==0);t=fx_view(s,a);
+  FX_CHECK(t->cells[2*FX_MAX_COLS].glyph=='B'&&t->cells[2*FX_MAX_COLS+2].glyph=='X'&&
+           t->cells[3*FX_MAX_COLS].glyph==' ');}
+ {const uint8_t reverse[]={27,'M',27,'M'};
+  FX_CHECK(fx_write(s,a,reverse,sizeof reverse)==0);t=fx_view(s,a);
+  FX_CHECK(t->y==0&&t->cells[0].glyph==' '&&t->cells[FX_MAX_COLS].glyph=='A'&&
+           t->cells[3*FX_MAX_COLS].glyph=='B');}
+ {const char huge[]="\033[1;1H\033[9999L\033[1mQ\033[22mR";
+  FX_CHECK(fx_write(s,a,(const uint8_t *)huge,sizeof huge-1)==0);t=fx_view(s,a);
+  FX_CHECK(t->cells[0].color==15&&t->cells[1].color==7&&t->cells[3*FX_MAX_COLS].glyph==' ');}
+ {const uint8_t clear_screen[]={26};
+  FX_CHECK(fx_write(s,a,clear_screen,sizeof clear_screen)==0);t=fx_view(s,a);
+  FX_CHECK(t->x==0&&t->y==0);
+  for(j=0;j<t->rows;++j)for(i=0;i<t->cols;++i)FX_CHECK(t->cells[j*FX_MAX_COLS+i].glyph==' ');}
  for(i=0;i<100;++i){
   fx_initialize(s);fx_initialize(&fx_test_b);a=fx_open(s,8,4);b=fx_open(&fx_test_b,8,4);
   for(j=0;j<sizeof sequence;++j){seed=seed*1664525U+1013904223U;sequence[j]=(uint8_t)(seed>>24);}

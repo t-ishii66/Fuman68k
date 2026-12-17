@@ -9,6 +9,17 @@ int fxg_open(volatile uint16_t *target);
 void fxg_close(void);
 void fxg_clip(int x,int y,int width,int height);
 void fxg_fill(int x,int y,int width,int height,unsigned color);
+/* Row-major MSB-first bits. Whole 8/16-pixel glyphs use packed expansion;
+ * partially clipped glyphs retain exact pixel semantics. */
 void fxg_bitmap(int x,int y,const unsigned char *bits,unsigned width,unsigned height,unsigned fg,unsigned bg);
+/* Shift a fully visible/current-clip-contained rectangle, committing directly
+ * to shadow AND GVRAM. Caller owns this plane/source rectangle and hides the
+ * mouse; applications writing GVRAM outside this backend are unsupported.
+ * Pending dirty pixels are presented first to synchronize source VRAM/shadow.
+ * dy<0 scrolls up, dy>0 down. Exposed rows remain unchanged for caller repaint;
+ * retained destinations are already presented, not marked dirty again.
+ * 1 copied, 0 invalid/no-op (does not flush pending changes on rejection). */
+int fxg_scroll(int x,int y,int width,int height,int dy);
+/* Transfer only the dirty half-open span of each row; clean rows untouched. */
 void fxg_present(void);
 #endif

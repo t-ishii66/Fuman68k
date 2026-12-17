@@ -7,7 +7,10 @@
 #include <string.h>
 static unsigned char pixels[512*512];
 static int cx,cy,cw,ch;
-static unsigned fills,glyphs,wide_glyphs,begins,ends;
+static unsigned fills,glyphs,wide_glyphs,begins,ends,scrolls,scroll_up,scroll_down,scroll_failed;
+static int scroll_fail;
+static unsigned narrow_scrolls,right_edge_scrolls;
+static int watched_x=-1,watched_y=-1;static unsigned watched_code;
 void fxp_begin_draw(void){++begins;}
 void fxp_end_draw(void){++ends;}
 void fxp_clip(int x,int y,int w,int h)
@@ -25,11 +28,77 @@ void fxp_fill(int x,int y,int w,int h,unsigned color)
 void fxp_glyph(int x,int y,uint16_t code,unsigned fg,unsigned bg,int wide)
 {
  int i,j,width=wide?16:8;assert(x>=0&&y>=0&&x+width<=512&&y+16<=512);
- assert(code<=255 || wide);++glyphs;if(wide)++wide_glyphs;
- for(j=0;j<16;++j)for(i=0;i<width;++i)put(x+i,y+j,code==' '?bg:((i+j)%2?fg:bg));
+ assert(code<=255 || wide);if(x==watched_x&&y==watched_y)watched_code=code;++glyphs;if(wide)++wide_glyphs;
+ for(j=0;j<16;++j)for(i=0;i<width;++i)put(x+i,y+j,code==' '?bg:((((unsigned)code>>((i+j*3)%16))^(unsigned)(i*7+j*11))&1U?fg:bg));
+}
+int fxp_scroll(int x,int y,int w,int h,int dy)
+{
+ int row;if(scroll_fail){++scroll_failed;return 0;}
+ assert(x>=0&&y>=0&&x+w<=512&&y+h<=512&&dy&&dy<h&&dy> -h);
+ ++scrolls;if(w<480)++narrow_scrolls;if(x+w>=495)++right_edge_scrolls;
+ if(dy<0)++scroll_up;else ++scroll_down;
+ if(dy<0)for(row=0;row<h+dy;++row)memmove(pixels+(y+row)*512+x,pixels+(y+row-dy)*512+x,(unsigned)w);
+ else for(row=h-1;row>=dy;--row)memmove(pixels+(y+row)*512+x,pixels+(y+row-dy)*512+x,(unsigned)w);
+ return 1;
 }
 static void window_damage(struct fxd_display *d,struct fxw_manager *m)
 {struct fxw_rect r;if(fxw_take_damage(m,&r)>0)fxd_damage(d,&r);}
+static void cache_comparison(void)
+{
+ static struct fxd_display fast,reference;static struct fx_system sys;
+ static unsigned char expected[512*512],actual[512*512];
+ struct fxw_manager manager;struct fx_damage dirty;struct fxw_rect rect;
+ fx_handle term;fxw_handle win,cover=0;unsigned round,row,before_scroll;char text[100];
+ fx_initialize(&sys);assert(!fxw_initialize(&manager,512,492));term=fx_open(&sys,60,20);assert(term);
+ win=fxw_open(&manager,(struct fxw_rect){15,90,484,344},"cache",term);assert(win);
+ fxd_initialize(&fast);fxd_initialize(&reference);memset(pixels,0,sizeof pixels);
+ for(row=0;row<20;++row){int n=snprintf(text,sizeof text,"\x1b[%u;1HRow%02u \x1b[44m\x82\xa0\x1b[0m",row+1,row);assert(!fx_write(&sys,term,(const uint8_t *)text,(unsigned)n));}
+ assert(!fx_write(&sys,term,(const uint8_t *)"\x1b[10;60H",8));
+ assert(fxd_render(&fast,&manager,&sys));memcpy(actual,pixels,sizeof actual);
+ memset(pixels,0,sizeof pixels);assert(fxd_render(&reference,&manager,&sys));memcpy(expected,pixels,sizeof expected);
+ assert(!memcmp(actual,expected,sizeof actual));before_scroll=scrolls;
+ for(round=0;round<23;++round){
+  const char *change;
+  /* Up/down, text changed before scroll, colored SJIS, cursor on trailing
+   * half, and copy-failure fallback all compare against full repaint. */
+  if(round==0)change="\x1b[20;1Hnew bottom\r\n";
+  else if(round==1)change="\x1b[1;1H\x1bM";
+  else if(round==2)change="\x1b[20;1H\x1b[42m\x82\xa0tail\x1b[0m\r\n";
+  else if(round==3)change="\x1b[10;10H\x82\xa0\x1b[10;11H\x1b[?25h";
+  else if(round==4)change="\x1b[20;1Hfailed copy\r\n";
+  else if(round==5)change="\x1b[20;1Hscroll again\r\n";
+  else if(round==12)change="\x1b[?25l\x1b[9;3H";
+  else if(round==13)change="\x1b[10;9H";
+  else if(round==14)change="\x1b[?25h";
+  else if(round==15)change="\x1b[15;60H\x1b[44m \x1b[0m\x1b[20;1Hright background\r\n";
+  else if(round==16)change="\x1b[20;1Hretain background\r\n";
+  else if(round==17)change="\x1b[10;59H\x82\xa0\x1b[20;1Hwide right\r\n";
+  else if(round==18)change="\x1b[1;1H\x1bM";
+  else if(round==19)change="\x1b[20;1H\x1b[45mold exposed colored text\x1b[0m";
+  else if(round==20)change="\x1b[20;1Hnew text much longer than prior sparse row, with END\r\n";
+  else if(round==21)change="\x1b[20;1H\x1b[0K\r\n";
+  else if(round==22)change="\x1b[1;1H\x1bM";
+  else change="\x1b[20;1Hnext\r\n";
+  assert(!fx_write(&sys,term,(const uint8_t *)change,(unsigned)strlen(change)));
+  (void)fx_take_damage(&sys,term,&dirty);dirty=(struct fx_damage){0,0,60,20};
+  if(round==6){cover=fxw_open(&manager,(struct fxw_rect){20,110,70,70},"cover",0);assert(cover);}
+  if(round==7){assert(!fxw_move(&manager,cover,300,110));}
+  if(round==8){assert(!fxw_close(&manager,cover));}
+  if(round==9){assert(!fxw_move(&manager,win,13,88));}
+  memcpy(pixels,actual,sizeof actual);
+  if(fxw_take_damage(&manager,&rect)>0)fxd_damage(&fast,&rect);
+  if(round==11){struct fxw_rect conflict={17,115,8,16};fxd_damage(&fast,&conflict);}
+  fxd_terminal_damage(&fast,&manager,term,&dirty);
+  if(round==10){struct fxw_rect conflict={17,115,8,16};fxd_damage(&fast,&conflict);}
+  if(round==2){fxd_status(&fast,"separate",(const unsigned char *)"",-1);fxd_status(&reference,"separate",(const unsigned char *)"",-1);}
+  scroll_fail=round==4;
+  (void)fxd_render(&fast,&manager,&sys);scroll_fail=0;memcpy(actual,pixels,sizeof actual);
+  memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);assert(fxd_render(&reference,&manager,&sys));
+  memcpy(expected,pixels,sizeof expected);assert(!memcmp(actual,expected,sizeof actual));
+  if(round==13){unsigned idle;for(idle=0;idle<20;++idle)assert(!fxd_render(&fast,&manager,&sys));}
+ }
+ assert(scrolls>before_scroll&&scroll_up&&scroll_down&&scroll_failed&&narrow_scrolls&&right_edge_scrolls);
+}
 int main(void)
 {
  static struct fxd_display d;static struct fx_system s;
@@ -59,11 +128,36 @@ int main(void)
  /* Damage on the trailing half still paints the complete SJIS glyph clipped. */
  td=(struct fx_damage){3,0,1,1};before=wide_glyphs;fxd_terminal_damage(&d,&m,terminal,&td);
  assert(fxd_render(&d,&m,&s));assert(wide_glyphs==before+1);
+ /* Distant status and one cell must stay separate even in a dense client. */
+ {unsigned char dense[600];memset(dense,'Q',sizeof dense);
+  assert(fx_write(&s,terminal,dense,sizeof dense)==0);
+  td=(struct fx_damage){0,0,60,20};fxd_terminal_damage(&d,&m,terminal,&td);
+  assert(fxd_render(&d,&m,&s));
+  before=glyphs;td=(struct fx_damage){1,0,1,1};
+  fxd_terminal_damage(&d,&m,terminal,&td);
+  fxd_status(&d,"separate status",(const unsigned char *)"",-1);
+  assert(fxd_render(&d,&m,&s));assert(glyphs-before<=65);
+ }
  /* Top window occludes the lower client. Moving/closing repairs old pixels. */
  b=fxw_open(&m,(struct fxw_rect){18,118,80,80},"Top",0);assert(b);
  window_damage(&d,&m);assert(fxd_render(&d,&m,&s));
  assert(pixels[118*512+18]==15);
+ /* An opaque upper window suppresses lower output; exposing it must paint
+  * the latest underlying state, not a stale saved framebuffer. */
+ {const unsigned char update[]="\x1b[1;2HZ";
+  assert(fx_write(&s,terminal,update,sizeof update-1)==0);
+  td=(struct fx_damage){1,0,1,1};before=glyphs;
+  fxd_terminal_damage(&d,&m,terminal,&td);
+  assert(fxd_render(&d,&m,&s)==0&&glyphs==before);
+ }
+ /* Partially hidden damage is split around the upper frame, not repainted
+  * through it. The upper title glyph must not be submitted again. */
+ watched_x=24;watched_y=122;watched_code=0;
+ td=(struct fx_damage){0,0,12,4};fxd_terminal_damage(&d,&m,terminal,&td);
+ assert(fxd_render(&d,&m,&s));assert(!watched_code);
+ watched_x=p.client.x+8;watched_y=p.client.y;watched_code=0;
  assert(!fxw_move(&m,b,24,140));window_damage(&d,&m);assert(fxd_render(&d,&m,&s));
+ assert(watched_code=='Z');
  assert(!fxw_close(&m,b));window_damage(&d,&m);assert(fxd_render(&d,&m,&s));
  assert(!fxw_minimize(&m,a));window_damage(&d,&m);assert(fxd_render(&d,&m,&s));
  assert(!fxw_restore(&m,a));window_damage(&d,&m);assert(fxd_render(&d,&m,&s));
@@ -73,5 +167,23 @@ int main(void)
  before=glyphs;fxd_status(&d,"ready",(const unsigned char *)"\x82\xa0",1);
  assert(fxd_render(&d,&m,&s));assert(glyphs-before<=64);
  assert(fxd_render(&d,&m,&s)==0);assert(begins==ends&&fills&&glyphs);
- puts("PASS pixel renderer bounds/overlap/dirty clip/SJIS/status; one-cell damage <=2 glyphs");return 0;
+ /* Bounded fragmentation fallback must preserve dirty coverage. */
+ {unsigned i;for(i=0;i<FXD_DAMAGE_LIMIT+1;++i){
+   struct fxw_rect r={(int)i*20,0,1,1};fxd_damage(&d,&r);
+  }
+  assert(d.damage_count==1&&d.damage[0].w==512&&d.damage[0].h==512);
+  assert(fxd_render(&d,&m,&s));
+ }
+ /* Seven separated covers exceed the subtraction fragment cap. Fall back
+  * conservatively instead of losing a visible strip. */
+ {fxw_handle cover[7];unsigned i;
+  for(i=0;i<7;++i){cover[i]=fxw_open(&m,(struct fxw_rect){30+(int)i*50,140+(int)i*35,44,25},"cover",0);assert(cover[i]);}
+  window_damage(&d,&m);assert(fxd_render(&d,&m,&s));
+  td=(struct fx_damage){0,0,60,24};fxd_terminal_damage(&d,&m,terminal,&td);
+  assert(d.damage_count==1&&d.damage[0].x==p.client.x&&d.damage[0].y==p.client.y&&d.damage[0].w==p.client.w&&d.damage[0].h==p.client.h);
+  assert(fxd_render(&d,&m,&s));
+  for(i=0;i<7;++i)assert(!fxw_close(&m,cover[i]));
+ }
+ cache_comparison();
+ puts("PASS pixel renderer dirty/occlusion/SJIS + cached up/down/odd/cursor/failure/exposure full-image equivalence");return 0;
 }
