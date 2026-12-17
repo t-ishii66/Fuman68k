@@ -26,14 +26,17 @@ Fuman上で動く開発ツールは導入されません。
 「Cannaなし」のつもりでもCannaや他のツールが残ることがあります。
 
 ```sh
-make WITH_CANNA=0 OUTPUT=build/minimal.xdf
+make parts
 mkdir -p build/cli-root/BIN build/cli-root/LICENSES build/cli-root/WORK build/cli-root/TMP
 cp LICENSE build/cli-root/LICENSES/FUMAN.TXT
-cp LICENSES/elf2x68k-src-LICENSE.txt build/cli-root/LICENSES/SDK.TXT
+cp LICENSES/elf2x68k-src-LICENSE.txt build/cli-root/LICENSES/SDK-BSD.TXT
 cp LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt build/cli-root/LICENSES/NEWLIB.TXT
-cp LICENSES/GCC-13.4.0-COPYING3.txt build/cli-root/LICENSES/GCC3.TXT
-cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/cli-root/LICENSES/GCCRT.TXT
+cp LICENSES/GCC-13.4.0-COPYING3.txt build/cli-root/LICENSES/GCC-GPL.TXT
+cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/cli-root/LICENSES/GCC-RT.TXT
 ```
+
+`make parts`は部品だけをビルドし、XDFを作成・上書きしません。Fuman・SDKの基本通知は
+作成ツールも自動追加します。上のコピー先名を使うとCannaの通知と同じ内容を重複格納しません。
 
 このツリーがディスクのルートになります。`BIN/VIM.X`は`A:\BIN\VIM.X`に入ります。
 文書を含むすべてのファイル・ディレクトリ名をASCIIの8.3形式にしてください。
@@ -59,7 +62,7 @@ FumanのMITライセンスは第三者ツールへ適用されません。[ラ�
 **Cannaあり**なら、パッケージを作成してツリー全体をコピーします。
 
 ```sh
-make WITH_CANNA=1 OUTPUT=build/canna-base.xdf
+make canna-package
 cp -a build/optional/canna/package/. build/cli-root/
 ```
 
@@ -69,6 +72,8 @@ BIN/CANNA.X・SHARE/IME・LICENSESを一緒に入れます。CANNA.Xだけでは
 
 試験対象のnative Vim3は実行ファイルだけで277,386バイトあり、現在の標準Canna一式と
 同じXDFには収まりません。この組合せでは、すべてをcli.xdfへ詰めず、後述のA/B構成を使ってください。
+
+<a id="startup"></a>
 
 ## 3. 起動時の動作を設定する
 
@@ -91,7 +96,7 @@ printf 'A:\\BIN\\CANNA.X --install\n' >> build/cli-root/AUTOEXEC.SH
 
 **Cannaを入れるが常駐しない場合**は、この2コマンドを省略します。
 `A:\BIN\CANNA.X`で単体変換を使えます。後から手動で常駐させる場合は、
-先にCONFIG.SYSのPROCESS指定を有効にして再起動し、`CANNA --install`を実行します。
+先にCONFIG.SYSのPROCESS指定を有効にして再起動し、`A:\BIN\CANNA.X --install`を実行します。
 Cannaはコマンド／常駐サービスなので、`DEVICE=CANNA.X`とは書きません。
 
 日本語ON/OFFの暫定的な基本操作は**Ctrl+Space**です。
@@ -106,9 +111,10 @@ Normalモードへ戻る前に日本語入力をOFFにします。Ctrl+円／バ
 python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/cli.xdf --user-entry --tree build/cli-root
 ```
 
-このコマンドは**指定したツリーだけ**を追加します。先に`make`した構成によってCannaを暗黙追加しません。
+このコマンドはFuman・SDKの基本ライセンス通知に加え、**指定したツリーだけ**を追加します。先に`make`した構成によってCannaを暗黙追加しません。
 `--file`はルートへのファイル追加用で、BINなどのディレクトリには`--tree`を使います。
-既存名との重複・容量不足はエラーになり、作成時には空きバイト数を表示します。
+同名で内容の異なる通知や既存名との重複・容量不足はエラーになり、
+容量不足時には必要量と空き容量、成功時には残りの空きバイト数を表示します。
 1,261,568バイトの2HD XDFなので、保存ファイルやコンパイル時の一時ファイルの空きも残してください。
 マウント中のイメージや、編集済みファイルの唯一のコピーを再生成しないでください。
 作り直したXDFへゲスト側の変更は引き継がれません。
@@ -124,7 +130,7 @@ vim -n -T builtin_x68k WORK/JAPAN.TXT
 ```
 
 catの例にはCAT.XとCONFIG.SYS、vimの例には試験対象のVimが必要です。
-Canna常駐時は`CANNA --status`で状態を確認できます。
+Canna常駐時は`A:\BIN\CANNA.X --status`で状態を確認できます。
 `SHELL: lookup error FFFFFFFE`は外部実行ファイルが見つからない状態です。
 BINの内容・PATH・挿入したディスクを確認してください。
 引数なしのlsが動いても、LS.Xや他の外部ツールが入っている証拠にはなりません。

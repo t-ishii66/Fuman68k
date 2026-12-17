@@ -5,12 +5,14 @@ import io
 import struct
 import sys
 import tempfile
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import fatjournal
 import mkxdf128
+import image_target
 
 
 class PublicBuildTests(unittest.TestCase):
@@ -63,6 +65,105 @@ class PublicBuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'capacity'):
                 mkxdf128.build(boot,loader,program,output,tree=tree)
             self.assertEqual(output.read_bytes(),b"previous accepted image")
+
+    def test_required_notices_and_identical_canna_notice_merge(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            boot,loader,program,output=[root/n for n in ('boot','loader','DEMO.X','disk.xdf')]
+            boot.write_bytes(b'\x60\x00');loader.write_bytes(b'own kernel');program.write_bytes(b'HU'+bytes(62))
+            tree=root/'tree';notices=tree/'LICENSES';notices.mkdir(parents=True)
+            for name,source in mkxdf128.notice_sources().items():
+                (notices/name).write_bytes(source.read_bytes())
+            mkxdf128.build(boot,loader,program,output,tree=tree)
+            merged=output.read_bytes()
+            mkxdf128.build(boot,loader,program,output)
+            self.assertEqual(merged,output.read_bytes())
+            for source in mkxdf128.notice_sources().values():
+                self.assertIn(source.read_bytes(),merged)
+            (notices/'FUMAN.TXT').write_text('wrong notice')
+            with self.assertRaisesRegex(ValueError,'conflicting required'):
+                mkxdf128.build(boot,loader,program,output,tree=tree)
+            self.assertEqual(output.read_bytes(),merged)
+
+    def test_incremental_target_preserves_guest_data_and_requires_explicit_replace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            boot,loader,program,output=[root/n for n in ('boot','loader','DEMO.X','disk.xdf')]
+            boot.write_bytes(b'\x60\x00');loader.write_bytes(b'own kernel');program.write_bytes(b'HU'+bytes(62))
+            image_target.update(boot,loader,program,output)
+            generated=output.read_bytes();stamp=output.stat().st_mtime_ns
+            image_target.update(boot,loader,program,output)
+            self.assertEqual(output.stat().st_mtime_ns,stamp)
+            output.write_bytes(generated[:-1]+b'G')
+            guest=output.read_bytes()
+            image_target.update(boot,loader,program,output)
+            self.assertEqual(output.read_bytes(),guest)
+            loader.write_bytes(b'changed kernel')
+            with self.assertRaisesRegex(ValueError,'preserved'):
+                image_target.update(boot,loader,program,output)
+            self.assertEqual(output.read_bytes(),guest)
+            image_target.update(boot,loader,program,output,replace_modified=True)
+            self.assertNotEqual(output.read_bytes(),guest)
+            # A changed boot option changes the fingerprint even without file edits.
+            image_target.update(boot,loader,program,output,user_entry=True)
+            self.assertEqual(output.read_bytes()[48],1)
+
+    def test_make_wrapper_never_replaces_input_tree_or_symlink(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            boot,loader,program=[root/n for n in ('boot','loader','DEMO.X')]
+            boot.write_bytes(b'\x60\x00');loader.write_bytes(b'own kernel');program.write_bytes(b'HU'+bytes(62))
+            original=program.read_bytes()
+            with self.assertRaisesRegex(ValueError,'overwrite an input'):
+                image_target.update(boot,loader,program,program,replace_modified=True)
+            self.assertEqual(program.read_bytes(),original)
+            notice=next(iter(mkxdf128.notice_sources().values()))
+            original_notice=notice.read_bytes()
+            with self.assertRaisesRegex(ValueError,'overwrite an input'):
+                image_target.update(boot,loader,program,notice,replace_modified=True)
+            with self.assertRaisesRegex(ValueError,'overwrite an input'):
+                mkxdf128.build(boot,loader,program,notice)
+            self.assertEqual(notice.read_bytes(),original_notice)
+            output=root/'disk.xdf';record=root/'disk.xdf.inputs.json'
+            record.write_bytes(boot.read_bytes())
+            with self.assertRaisesRegex(ValueError,'overwrite an input'):
+                image_target.update(record,loader,program,output,replace_modified=True)
+            link=root/'link.xdf';link.symlink_to(program)
+            with self.assertRaisesRegex(ValueError,'symlinks'):
+                image_target.update(boot,loader,program,link,replace_modified=True)
+            tree=root/'tree';tree.mkdir()
+            with self.assertRaisesRegex(ValueError,'input tree'):
+                image_target.update(boot,loader,program,tree/'disk.xdf',tree=tree,replace_modified=True)
+
+    def test_clean_keeps_guest_media_and_distclean_keeps_external_output(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);build=root/'build'
+            (build/'tests').mkdir(parents=True);(build/'optional').mkdir()
+            for name in ('test_canna_engine','test_fep_console'):
+                (build/'tests'/name).write_bytes(b'test executable')
+            (build/'unit.o').write_bytes(b'object');(build/'guest.xdf').write_bytes(b'guest data')
+            (build/'optional/cache').write_bytes(b'download cache')
+            external=root/'external.xdf';external.write_bytes(b'external guest data')
+            command=['make','-f',str(ROOT/'Makefile')]
+            subprocess.run(command+['clean','OUTPUT='+str(external)],cwd=root,check=True,capture_output=True)
+            self.assertFalse((build/'tests').exists());self.assertFalse((build/'unit.o').exists())
+            self.assertTrue((build/'guest.xdf').exists());self.assertTrue((build/'optional/cache').exists())
+            subprocess.run(command+['distclean','OUTPUT='+str(external)],cwd=root,check=True,capture_output=True)
+            self.assertFalse((build/'guest.xdf').exists());self.assertFalse((build/'optional').exists())
+            self.assertEqual(external.read_bytes(),b'external guest data')
+
+    def test_capacity_cli_has_sizes_without_traceback_and_preserves_output(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            boot,loader,program,output=[root/n for n in ('boot','loader','DEMO.X','disk.xdf')]
+            boot.write_bytes(b'\x60\x00');loader.write_bytes(b'own kernel');program.write_bytes(b'HU'+bytes(62))
+            tree=root/'tree';tree.mkdir();(tree/'BIG.DAT').write_bytes(bytes(mkxdf128.DISK_SIZE))
+            output.write_bytes(b'guest image')
+            result=subprocess.run([sys.executable,str(ROOT/'tools/mkxdf128.py'),str(boot),str(loader),str(program),str(output),'--tree',str(tree)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,1)
+            self.assertIn('available',result.stderr);self.assertIn('need at least',result.stderr)
+            self.assertNotIn('Traceback',result.stderr)
+            self.assertEqual(output.read_bytes(),b'guest image')
 
 
 if __name__ == "__main__":

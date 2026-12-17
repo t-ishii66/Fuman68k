@@ -16,6 +16,7 @@ static const char *profile_data;static unsigned profile_at;static int script_rea
 void _dos_print(const char *s){assert(strlen(output)+strlen(s)<sizeof output);strcat(output,s);}
 struct dos_psp *_dos_getpdb(void){return &own;}
 int _dos_files(struct dos_filbuf *f,const char *p,int a){(void)f;assert(!strcmp(p,"*.*")&&a==0x31);return -2;}
+int _dos_chmod(const char *p,int mode){assert(mode==0xffff);if(!strcmp(p,"DIR"))return 16;if(!strcmp(p,"FILE"))return 32;return -2;}
 int _dos_nfiles(struct dos_filbuf *f){(void)f;assert(0);return -18;}
 int _dos_curdrv(void){return current_drive;}int _dos_curdir(int n,char *s){assert(n==0);++curdir_calls;strcpy(s,cwd_value);return curdir_status;}
 int _dos_chgdrv(int d){assert(d==1);++drive_count;return d;}int _dos_chdir(const char *s){assert(!strcmp(s,cd_expected));++cd_count;return cd_status;}
@@ -79,7 +80,7 @@ int main(void){
  reset();profile_data="echo okay\n";script_read_fail=1;assert(shell_main(2,scriptv)==127&&strstr(output,"read/size/NUL"));
  reset();profile_data="echo okay\n";script_close_fail=1;assert(shell_main(2,scriptv)==127&&strstr(output,"read/size/NUL"));
  {static char oversized[16386];memset(oversized,'a',sizeof oversized-1);oversized[sizeof oversized-1]=0;reset();profile_data=oversized;assert(shell_main(2,scriptv)==127&&strstr(output,"read/size/NUL"));}
- reset();profile_data="[ \"$1\" = yes ]\n";child_status=0;assert(shell_main(3,scriptv)==0&&!strcmp(lookedup,"test \"yes\" \"=\" \"yes\""));
+ reset();profile_data="[ \"$1\" = yes ]\n";assert(shell_main(3,scriptv)==0&&exec_calls==0);
  reset();profile_data="echo okay\n";assert(shell_main(2,scriptv)==0&&!strcmp(output,"okay\r\n"));
  }
  reset();profile_data="# boot\r\nFLAG=YES\r\npath B:\\BIN\ncd B:\\WORK\necho $0\nexit 9\necho never\n";
@@ -91,5 +92,31 @@ int main(void){
  assert(shell_main(1,one)==0&&gets_count==2&&strstr(output,"script read/size/NUL error"));
  reset();profile_data="echo ready\n";script_close_fail=1;
  assert(shell_main(1,one)==0&&gets_count==2&&strstr(output,"script read/size/NUL error"));
+ {
+ static const struct {const char *line;int status;} cases[]={
+  {"test",1},{"test ''",1},{"test nonempty",0},{"test -n ''",1},{"test -z ''",0},
+  {"test \"two words\" = 'two words'",0},{"test '$?' = '$?'",0},{"test a != b",0},
+  {"test ! = !",0},{"test ! != !",1},{"test ! = x",1},{"test ! ! = !",1},{"[ ! = ! ]",0},
+  {"test ! a = a",1},{"test ! ! a = a",0},{"test -2147483648 -lt +2147483647",0},
+  {"test 2147483648 -eq 0",2},{"test -2147483649 -lt 0",2},{"test 1x -eq 1",2},
+  {"test + -eq 0",2},{"test 000 -ge -0",0},{"test 3 -ne 4",0},{"test 4 -le 3",1},
+  {"test 4 -gt 3",0},{"test 4 -ge 4",0},{"test -e FILE",0},{"test -f FILE",0},
+  {"test -d FILE",1},{"test -d DIR",0},{"test -f DIR",1},{"test -e MISSING",1},
+  {"test -unsupported FILE",2},{"test a -a b",2},{"test a b c d",2},
+  {"[ ]",1},{"[ a = a ]",0},{"[ a != a ]",1},{"[ a = a",2},{"[ 'unterminated ]",2}
+ };unsigned i;
+ for(i=0;i<sizeof cases/sizeof cases[0];++i){char *v[]={"SHELL.X","-c",(char *)cases[i].line,0};reset();assert(shell_main(3,v)==cases[i].status&&exec_calls==0);}
+ }
+ {char *v[]={"SHELL.X","DEMO.SH","yes",0};
+ reset();lookup_status=-2;profile_data="if test \"$1\" = yes\nthen\necho yes\nelse\necho no\nfi\n";
+ assert(shell_main(3,v)==0&&!strcmp(output,"yes\r\n")&&exec_calls==0);
+ reset();lookup_status=-2;profile_data="if [ \"$1\" != yes ]\nthen\necho no\nelse\necho yes\nfi\n";
+ assert(shell_main(3,v)==0&&!strcmp(output,"yes\r\n")&&exec_calls==0);
+ reset();lookup_status=-2;profile_data="if missing-condition\nthen\necho wrong\nelse\necho fallback\nfi\n";
+ assert(shell_main(3,v)==0&&strstr(output,"lookup error")&&strstr(output,"fallback")&&!strstr(output,"wrong"));
+ }
+ {char *v[]={"SHELL.X","-c","ls BIN",0};reset();lookup_status=-2;
+ assert(shell_main(3,v)==127&&strstr(output,"external LS.X on PATH"));
+ reset();child_status=127;assert(shell_main(3,v)==127&&!strstr(output,"external LS.X on PATH"));}
  puts("PASS actual SHELL0.3 command/status/exactquote/ENV/stdIO/profile paths");return 0;
 }

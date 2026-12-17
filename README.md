@@ -34,8 +34,9 @@ This documentation describes the current development version. Future versions ma
 
 Start with **Build** to boot Fuman, **Command/tool disks** to add commands,
 or **C development** to compile programs inside Fuman. External tools such as
-GCC, make and Vim are supplied separately; the recipes explain the required
-inputs and license notices. A dash means no separate Japanese edition is available.
+GCC, make and Vim are supplied separately. The guest-development recipe is a
+reference configuration whose modified tool builds are not yet publicly
+reproducible; it explains required inputs and license notices. A dash means no separate Japanese edition is available.
 
 | Topic and contents | English | 日本語 |
 | --- | --- | --- |
@@ -84,6 +85,11 @@ Use an MC68000-compatible Human68k HU-format `.X` program with an ASCII 8.3 name
 The original packager embeds the current Fuman kernel and your executable.
 Applications remain separate works; see [licensing](THIRD_PARTY.md).
 
+When the application exits, Fuman enters its recovery monitor (`Fuman68k>`).
+This is not SHELL.X. The monitor's `RUN` or executable-name command reruns the
+boot application; it does not provide the ordinary shell's child-process workflow.
+Use an ordinary SHELL-based disk for interactive commands after an application exits.
+
 ## Build a usable command-line disk
 
 See [command/tool XDF recipes](docs/XDF-GUIDE.md) for adding Human68k `.X` tools
@@ -118,67 +124,21 @@ see [background-task setup and limits](docs/tasks.md).
 
 ## Japanese text input
 
-The standard disk includes `A:\BIN\CANNA.X` and standard dictionaries.
-The standalone converter remains available:
+The standard disk includes Canna's conversion command and dictionaries.
+Its experimental resident FEP enables Japanese input in SHELL and compatible Vim.
+The provisional primary ON/OFF key is **Ctrl+Space**; committed text is Shift-JIS.
+Inclusion alone does not install the FEP: CONFIG.SYS must enable PROCESS, followed
+by `A:\BIN\CANNA.X --install` (also usable from AUTOEXEC.SH).
 
-```text
-A:\BIN\CANNA.X
-A:\BIN\CANNA.X -o JAPAN.TXT
-```
+Prepare CONFIG.SYS and AUTOEXEC.SH on Ubuntu, then package a new image using
+[the startup-image recipe](docs/XDF-GUIDE.md#startup). The standard disk has no
+editor or shell redirection with which to create these files inside Fuman.
+Use a new output image to preserve any guest-edited disk.
 
-Enter romaji such as `nihongo`, select candidates by number, and use `:q` to
-exit. Output files must be new; confirmed text is saved as Shift-JIS.
-
-An **experimental DOS-console FEP** can instead remain active while SHELL or
-an application runs. Put this in `A:\CONFIG.SYS`, then reboot:
-
-```text
-PROCESS=8 2 1
-```
-
-Install from SHELL, or put the installation line in `A:\AUTOEXEC.SH`:
-
-```text
-A:\BIN\CANNA.X --install
-```
-
-Installation returns to SHELL. `A:\BIN\CANNA.X --status` reports installation.
-The provisional primary ON/OFF key is **Ctrl+Space**.
-`Ctrl+\` (`Ctrl+¥` on JIS) remains an alternative.
-Type romaji, press Space to convert or cycle candidates, then
-Enter to commit. Enter commits without a newline; a subsequent Enter submits
-the line. Esc returns candidates to reading, then cancels reading; with empty
-preedit it turns the FEP off and passes Esc to the application.
-
-HELP also toggles the resident console FEP. In MPX68K, set System → Key
-Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
-While the FEP is installed, HELP is reserved for this purpose. This provides a
-toggle on hosts that do not forward Control. After removal, HELP has its normal
-function-key behavior.
-
-
-For the current X68000 Vim3 build, run `:set kt=1` **before entering Japanese**
-to initialize Shift-JIS handling. On 8.3 disks, `:set nobackup nowritebackup`
-avoids unsupported backup filenames. These can be applied at boot with this
-optional line in `AUTOEXEC.SH`:
-
-```sh
-export VIMINIT='set kt=1 nobackup nowritebackup'
-```
-
-In Vim, enter Insert mode before enabling the FEP. Turn it off before returning
-to Normal mode; Esc with empty preedit also switches it off and reaches Normal.
-Switching DOS input to another foreground process resets composition and Japanese
-mode to off. Return to SHELL and run `A:\BIN\CANNA.X --remove` to stop the
-resident worker. Pending input is discarded; the FEP can then be installed again.
-
-This FEP supports the Fuman DOS console. Short Japanese input and saving with
-SHELL and the current native Vim3 have been tested on MC68000 with 2 MiB and
-12 MiB. Larger sessions need more free memory. Vim compatibility is limited to the current
-native Vim3 build (277,386 bytes), not arbitrary Vim versions. Direct IOCS input,
-Human68k-standard FEP control, FX-WINDOW integration and learning are not supported.
-The standard dictionaries occupy about 715 KiB; remaining XDF capacity depends
-on the build and is printed by the image builder. See the [Canna guide](docs/canna.md).
+For installation, controls, Vim settings, standalone conversion and limits, see
+the [Canna guide](docs/canna.md). For images with or without Canna, see the
+[tool-disk recipes](docs/XDF-GUIDE.md). Licensing is described in
+[Canna and dictionary terms](LICENSES/CANNA.md).
 
 ## Scope
 

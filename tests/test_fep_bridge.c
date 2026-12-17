@@ -19,7 +19,7 @@ static unsigned char render_text[65];
 static unsigned render_calls,render_closes,render_mode[16];
 int console_hendsp_control(unsigned mode,unsigned position,const unsigned char *text,unsigned process)
 {(void)position;assert(process==0x1000);assert(render_calls<16);render_mode[render_calls++]=mode;
- if(mode==1)assert(!strcmp((const char *)text,"Canna Hiragana")||!strcmp((const char *)text,"Canna Kanji"));return 0;}
+ if(mode==1){assert(strlen((const char *)text)==14);assert(!strcmp((const char *)text,"Canna Hiragana")||!strcmp((const char *)text,"Canna Kanji   "));}return 0;}
 void console_hendsp_finish(unsigned process,int keep)
 {assert(process==0x1000 && !keep);++render_closes;}
 #endif

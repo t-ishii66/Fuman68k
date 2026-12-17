@@ -44,7 +44,9 @@ Vim3 have been tested on MC68000 with 2 MiB and 12 MiB. The compatibility target
 is the native Vim3 build of 277,386 bytes, not arbitrary Vim releases. Larger
 editing sessions and other resident programs require additional free memory.
 
-Enable background scheduling in `A:\CONFIG.SYS` and reboot:
+The standard disk has no editor or shell redirection for creating startup files.
+Prepare a [startup-configured image on Ubuntu](XDF-GUIDE.md#startup), with the
+following background setting in `A:\CONFIG.SYS`, then reboot:
 
 ```text
 PROCESS=8 2 1
@@ -59,7 +61,9 @@ A:\BIN\CANNA.X --install
 The installer returns to SHELL while the worker remains resident. Check it with
 `A:\BIN\CANNA.X --status`. The install line does not open the standalone
 line-based converter or wait for `:q`. Omitting `--install` retains that converter.
-The worker uses local dictionaries; no network server is needed.
+The worker uses local dictionaries; no network server is needed. Installation
+reports dictionary loading before it is ready; on a 10 MHz machine with limited
+RAM this can take time. Wait for the installation result before entering commands.
 
 - **Ctrl+Space**: provisional primary Japanese input ON/OFF key.
   Ctrl+backslash (Ctrl+¥ on JIS) and HELP remain alternatives.
@@ -78,6 +82,10 @@ Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
 While the FEP is installed, HELP is reserved for this purpose. This provides a
 toggle on hosts that do not forward Control. After removal, HELP has its normal
 function-key behavior.
+
+If MAME does not forward Ctrl+Space, disable its natural-keyboard mode and use
+the emulated keyboard. Host/emulator key interception is separate from FEP
+installation; `A:\BIN\CANNA.X --status` checks whether the service is installed.
 
 
 For SHELL, type `echo ` with Japanese input off, enable it, type `nihongo`, press

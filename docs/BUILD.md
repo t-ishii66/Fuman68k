@@ -88,7 +88,10 @@ The application must be an MC68000-compatible Human68k HU-format executable
 with an ASCII 8.3 filename. The generated disk contains the current Fuman kernel
 and that executable. See [license boundaries](../THIRD_PARTY.md).
 
-`make clean` removes local intermediates, not an externally specified OUTPUT.
+`make clean` removes local objects, binaries and host-test executables. It keeps
+XDFs and optional downloaded/built components. `make distclean` additionally
+removes `build/optional/`, `build/*.xdf` and their build records, including any
+guest edits in those images. Neither target removes an externally specified OUTPUT.
 `TOOL` is an optional execution prefix and defaults to empty.
 
 ## Canna integration
@@ -99,7 +102,8 @@ Verified outputs are reused on subsequent builds. Superseded component builds
 are retained under `build/optional/canna/previous/`. See the [Canna guide](canna.md)
 for component builds and [README](../README.md) for use.
 
-`make WITH_CANNA=0` builds a smaller interactive image. Custom `PROGRAM=` images
+`make WITH_CANNA=0 OUTPUT=build/minimal.xdf` builds a separate smaller interactive
+image. Custom `PROGRAM=` images
 omit Canna by default; `WITH_CANNA=1` includes it if the complete tree fits.
 The packager checks capacity before replacing an existing output image.
 
@@ -120,3 +124,18 @@ A plain build does not include external LS.X, CAT.X, VIM.X, GCC or make.
 For concrete guest GCC/make/Vim placement, startup environment and the supplied
 HELLO.C/MAKEFILE example, follow [the development-tool recipe](DEVTOOLS.md).
 Read [the separate tool licenses](../LICENSES/DEVTOOLS.md) before redistribution.
+
+## Build parts and preserve existing images
+
+`make parts` builds only boot.bin, loader.bin and SHELL.X without updating an XDF.
+`make canna-package` prepares only the Canna package.
+Ordinary `make` reuses an existing XDF when its inputs and settings are unchanged,
+preserving guest edits. When inputs changed and the existing image was also
+modified in the guest, replacement is refused. Choose another `OUTPUT`, or back
+up your edits before explicitly rebuilding with `REPLACE_MODIFIED_IMAGE=1`.
+Direct execution of `tools/mkxdf128.py` is an explicit image-generation operation
+and replaces an existing output.
+
+Generated images automatically include Fuman's MIT notice and the selected SDK's
+basic notices. Check the terms of additional applications and libraries and add
+their required documents to the input tree separately.

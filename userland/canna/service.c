@@ -232,6 +232,8 @@ static int daemon(const char *home)
         memcpy(environment,src,size);
     }else {environment[2]=0x10;}
     psp->env=(char *)environment;
+    puts("CANNA: loading dictionaries...");
+    fflush(stdout);
     context=RkwInitialize((char *)home);
     if(context<0||RkwSetDicPath(context,"canna")<0||RkwMountDic(context,"iroha",0)<0||RkwMountDic(context,"fuzokugo",0)<0){
         fputs("CANNA: cannot mount dictionaries\n",stderr);RkwFinalize();return 1;

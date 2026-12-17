@@ -4,6 +4,12 @@
 
 ## この手順の範囲
 
+**参考構成です。現時点では、公開されているFumanの資材だけでこのゲスト開発環境を再現できません。**
+使用した改変版GCC・make・Vimの実行ファイル、完全な対応ソース、ビルド手順の公開配布先は
+まだありません。以下のコマンドは、それらに対応するツール一式を別途持つ場合に限る構成例です。
+上流ソースの出自は[ライセンス文書](../LICENSES/DEVTOOLS.md#sources)で確認できますが、
+そのリンクは使用した改変版を取得する手順ではありません。
+
 Fumanのビルド時に、**別途用意したゲスト用ツール**をディスクへ追加します。
 標準の`make`だけではGCC.X・MAKE.X・VIM.Xは取得・導入されません。
 このリポジトリには、それらの移植ソース一式や自動取得・再ビルドスクリプトもまだ含まれません。
@@ -44,7 +50,7 @@ UbuntuのFumanソースディレクトリで作業します。まずCannaなし�
 日本語編集用のCanna＋Vim構成と、C開発用構成は必要に応じて別に作成します。
 
 ```sh
-make WITH_CANNA=0 OUTPUT=build/dev-base.xdf
+make parts
 mkdir -p build/dev-a/BIN build/dev-a/LICENSES
 mkdir -p build/dev-b/BIN build/dev-b/INCLUDE build/dev-b/LIB
 mkdir -p build/dev-b/WORK/HELLO build/dev-b/TMP build/dev-b/LICENSES
@@ -105,7 +111,7 @@ Bにも起動ファイルは入りますが、Aをdrive 0、Bをdrive 1として
 Bには編集ファイル、生成物、一時ファイルの空きを残してください。容量不足を回避するために
 必要なライセンス文書やランタイムを削るのではなく、構成を見直します。
 Cannaを追加する場合は[XDF手順](XDF-GUIDE.ja.md)に従い、実際の残容量を再確認します。
-常駐させる場合だけPROCESS指定と`CANNA.X --install`が必要で、日本語ON/OFFは暫定で**Ctrl+Space**です。
+常駐させる場合だけPROCESS指定と`A:\BIN\CANNA.X --install`が必要で、日本語ON/OFFは暫定で**Ctrl+Space**です。
 
 ## Fuman上でHello Worldを作る
 

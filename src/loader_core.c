@@ -44,6 +44,7 @@ static void print(const char *s) {
 volatile struct ram_boot_status ram_boot_status;
 struct secondary_writer_workspace *secondary_writer_workspace;
 static unsigned boot_console_ready;
+static unsigned boot_banner_shown;
 static unsigned ram_mode(void)
 {
     unsigned short sr;
@@ -139,7 +140,7 @@ void loader_main(const char *requested) {
     }
     if(!boot_console_ready)console_initialize();
     boot_console_ready=0;
-    {
+    if (!boot_banner_shown) {
         /* IOCS B_COLOR: bit2 emphasizes text; -1 queries without changing it.
          * Restore the original attribute before the rest of the banner.
          * https://datacrystal.tcrf.net/wiki/X68k/IOCS */
@@ -148,9 +149,10 @@ void loader_main(const char *requested) {
         print("Fuman68k");
         console_control_iocs(0x22,attribute,0,0);
         print(" for X680x0/X68000Z version 0.01 (development)\r\n");
+        device_runtime_report();
+        files_device_report();
+        boot_banner_shown=1;
     }
-    device_runtime_report();
-    files_device_report();
     if(disk_media_boot_check() || disk_media_fs_flags(disk_media_state.boot)) {
         print("Fuman68k: boot media changed; reset required\r\n"); return;
     }
@@ -190,7 +192,7 @@ void loader_main(const char *requested) {
         }
     }
     if (!cluster) {
-        print("Fuman68k: boot .X not found\r\n"); return;
+        print("Fuman68k: boot program not found\r\n"); return;
     }
     raw=selected_name[8]=='R' && selected_name[9]==' ' && selected_name[10]==' ';
     if (cluster < 2 || !boot_program_file_fits(file_size, memory_end,raw)) {
@@ -254,8 +256,9 @@ void loader_main(const char *requested) {
     put32(psp + 0x34, (u32)bss_start);
     command[0] = 0;
     command[1] = 0;
-    print(raw ? "Fuman68k: starting .R\r\n" :
-                                "Fuman68k: starting .X\r\n");
+    print("Fuman68k: starting ");
+    print((const char *)psp + 0xc4);
+    print("\r\n");
     result = run_x(psp, image + prepared.bss_end, command, image + prepared.entry, memory_end + FUMAN_APP_STACK_BYTES, (unsigned)entry_mode);
     if ((u32)result > 0xffffUL && !memory_root_kept()) {
         print("Fuman68k: invalid F-line instruction\r\n");

@@ -14,7 +14,7 @@ application interfaces. Full Human68k application compatibility is not guarantee
   target is the current native Vim3 build (277,386 bytes). It requires PROCESS
   scheduling and a writable dictionary copy. Ctrl+Space is the provisional primary ON/OFF key; HELP and Ctrl+backslash
   (Ctrl+¥ on JIS) remain alternatives. Switching foreground DOS input ownership resets it to off, and
-  removal with `CANNA --remove` discards pending input. Direct IOCS input, Human68k-standard KNJCTRL/FEP
+  removal with `A:\BIN\CANNA.X --remove` discards pending input. Direct IOCS input, Human68k-standard KNJCTRL/FEP
   control, FX-WINDOW integration and learning are not implemented. See [Canna](canna.md).
 - General HDD filesystem write/create support is incomplete.
 - GCC, make, Vim, Python and tar/zip/lha application packages are not bundled.

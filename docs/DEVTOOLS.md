@@ -5,6 +5,13 @@ procedures may change. See [Ubuntu setup](BUILD.md) and [tool XDF basics](XDF-GU
 
 ## Scope and required inputs
 
+**Reference configuration: it cannot currently be reproduced from the public
+Fuman materials alone.** The modified GCC, make and Vim executables, complete
+matching port sources and build instructions used for this configuration do not
+yet have a public distribution location. The commands below apply only if you
+already have a matching tool set. The [license source links](../LICENSES/DEVTOOLS.md#sources)
+identify upstream provenance; they do not supply those modified builds.
+
 Standard `make` does **not** acquire or install GCC.X, MAKE.X or VIM.X. Supply a
 matching guest tool set separately. This repository does not yet contain the
 complete port sources or an automatic download/rebuild installer for that set.
@@ -39,7 +46,7 @@ is not guaranteed to fit two floppies. Build Japanese-editing and C-development
 configurations separately when necessary.
 
 ```sh
-make WITH_CANNA=0 OUTPUT=build/dev-base.xdf
+make parts
 mkdir -p build/dev-a/BIN build/dev-a/LICENSES
 mkdir -p build/dev-b/BIN build/dev-b/INCLUDE build/dev-b/LIB
 mkdir -p build/dev-b/WORK/HELLO build/dev-b/TMP build/dev-b/LICENSES
@@ -103,7 +110,7 @@ B also contains boot files, but use A as drive 0 and B as drive 1. Capacity
 failure is an error; leave B space for edited files, outputs and temporary data.
 Do not remove necessary notices or runtime files to force a fit. For Canna,
 follow the [XDF guide](XDF-GUIDE.md) and check actual capacity again. Only resident
-input needs PROCESS plus `CANNA.X --install`; its provisional ON/OFF key is Ctrl+Space.
+input needs PROCESS plus `A:\BIN\CANNA.X --install`; its provisional ON/OFF key is Ctrl+Space.
 
 ## Compile Hello World inside Fuman
 

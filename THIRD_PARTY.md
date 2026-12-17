@@ -31,7 +31,13 @@ copyright, permission and warranty notices are included with generated files.
 
 SDK source and release: https://github.com/yunkya2/elf2x68k/tree/20260602
 The original compiler/SDK archive is not redistributed in this repository.
-Generated binaries should be distributed together with applicable notices.
+The image packager automatically includes Fuman's MIT notice and the selected
+SDK runtime notices in every generated image, including no-Canna and custom
+application disks. Identical notices supplied in a tree are kept once; conflicting
+contents under reserved notice names are rejected. Additional applications and
+libraries can require other notices and source materials: provide these
+separately under their actual terms. Generated binaries should be distributed
+together with all applicable notices.
 The GCC runtime exception is subject to its own conditions; it is not a license
 for unrelated legacy compilers or applications.
 

@@ -26,14 +26,18 @@ Use a fresh staging directory for each configuration; stale files can otherwise
 leave Canna or other tools in a supposedly minimal image.
 
 ```sh
-make WITH_CANNA=0 OUTPUT=build/minimal.xdf
+make parts
 mkdir -p build/cli-root/BIN build/cli-root/LICENSES build/cli-root/WORK build/cli-root/TMP
 cp LICENSE build/cli-root/LICENSES/FUMAN.TXT
-cp LICENSES/elf2x68k-src-LICENSE.txt build/cli-root/LICENSES/SDK.TXT
+cp LICENSES/elf2x68k-src-LICENSE.txt build/cli-root/LICENSES/SDK-BSD.TXT
 cp LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt build/cli-root/LICENSES/NEWLIB.TXT
-cp LICENSES/GCC-13.4.0-COPYING3.txt build/cli-root/LICENSES/GCC3.TXT
-cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/cli-root/LICENSES/GCCRT.TXT
+cp LICENSES/GCC-13.4.0-COPYING3.txt build/cli-root/LICENSES/GCC-GPL.TXT
+cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/cli-root/LICENSES/GCC-RT.TXT
 ```
+
+`make parts` builds components without creating or overwriting an XDF. The builder
+also adds the basic Fuman/SDK notices automatically; the names above match the
+Canna package so identical notices occupy only one copy.
 
 The host tree becomes the disk root: `BIN/VIM.X` becomes `A:\BIN\VIM.X`.
 Use ASCII 8.3 filenames for **every** file and directory, including documents.
@@ -60,7 +64,7 @@ For **no Canna**, skip this step and do not add a CANNA installation command.
 For **Canna included**, first build its package, then copy the complete tree:
 
 ```sh
-make WITH_CANNA=1 OUTPUT=build/canna-base.xdf
+make canna-package
 cp -a build/optional/canna/package/. build/cli-root/
 ```
 
@@ -72,6 +76,8 @@ standalone converter remains usable but shell/Vim input is not intercepted.
 The tested native Vim3 executable alone is 277,386 bytes; it does not fit
 alongside the complete standard Canna package in the current image. For that
 combination, use the A/B recipe below instead of packing everything into cli.xdf.
+
+<a id="startup"></a>
 
 ## 3. Set startup behavior
 
@@ -94,7 +100,7 @@ printf 'A:\\BIN\\CANNA.X --install\n' >> build/cli-root/AUTOEXEC.SH
 
 For **Canna included but not resident**, omit those two commands. Start the
 standalone converter with `A:\BIN\CANNA.X`. To install the FEP manually later,
-first enable PROCESS in CONFIG.SYS and reboot, then run `CANNA --install`.
+first enable PROCESS in CONFIG.SYS and reboot, then run `A:\BIN\CANNA.X --install`.
 Canna is a command/resident service; do not write `DEVICE=CANNA.X`.
 
 The provisional primary Japanese ON/OFF key is **Ctrl+Space**. Type `nihongo`,
@@ -109,10 +115,12 @@ See [Canna usage and limits](canna.md). Text committed by this FEP is Shift-JIS.
 python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/cli.xdf --user-entry --tree build/cli-root
 ```
 
-This explicit command packages **only** the tree you prepared; it does not
+This explicit command adds the basic Fuman/SDK license notices and packages
+**only** the tree you prepared; it does not
 implicitly add Canna based on a previous `make`. `--file` places a file in the
-root; use `--tree` for BIN and other directories. Existing duplicate names and
-insufficient space are errors. The builder prints the remaining free bytes.
+root; use `--tree` for BIN and other directories. Conflicting notice contents, other duplicate names and
+insufficient space are errors. Capacity errors report required and available
+bytes; successful builds report remaining free bytes.
 The image is a 1,261,568-byte 2HD XDF; leave space for saved files and temporary
 compiler output. Never rebuild an image that is mounted or contains your only
 copy of edited files. A fresh build does not preserve guest changes.
@@ -128,7 +136,7 @@ vim -n -T builtin_x68k WORK/JAPAN.TXT
 ```
 
 `cat CONFIG.SYS` requires CAT.X and a CONFIG.SYS file; the Vim command requires
-the tested Vim port. If Canna is resident, `CANNA --status` reports its state.
+the tested Vim port. If Canna is resident, `A:\BIN\CANNA.X --status` reports its state.
 `SHELL: lookup error FFFFFFFE` means the external executable was not found:
 check BIN contents, PATH, and the mounted disk. Bare ls working does not prove
 that an external LS.X or other tool is installed.

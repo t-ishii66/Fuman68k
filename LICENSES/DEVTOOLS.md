@@ -69,6 +69,8 @@ Keep the actual tool versions, provenance URLs, hashes, local modifications,
 complete source/build materials, runtime notices and original archives with the
 release as illustrated above. This summary does not replace those originals.
 
+<a id="sources"></a>
+
 ## Sources / 原文・出自
 
 - [gcc1p source and licensing](https://github.com/kg68k/gcc1p) and [p8](https://github.com/kg68k/gcc1p/releases/tag/p8)
