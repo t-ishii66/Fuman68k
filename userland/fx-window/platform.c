@@ -5,7 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <x68k/iocs.h>
+/* The console entry profile is 768x512 even for the legacy 512-wide GUI. */
 struct fxp_bitmap { unsigned short width,height; unsigned char data[768*512/8]; };
+#if FX_TVRAM
+#define FXP_SAVE_PLANES 4U
+#define FXP_VIDEO_BASE 0xe00000UL
+#else
+#define FXP_SAVE_PLANES 2U
+#define FXP_VIDEO_BASE 0xc00000UL
+#endif
 static unsigned char ascii_bits[256][16],ascii_valid[256];
 struct cached_glyph { unsigned code;unsigned char bits[32]; };
 static struct cached_glyph wide_cache[32];
@@ -44,24 +52,40 @@ int fxp_open(struct fxp_platform *p)
  if(!p)return -1;
  memset(p,0,sizeof(*p));mode=_iocs_crtmod(-1);
  if(mode!=16&&mode!=20&&mode!=24)return -1;
- bitmap=malloc(2*sizeof(*bitmap));if(!bitmap)return -1;
- if(fxg_open((volatile uint16_t *)0xc00000UL)<0){free(bitmap);return -1;}
+ bitmap=malloc(FXP_SAVE_PLANES*sizeof(*bitmap));if(!bitmap)return -1;
+ if(fxg_open((volatile uint16_t *)FXP_VIDEO_BASE)<0){free(bitmap);return -1;}
  p->saved_mode=mode;p->saved_text=bitmap;
  p->saved_cursor=(uint32_t)_iocs_b_locate(-1,-1);
  p->saved_color=(unsigned)(uint8_t)_iocs_b_color(-1)&15U;
  p->mouse_visible=mouse_visible();p->saved_mouse=mouse_position();mouse_hide();
  _iocs_b_curoff();console_bounds(p);
- for(i=0;i<16;++i){p->graph_palette[i]=_iocs_gpalet((int)i,-1);p->text_palette[i]=_iocs_tpalet2((int)i,-1);}
- for(i=0;i<2;++i){
+ for(i=0;i<16;++i){
+#if !FX_TVRAM
+  p->graph_palette[i]=_iocs_gpalet((int)i,-1);
+#endif
+  p->text_palette[i]=_iocs_tpalet2((int)i,-1);
+ }
+ for(i=0;i<FXP_SAVE_PLANES;++i){
   bitmap[i].width=768;bitmap[i].height=512;_iocs_tcolor(1U<<i);
   FXP_MARK(9);_iocs_textget(0,0,(struct iocs_fntbuf *)(bitmap+i));FXP_MARK(1009);
  }
- _iocs_tcolor(0);_iocs_crtmod(4);_iocs_g_clr_on();_iocs_b_curoff();
+ _iocs_tcolor(0);
+#if FX_TVRAM
+ /* Ordinary CRTMOD16 initializes text/palette and hides graphics/sprites.
+  * VPAGE selects only graphics pages, not text planes. Do not re-enable
+  * graphics or clear GVRAM in this backend. */
+ _iocs_crtmod(16);_iocs_b_curoff();
+#else
+ _iocs_crtmod(4);_iocs_g_clr_on();_iocs_b_curoff();
  /* Mode4 has four 16-color pages: show only our C00000 page at origin. */
  (void)_iocs_apage(0);(void)_iocs_home(0,0,0);(void)_iocs_vpage(1);
  for(i=0;i<16;++i)(void)_iocs_gpalet((int)i,palette[i]);
+#endif
  _iocs_ms_init();_iocs_ms_limit(0,0,FXP_WIDTH-1,FXP_HEIGHT-1);
  _iocs_ms_curst(FXP_WIDTH/2,FXP_HEIGHT/2);
+#if FX_TVRAM
+ for(i=0;i<16;++i)(void)_iocs_tpalet2((int)i,palette[i]);
+#endif
  memset(ascii_valid,0,sizeof ascii_valid);memset(wide_cache,0,sizeof wide_cache);wide_next=0;
  p->opened=1;mouse_show();return 0;
 }
@@ -70,8 +94,10 @@ void fxp_close(struct fxp_platform *p)
  unsigned i;struct fxp_bitmap *bitmap;
  if(!p||!p->opened)return;
  bitmap=p->saved_text;mouse_hide();_iocs_crtmod(p->saved_mode);_iocs_b_curoff();
+#if !FX_TVRAM
  for(i=0;i<16;++i){(void)_iocs_gpalet((int)i,p->graph_palette[i]);(void)_iocs_tpalet2((int)i,p->text_palette[i]);}
- for(i=0;i<2;++i){_iocs_tcolor(1U<<i);
+#endif
+ for(i=0;i<FXP_SAVE_PLANES;++i){_iocs_tcolor(1U<<i);
   FXP_MARK(10);_iocs_textput(0,0,(const struct iocs_fntbuf *)(bitmap+i));FXP_MARK(1010);
  }
  _iocs_tcolor(0);
@@ -81,6 +107,10 @@ void fxp_close(struct fxp_platform *p)
  (void)_iocs_b_locate((int)(p->saved_cursor>>16),(int)(p->saved_cursor&65535U));
  _iocs_ms_init();_iocs_ms_limit(0,0,767,511);
  _iocs_ms_curst((int)(p->saved_mouse>>16),(int)(p->saved_mouse&65535U));
+#if FX_TVRAM
+ /* Restore all 16 independently after input initialization as well. */
+ for(i=0;i<16;++i)(void)_iocs_tpalet2((int)i,p->text_palette[i]);
+#endif
  if(p->mouse_visible)mouse_show();
  _iocs_b_curon();fxg_close();free(bitmap);memset(p,0,sizeof(*p));
 }

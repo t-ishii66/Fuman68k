@@ -351,7 +351,12 @@ static int daemon(void)
  if(!mallopt(M_TRIM_THRESHOLD,-1)){
   fxime_close(&ime);_dos_print("FX-WINDOW: cannot configure GUI/IME heap\r\n");return 1;
  }
+#if FX_TVRAM && !FX_TVRAM_DIRECT
+ /* Four saved text planes plus four planar shadow planes occupy ~384 KiB. */
+ reserve_bytes=(ime.engine?640U:512U)*1024U;
+#else
  reserve_bytes=(ime.engine?384U:256U)*1024U;
+#endif
  reserve=malloc(reserve_bytes);
  if(!reserve){
   fxime_close(&ime);_dos_print("FX-WINDOW: cannot reserve GUI/IME heap\r\n");return 1;

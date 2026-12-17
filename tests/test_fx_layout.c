@@ -19,9 +19,16 @@ int main(void)
  assert(fxl_hit(r,498,40)==FXL_NONE&&fxl_hit(r,14,448)==FXL_NONE);
  assert(fxl_contains(fxl_icon(),16,32)&&fxl_contains(fxl_icon(),63,79));
  assert(!fxl_contains(fxl_icon(),64,79));
- assert(fxl_contains(fxl_status(),0,492)&&fxl_contains(fxl_status(),511,511));
- assert(!fxl_contains(fxl_status(),0,491));
- for(y=-2;y<452;++y)for(x=-2;x<514;++x){
+ {struct fxw_rect status=fxl_status();
+  assert(status.x==0&&status.y==FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT);
+  assert(status.w==FXL_SCREEN_WIDTH&&status.h==FXL_STATUS_HEIGHT);
+  assert(fxl_contains(status,0,status.y));
+  assert(fxl_contains(status,FXL_SCREEN_WIDTH-1,FXL_SCREEN_HEIGHT-1));
+  assert(!fxl_contains(status,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT-1));
+  assert(!fxl_contains(status,FXL_SCREEN_WIDTH-1,FXL_SCREEN_HEIGHT));
+  assert(!fxl_contains(status,0,status.y-1));
+ }
+ for(y=-2;y<FXL_SCREEN_HEIGHT+2;++y)for(x=-2;x<FXL_SCREEN_WIDTH+2;++x){
   enum fxl_hit hit=fxl_hit(r,x,y);
   assert((hit!=FXL_NONE)==fxl_contains(r,x,y));
  }

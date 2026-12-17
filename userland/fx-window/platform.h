@@ -2,6 +2,7 @@
 #ifndef FX_PLATFORM_H
 #define FX_PLATFORM_H
 #include <stdint.h>
+#include "display.h"
 #ifdef FX_PROFILE
 extern volatile uint16_t fxp_probe;
 extern volatile uint32_t fxp_counts[5];
@@ -11,9 +12,9 @@ extern volatile uint32_t fxp_counts[5];
 #define FXP_MARK(id) ((void)0)
 #define FXP_COUNT(n,amount) ((void)0)
 #endif
-#define FXP_WIDTH 512
-#define FXP_HEIGHT 512
-#define FXP_COLS 64
+#define FXP_WIDTH FX_SCREEN_WIDTH
+#define FXP_HEIGHT FX_SCREEN_HEIGHT
+#define FXP_COLS (FXP_WIDTH/FXP_CELL_WIDTH)
 #define FXP_ROWS 32
 #define FXP_CELL_WIDTH 8
 #define FXP_CELL_HEIGHT 16
@@ -28,8 +29,10 @@ struct fxp_platform {
 };
 struct fxp_mouse { int x,y; uint16_t buttons; };
 /* Console entry profile: CRT modes16/20/24 with default mouse bounds. Restores
- * visible text planes0/1, mode, palettes and mouse position/visibility. Existing
- * graphics contents/RAM disks and custom mouse patterns/bounds are not retained. */
+ * visible 768x512 text (all four planes with FX_TVRAM, otherwise planes0/1),
+ * mode, palettes and mouse position/visibility. The TVRAM backend uses CRT16
+ * text-only display without changing GVRAM or graphics palettes. This is not
+ * restoration of arbitrary graphics environments or custom mouse patterns. */
 int fxp_open(struct fxp_platform *);
 void fxp_close(struct fxp_platform *);
 /* Nonblocking raw IOCS key (scan code in high byte), -1 when no key. */

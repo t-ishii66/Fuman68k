@@ -1,6 +1,6 @@
 # FX-WINDOW experimental graphical desktop
 
-FX-WINDOW is a lightweight **512×512, 16-color graphical desktop** for Fuman68k.
+FX-WINDOW is a lightweight **768×512, 16-color graphical desktop** for Fuman68k.
 It draws colored desktop icons, pixel window borders, title bars and buttons,
 with up to two independent DOS-console SHELL sessions. The default terminal is
 60 columns by 20 rows, using 8×16-pixel characters and 16×16-pixel Shift-JIS glyphs.
@@ -22,8 +22,8 @@ Cooperative shutdown and ordinary-console input after restoration have been
 checked on both configurations; desktop relaunch was checked on the ASCII
 configuration. These selected checks used MAME 0.242 and do not establish
 general application compatibility.
-The updated desktop and Vim launcher have also been checked on ix68k with a
-10 MHz MC68000 and 4 MiB RAM. MPX68K acceptance is still pending.
+The 768×512 desktop, Vim launcher and Japanese input have also been checked on
+ix68k with a 10 MHz MC68000 and 4 MiB RAM. MPX68K acceptance is still pending.
 
 ## Build an image on Ubuntu
 
@@ -39,6 +39,11 @@ make -C userland/fx-window image
 ```
 
 The result is `build/fx-window/fxwin.xdf`.
+
+The default renderer draws directly into the four bitmapped text-VRAM planes;
+it uses simultaneous-plane writes and write masks for fills and glyphs. This
+is a pixel GUI, not a character-cell window display. The legacy 512×512 GVRAM
+renderer can be selected with `FX_TVRAM=0` and a separate `OUTPUT` directory.
 
 For Japanese input, first prepare the pinned Canna library, dictionaries and
 notices using the [Canna build instructions](canna.md):
@@ -156,14 +161,15 @@ is **Shift-JIS**, not UTF-8. Input state is separate for each terminal.
 
 ## Current limits
 
-Start FX-WINDOW from the ordinary text console. It switches to a 512×512,
-16-color graphics mode and owns the graphics framebuffer while running. Do not
-run it with a RAM-disk driver that uses graphics VRAM. Existing graphics VRAM
-contents are not preserved, so launching it over another graphical application
-is unsupported. The console-entry profile restores its visible text planes,
+Start FX-WINDOW from the ordinary text console. It uses the 768×512 text-VRAM
+bitmap with 16 palette colors and owns all four text planes while running.
+Graphics and sprites are hidden. Launching it over another graphical application
+is unsupported. The console-entry profile restores all four visible text planes,
 screen mode, palettes, cursor, text bounds and color, and the mouse position
 and visibility. Custom mouse patterns and bounds are not preserved. This does
-not restore an arbitrary previous graphics environment.
+not restore an arbitrary previous graphics environment. The optional legacy
+GVRAM renderer clears graphics VRAM and must not be combined with a RAM-disk
+driver that uses that memory.
 
 Fonts are requested from the running machine's ROM through IOCS at runtime.
 No ROM image or extracted ROM font data is included in the source or generated
@@ -190,9 +196,9 @@ position. Pending output, changed contents/cursor, focus changes, or other damag
 use the normal repaint path to avoid reusing stale pixels.
 
 In selected 60×20 dense-terminal tests on a 10 MHz MC68000, ten diagonal moves
-with two-pixel horizontal steps took 23.21 simulated seconds with full repainting
-versus 5.88 seconds with image reuse. Ten horizontal moves took 23.25 versus
-6.67 seconds. The same renderer, contents and movement path were used for both
+with two-pixel horizontal steps took 18.56 simulated seconds with full repainting
+versus 5.35 seconds with image reuse. Ten horizontal moves took 18.60 versus
+5.29 seconds. The same renderer, contents and movement path were used for both
 strategies; native checks found no pixel differences.
 These are rendering-only measurements, not emulator wall-clock or end-to-end
 interaction guarantees. They do not establish parity with other window systems.

@@ -4,8 +4,9 @@
 #ifndef FX_LAYOUT_H
 #define FX_LAYOUT_H
 #include "window.h"
-#define FXL_SCREEN_WIDTH 512
-#define FXL_SCREEN_HEIGHT 512
+#include "display.h"
+#define FXL_SCREEN_WIDTH FX_SCREEN_WIDTH
+#define FXL_SCREEN_HEIGHT FX_SCREEN_HEIGHT
 #define FXL_BORDER 2
 #define FXL_TITLE_HEIGHT 20
 #define FXL_BUTTON 16

@@ -2,6 +2,27 @@
 CC = m68k-xelf-gcc
 HOST_CC ?= cc
 OUTPUT ?= ../../build/fx-window
+FX_TVRAM ?= 1
+FX_TVRAM_DIRECT ?= $(FX_TVRAM)
+ifneq ($(filter $(FX_TVRAM),0 1),$(FX_TVRAM))
+$(error FX_TVRAM must be 0 or 1)
+endif
+ifneq ($(filter $(FX_TVRAM_DIRECT),0 1),$(FX_TVRAM_DIRECT))
+$(error FX_TVRAM_DIRECT must be 0 or 1)
+endif
+DISPLAY_FLAGS := -DFX_TVRAM=$(FX_TVRAM) -DFX_TVRAM_DIRECT=$(FX_TVRAM_DIRECT)
+ifeq ($(FX_TVRAM),1)
+ifeq ($(FX_TVRAM_DIRECT),1)
+GRAPHICS_SOURCE := direct_text_graphics.c
+GRAPHICS_TEST := ../../tests/test_fx_direct_text_graphics.c
+else
+GRAPHICS_SOURCE := text_graphics.c
+GRAPHICS_TEST := ../../tests/test_fx_text_graphics.c
+endif
+else
+GRAPHICS_SOURCE := graphics.c
+GRAPHICS_TEST := ../../tests/test_fx_graphics.c
+endif
 .PHONY: help check test check-image
 .DEFAULT_GOAL := help
 help:
@@ -9,22 +30,22 @@ help:
 check: $(OUTPUT)/FXTEST.X
 $(OUTPUT)/FXTEST.X: terminal.c terminal.h client.c client.h check.c ../../tests/fx_terminal_cases.h
 	mkdir -p $(OUTPUT)
-	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror terminal.c client.c check.c -Wl,-Map=$(OUTPUT)/FXTEST.map -o $@
+	$(CC) $(DISPLAY_FLAGS) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror terminal.c client.c check.c -Wl,-Map=$(OUTPUT)/FXTEST.map -o $@
 test:
 	mkdir -p $(OUTPUT)
-	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined terminal.c ../../tests/test_fx_terminal.c -o $(OUTPUT)/test_terminal
+	$(HOST_CC) $(DISPLAY_FLAGS) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined terminal.c ../../tests/test_fx_terminal.c -o $(OUTPUT)/test_terminal
 	$(OUTPUT)/test_terminal
-	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined window.c ../../tests/test_fx_window.c -o $(OUTPUT)/test_window
+	$(HOST_CC) $(DISPLAY_FLAGS) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined window.c ../../tests/test_fx_window.c -o $(OUTPUT)/test_window
 	$(OUTPUT)/test_window
-	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. window.c drag.c ../../tests/test_fx_drag.c -o $(OUTPUT)/test_drag
+	$(HOST_CC) $(DISPLAY_FLAGS) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. window.c drag.c ../../tests/test_fx_drag.c -o $(OUTPUT)/test_drag
 	$(OUTPUT)/test_drag
-	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined ../../tests/test_fx_layout.c -o $(OUTPUT)/test_layout
+	$(HOST_CC) $(DISPLAY_FLAGS) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined ../../tests/test_fx_layout.c -o $(OUTPUT)/test_layout
 	$(OUTPUT)/test_layout
-	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. terminal.c window.c draw.c ../../tests/test_fx_draw.c -o $(OUTPUT)/test_draw
+	$(HOST_CC) $(DISPLAY_FLAGS) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. terminal.c window.c draw.c ../../tests/test_fx_draw.c -o $(OUTPUT)/test_draw
 	$(OUTPUT)/test_draw
-	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined graphics.c ../../tests/test_fx_graphics.c -o $(OUTPUT)/test_graphics
+	$(HOST_CC) $(DISPLAY_FLAGS) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined $(GRAPHICS_SOURCE) $(GRAPHICS_TEST) -o $(OUTPUT)/test_graphics
 	$(OUTPUT)/test_graphics
-	$(HOST_CC) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. ime.c ../canna/compose.c ../canna/text.c ../../tests/test_fx_ime.c -o $(OUTPUT)/test_ime
+	$(HOST_CC) $(DISPLAY_FLAGS) -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined -I. ime.c ../canna/compose.c ../canna/text.c ../../tests/test_fx_ime.c -o $(OUTPUT)/test_ime
 	$(OUTPUT)/test_ime
 check-image: check
 	$(MAKE) -C ../.. PROGRAM=build/fx-window/FXTEST.X WITH_CANNA=0 OUTPUT=build/fx-window/check.xdf
@@ -45,12 +66,12 @@ endif
 
 .PHONY: FORCE_FX
 FORCE_FX:
-$(OUTPUT)/FXSRV.X: FORCE_FX main.c drag.c drag.h client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h layout.h graphics.c graphics.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
+$(OUTPUT)/FXSRV.X: FORCE_FX main.c drag.c drag.h client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h layout.h display.h $(GRAPHICS_SOURCE) graphics.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
 	mkdir -p $(OUTPUT)
-	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(IME_FLAGS) main.c drag.c client.c terminal.c window.c platform.c graphics.c draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
+	$(CC) $(DISPLAY_FLAGS) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(IME_FLAGS) main.c drag.c client.c terminal.c window.c platform.c $(GRAPHICS_SOURCE) draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
 $(OUTPUT)/FXWIN.X: launcher.c
 	mkdir -p $(OUTPUT)
-	$(CC) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror launcher.c -o $@
+	$(CC) $(DISPLAY_FLAGS) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror launcher.c -o $@
 $(CANNA_TARGET)/libRK.a:
 	$(MAKE) -C ../.. build/optional/canna/package/MANIFEST.TXT
 image: all
