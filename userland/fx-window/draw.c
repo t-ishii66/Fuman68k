@@ -194,8 +194,10 @@ static void button(struct fxd_display *d,const struct fxw_rect *clip,const struc
 static void browser_toolbar(struct fxd_display *d,const struct fxw_rect *clip,struct fxw_rect client)
 {
  static const char *const labels[FXL_FILES_BUTTONS]={"Open","Up","A:","B:","Copy","Rename","Mkdir","Reload","^","v"};
+ if(clip->y>=client.y+64||clip->y+clip->h<=client.y+18)return;
  for(unsigned i=0;i<FXL_FILES_BUTTONS;++i){
-  struct fxw_rect r=fxl_files_button(client,i);
+  struct fxw_rect r=fxl_files_button(client,i),hit;
+  if(!intersect(&r,clip,&hit))continue;
   bevel(d,clip,&r,12);text(d,clip,r.x+4,r.y+(r.h==16?0:2),(r.w-8)/8,labels[i],0,12);
  }
 }
@@ -247,6 +249,10 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
    /* The clipped client background was already cleared above. Most shell
     * cells are blank: do not clear their sixteen scanlines a second time. */
    if(!wide&&code==' ')continue;
+   if(!wide&&code<128&&x+1<x1&&!c[1].wide&&c[1].glyph>32&&c[1].glyph<128&&c[1].color==c->color){
+    fxp_glyph_pair(p.client.x+x*8,p.client.y+y*16,code,c[1].glyph,c->color&15U,c->color>>4);
+    ++d->calls;++x;continue;
+   }
    glyph(d,&client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
   }
  }

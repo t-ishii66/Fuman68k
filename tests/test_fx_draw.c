@@ -34,6 +34,8 @@ void fxp_glyph(int x,int y,uint16_t code,unsigned fg,unsigned bg,int wide)
  assert(code<=255 || wide);if(x==watched_x&&y==watched_y)watched_code=code;++glyphs;if(wide)++wide_glyphs;
  for(j=0;j<16;++j)for(i=0;i<width;++i)put(x+i,y+j,code==' '?bg:((((unsigned)code>>((i+j*3)%16))^(unsigned)(i*7+j*11))&1U?fg:bg));
 }
+void fxp_glyph_pair(int x,int y,unsigned first,unsigned second,unsigned fg,unsigned bg)
+{fxp_glyph(x,y,(uint16_t)first,fg,bg,0);fxp_glyph(x+8,y,(uint16_t)second,fg,bg,0);}
 int fxp_scroll(int x,int y,int w,int h,int dy)
 {
  int row;if(scroll_fail){++scroll_failed;return 0;}
