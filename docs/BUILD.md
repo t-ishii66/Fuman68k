@@ -120,7 +120,11 @@ Read [the separate tool licenses](DEVTOOLS.md#licenses) before redistribution.
 
 `make parts` builds only boot.bin, loader.bin and SHELL.X without updating an XDF.
 Ordinary `make` reuses an existing XDF when its inputs and settings are unchanged,
-preserving guest edits. When inputs changed and the existing image was also
+preserving guest edits. If inputs or settings change, an existing image that
+has not been guest-modified is regenerated. All configurations share the default
+`build/fuman68k.xdf` output: for example, `make WITH_CANNA=0` without `OUTPUT=`
+can replace an unmodified standard image with the no-Canna configuration. Use
+different OUTPUT names to keep variants. When inputs changed and the existing image was also
 modified in the guest, replacement is refused. Choose another `OUTPUT`, or back
 up your edits before explicitly rebuilding with `REPLACE_MODIFIED_IMAGE=1`.
 Direct execution of `tools/mkxdf128.py` is an explicit image-generation operation

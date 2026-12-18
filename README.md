@@ -42,7 +42,7 @@ in one English document. Use its language link for the Japanese edition.
 | [SHELL](docs/shell.md) | Commands, environment, AUTOEXEC.SH and scripts |
 | [Background tasks](docs/tasks.md) | PROCESS settings, task interfaces and limits |
 | [Canna and Japanese input](docs/canna.md) | Installation, FEP, Vim, diagnostics and distribution terms |
-| [C development](docs/DEVTOOLS.md) | Reference tools, Hello World, capacity and licenses |
+| [C development (reference)](docs/DEVTOOLS.md) | Not publicly reproducible; the complete reference tool set currently does not fit two XDFs with its notices. Layout, Hello World and licenses |
 | [Compatibility and limits](docs/LIMITATIONS.md) | Supported scope and restrictions |
 | [Changelog](CHANGELOG.md) | Changes by version |
 | [External components and licenses](THIRD_PARTY.md) | Fuman/SDK terms and original notices |
@@ -78,10 +78,8 @@ Use an MC68000-compatible Human68k HU-format `.X` program with an ASCII 8.3 name
 The original packager embeds the current Fuman kernel and your executable.
 Applications remain separate works; see [licensing](THIRD_PARTY.md).
 
-When the application exits, Fuman enters its recovery monitor (`Fuman68k>`).
-This is not SHELL.X. The monitor's `RUN` or executable-name command reruns the
-boot application; it does not provide the ordinary shell's child-process workflow.
-Use an ordinary SHELL-based disk for interactive commands after an application exits.
+When the application exits, Fuman enters the `Fuman68k>` recovery monitor,
+which is separate from SHELL.X. See its [commands and execution limits](docs/shell.md#recovery-monitor).
 
 ## Build a usable command-line disk
 

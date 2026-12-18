@@ -416,3 +416,10 @@ test-fep-bridge:
 	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc -DFEP_CONSOLE_TEST -ffunction-sections -fdata-sections tests/test_fep_bridge.c src/fep_bridge.c src/console.c -Wl,--gc-sections -o build/tests/test_fep_console
 	./build/tests/test_fep_console
 test: test-canna-compose test-fep-bridge
+
+.PHONY: test-canna-service-start
+test-canna-service-start:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_canna_service_start.c -o build/tests/test_canna_service_start
+	./build/tests/test_canna_service_start
+test: test-canna-service-start

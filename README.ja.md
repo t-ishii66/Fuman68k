@@ -41,7 +41,7 @@ MAME上でのFuman68k 0.01の起動画面（MC68000、10MHz、RAM 12MiB）。
 | [SHELL](docs/shell.ja.md) | コマンド、環境変数、AUTOEXEC.SHとスクリプト |
 | [バックグラウンド処理](docs/tasks.ja.md) | PROCESS設定、タスクAPIと制限 |
 | [Cannaと日本語入力](docs/canna.ja.md) | 導入、FEP、Vim、診断、配布条件 |
-| [C開発環境](docs/DEVTOOLS.ja.md) | 参考ツール構成、Hello World、容量とライセンス |
+| [C開発環境（参考）](docs/DEVTOOLS.ja.md) | 公開資材のみでは再現不可。現ツール一式は通知込みのXDF 2枚に収容不可。配置・Hello World・ライセンス |
 | [互換性と制限](docs/LIMITATIONS.ja.md) | 対応範囲と未対応事項 |
 | [変更履歴](CHANGELOG.ja.md) | 版ごとの変更 |
 | [外部コンポーネントとライセンス](THIRD_PARTY.ja.md) | Fuman・SDK等の条件と原文への案内 |
@@ -75,10 +75,8 @@ MC68000対応のHuman68k HU形式`.X`を、ASCIIの8.3ファイル名で用意�
 独自のディスク作成ツールで、現在のFumanカーネルと実行ファイルを格納します。
 アプリ自体のライセンスは別です。[ライセンスの区分](THIRD_PARTY.ja.md)を参照してください。
 
-アプリが終了すると、SHELL.Xではなく復旧用モニター`Fuman68k>`へ入ります。
-モニターの`RUN`や実行ファイル名の入力は、起動アプリを再実行します。
-通常のSHELLで子プロセスを実行する操作とは異なります。アプリ終了後も対話コマンドを使う場合は、
-通常のSHELL入りディスクを使ってください。
+アプリが終了すると、SHELL.Xとは別の復旧用モニター`Fuman68k>`へ入ります。
+[コマンドと実行範囲](docs/shell.ja.md#recovery-monitor)を参照してください。
 
 ## コマンドや開発ツールを使えるディスクを作る
 

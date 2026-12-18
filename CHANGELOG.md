@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Add `Free and Open Source | MIT License | 2026` below the boot banner.
+- Reject resident Canna installation before dictionary loading when PROCESS
+  scheduling is unavailable.
 - Separate English and Japanese guides and consolidate each topic's setup,
   usage and licensing in its own guide.
 - Include the pinned Canna engine, standard dictionaries and original notices

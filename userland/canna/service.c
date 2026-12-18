@@ -38,6 +38,7 @@ static int control(struct fep_request *request)
 }
 static void request_init(struct fep_request *r,unsigned op)
 {memset(r,0,sizeof *r);r->version=FEP_VERSION;r->operation=op;}
+#include "service_start.h"
 static void end_conversion(void)
 {if(clauses){RkwEndBun(context,0);clauses=0;}clause=selected=0;}
 static void clear(void)
@@ -222,6 +223,8 @@ static void worker(void)
 }
 static int daemon(const char *home)
 {
+    const char *problem=fcan_service_start_error();
+    if(problem){fputs(problem,stderr);return 1;}
     struct dos_psp *psp=_dos_getpdb();
     if(!psp)return 1;
     memset(environment,0,sizeof environment);
@@ -302,6 +305,8 @@ int fcan_service_command(int argc,char **argv)
         puts("CANNA FEP removed");return 0;
     }
     if(found){puts(request.value?"CANNA FEP stopping":"CANNA FEP already installed");return request.value?1:0;}
+    const char *problem=fcan_service_start_error();
+    if(problem){fputs(problem,stderr);return 1;}
     char filename[256];unsigned char command[128];
     if(strlen(argv[0])+16>=sizeof filename)return 2;
     strcpy(filename,argv[0]);strcat(filename," --fep-daemon");

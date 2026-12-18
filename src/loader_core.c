@@ -149,6 +149,7 @@ void loader_main(const char *requested) {
         print("Fuman68k");
         console_control_iocs(0x22,attribute,0,0);
         print(" for X680x0/X68000Z version 0.01 (development)\r\n");
+        print("Free and Open Source | MIT License | 2026\r\n");
         device_runtime_report();
         files_device_report();
         boot_banner_shown=1;

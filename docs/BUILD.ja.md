@@ -114,6 +114,10 @@ GCC・make・Vimの具体的な配置、起動設定、同梱のHELLO.C・MAKEFI
 
 `make parts`はboot.bin・loader.bin・SHELL.Xだけを作り、XDFを更新しません。
 通常の`make`は入力・設定が同じなら既存XDFを再生成せず、ゲスト側の編集を保持します。
+入力や設定を変えると、ゲスト側で変更していない既存XDFは再生成します。
+設定が違っても既定の出力は同じ`build/fuman68k.xdf`なので、例えば`OUTPUT=`なしの
+`make WITH_CANNA=0`は、未編集の標準ディスクをCannaなし構成へ置き換える場合があります。
+複数の構成を残すには、異なるOUTPUT名を指定してください。
 入力が変わっていて既存XDFもゲストで変更されている場合は、上書きを拒否します。
 別の`OUTPUT`を使うか、編集内容をバックアップしてから`REPLACE_MODIFIED_IMAGE=1`で明示的に再生成します。
 `tools/mkxdf128.py`の直接実行は明示的な生成操作で、既存出力を置換します。

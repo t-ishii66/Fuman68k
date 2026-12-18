@@ -145,7 +145,7 @@ def build(sdk):
             archive_sha256=DIGEST,engine_sources=['lib/RK/'+n+'.c' for n in RK],
             source_hashes=source_hashes,source_modifications=modifications,
             adapter_hashes={name:sha(ROOT/'userland/canna'/name)
-                            for name in ('check.c','cannaconf.h','files.c','files.h','input.c','text.c','text.h','compose.c','compose.h','service.c','service.h')},
+                            for name in ('check.c','cannaconf.h','files.c','files.h','input.c','text.c','text.h','compose.c','compose.h','service.c','service.h','service_start.h')},
             executable_sha256=sha(stage/'CANCHK.X'),
             input_executable_sha256=sha(stage/'CANNA.X'),
             canuum_included=False,dictionaries_built=False),indent=2)+'\n')

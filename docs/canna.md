@@ -202,6 +202,8 @@ line-based converter or wait for `:q`. Omitting `--install` retains that convert
 The worker uses local dictionaries; no network server is needed. Installation
 reports dictionary loading before it is ready; on a 10 MHz machine with limited
 RAM this can take time. Wait for the installation result before entering commands.
+If PROCESS scheduling is unavailable, installation is rejected before dictionary
+loading instead of waiting for initialization to fail.
 
 - **Ctrl+Space**: provisional primary Japanese input ON/OFF key.
   Ctrl+backslash (Ctrl+¥ on JIS) and HELP remain alternatives.

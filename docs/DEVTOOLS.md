@@ -234,7 +234,7 @@ image. There is no option to omit these to bypass capacity limits. Also follow
 the notice-placement requirements of each additional tool.
 
 The complete reference tool set has no room for these basic notices in its
-current two-image layout. See the [capacity boundary](#capacity-boundary).
+current two-image layout. See the [capacity boundary](#capacity).
 Until a redistributable tool profile that fits is supplied separately, this is
 not a ready-to-run or ready-to-distribute development kit.
 
