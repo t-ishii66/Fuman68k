@@ -40,18 +40,28 @@ int dos_breakck(unsigned requested)
     return (int)break_setting;
 }
 
+/* B_PUTMES stops at NUL; an empty string is not a request to erase a span. */
+static void row_putmes(unsigned attribute,unsigned x,unsigned y,unsigned count,const char *text)
+{
+    char blank[129];unsigned i;
+    if(!text[0] && count<128){
+        for(i=0;i<=count;++i)blank[i]=' ';
+        blank[i]=0;text=blank;
+    }
+    console_putmes(attribute,x,y,count,text);
+}
 static void function_row_redraw(void)
 {
-    function_row_draw(function_mode,function_columns,function_key_definitions,console_putmes);
+    function_row_draw(function_mode,function_columns,function_key_definitions,row_putmes);
 }
 
 /* Public IOCS TEXTGET/TEXTPUT bitmaps, not a private OS work-area layout.
- * A 1024x16 two-plane pattern needs 4096 bytes (XC20 pp.290-292).
+ * Save the two console planes separately with explicit TCOLOR selection.
  * Opening the mode window saves the entire row, including input space. */
-struct hendsp_row_bitmap { unsigned short width,height;unsigned char data[4096]; };
+struct hendsp_row_bitmap { unsigned short width,height;unsigned char data[2048]; };
 static struct hendsp_state conversion_row;
-static struct hendsp_row_bitmap conversion_mode;
-static struct hendsp_row_bitmap conversion_candidate;
+static struct hendsp_row_bitmap conversion_mode[2];
+static struct hendsp_row_bitmap conversion_candidate[2];
 static void conversion_get(void *buffer,unsigned x,unsigned width)
 {
     unsigned short *header=(unsigned short *)buffer;
@@ -62,24 +72,32 @@ static void conversion_put(const void *buffer,unsigned x)
 { console_control_iocs(0x1b,x*8,496,(const char *)buffer); }
 static void conversion_save(unsigned slot,unsigned x,unsigned width)
 {
-    if(slot==0) conversion_get(&conversion_mode,x,width);
-    else conversion_get(&conversion_candidate,x,width);
+    unsigned plane;
+    for(plane=0;plane<2;++plane){
+        console_control_iocs(0x15,1U<<plane,0,0);
+        conversion_get(slot==0?conversion_mode+plane:conversion_candidate+plane,x,width);
+    }
+    console_control_iocs(0x15,0,0,0);
 }
 static void conversion_restore(unsigned slot,unsigned x,unsigned width)
 {
-    (void)width;
-    if(slot==0) conversion_put(&conversion_mode,x);
-    else conversion_put(&conversion_candidate,x);
+    /* Clear old conversion text before restoring the saved raster. */
+    if(width)row_putmes(3,x,31,width-1,"");
+    for(unsigned plane=0;plane<2;++plane){
+        console_control_iocs(0x15,1U<<plane,0,0);
+        conversion_put(slot==0?conversion_mode+plane:conversion_candidate+plane,x);
+    }
+    console_control_iocs(0x15,0,0,0);
 }
 static void conversion_text(unsigned attribute,unsigned x,unsigned width,const char *text)
-{ if(width) console_putmes(attribute,x,31,width-1,text); }
+{ if(width) row_putmes(attribute,x,31,width-1,text); }
 static unsigned conversion_key_limit;
 static void conversion_key_put(unsigned attribute,unsigned x,unsigned y,unsigned width_minus_one,const char *text)
 {
     unsigned width=width_minus_one+1;
     if(x>=conversion_key_limit) return;
     if(width>conversion_key_limit-x) width=conversion_key_limit-x;
-    console_putmes(attribute,x,y,width-1,text);
+    row_putmes(attribute,x,y,width-1,text);
 }
 static void conversion_function_keys(unsigned width)
 {

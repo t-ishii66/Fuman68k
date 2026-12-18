@@ -72,12 +72,12 @@ static inline int human_parent_component(const char *path, unsigned char key[11]
     char part[23]; unsigned i; int n,kind=human_path_component(path,key,next);
     if (kind) return kind;
     n=human_name_component_bytes(path,23);
-    if (n<1 || n>22 || (path[n]!='\\' && !final_parent)) return 0;
+    if (n<1 || n>22 || (!human_path_separator((unsigned char)path[n]) && !final_parent)) return 0;
     for (i=0;i<(unsigned)n;++i) part[i]=path[i];
     part[n]=0;
     if (human_pattern_compile(part,key)<=0) return 0;
     *next=path+n;
-    if (path[n]=='\\') {++*next;return 2;}
+    if (human_path_separator((unsigned char)path[n])) {++*next;return 2;}
     return 1;
 }
 #endif

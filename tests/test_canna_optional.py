@@ -1,5 +1,8 @@
 """Optional source download integrity and extraction boundaries."""
 import hashlib
+import json
+import sys
+from unittest import mock
 import importlib.util
 import io
 from pathlib import Path
@@ -110,6 +113,58 @@ class FetchTests(unittest.TestCase):
         self.assertTrue(canna.notices_match(target,manifest))
         path.write_text('damaged notice')
         self.assertFalse(canna.notices_match(target,manifest))
+
+    def test_ensure_local_archive_is_used_without_network(self):
+        archive=self.archive()
+        with mock.patch.object(canna.urllib.request,'urlopen',side_effect=AssertionError('network used')):
+            with mock.patch.object(canna,'verify_source_tree',side_effect=RuntimeError('after fetch')):
+                with self.assertRaisesRegex(RuntimeError,'after fetch'):
+                    canna.ensure(None,'cc',archive=archive)
+        self.assertEqual((canna.OUT/'source/COPYRIGHT').read_bytes(),b'fixture permission notice\n')
+        self.assertEqual((canna.OUT/'Canna38p1.tar.xz').read_bytes(),archive.read_bytes())
+        archive.write_bytes(b'corrupt supplied archive')
+        with self.assertRaisesRegex(ValueError,'SHA-256'):
+            canna.ensure(None,'cc',archive=archive)
+
+    def test_cli_ensure_propagates_archive_and_diagnostic(self):
+        archive=self.root/'offline.tar'
+        with mock.patch.object(sys,'argv',['canna.py','ensure','--archive',str(archive),'--with-diagnostic']):
+            with mock.patch.object(canna,'ensure') as prepare:
+                canna.main()
+        prepare.assert_called_once_with(None,'cc',archive,True)
+
+    def test_diagnostic_bundle_is_separate_and_ensure_reuses_it(self):
+        archive=self.archive();canna.fetch(archive)
+        target=canna.OUT/'target';(target/'LICENSES').mkdir(parents=True)
+        (target/'CANNA.X').write_bytes(b'own converter fixture')
+        (target/'CANCHK.X').write_bytes(b'own diagnostic fixture')
+        manifest={'recipe_sha256':canna.sha(MODULE),'fep_abi_sha256':canna.sha(canna.ROOT/'src/fep_bridge.h'),
+                  'adapter_hashes':{'input.c':canna.sha(canna.ROOT/'userland/canna/input.c')},
+                  'input_executable_sha256':canna.sha(target/'CANNA.X'),
+                  'executable_sha256':canna.sha(target/'CANCHK.X'),'source_hashes':{}}
+        for name,source in canna.NOTICE_SOURCES.items():
+            (target/'LICENSES'/name).write_bytes(('fixture notice '+name).encode())
+            manifest['source_hashes'][source]=canna.sha(target/'LICENSES'/name)
+        (target/'manifest.json').write_text(json.dumps(manifest))
+        dictionaries=canna.OUT/'dictionaries';generated={}
+        for name in ('grammar/fuzokugo.cbd','words/iroha.cbd','words/iroha.cld','words/dics.dir'):
+            path=dictionaries/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(('own fixture '+name).encode())
+            generated[name]={'sha256':canna.sha(path)}
+        generation={'recipe_sha256':canna.sha(MODULE.with_name('canna_dictionary.py')),'generated':generated}
+        (dictionaries/'generation.json').write_text(json.dumps(generation))
+        canna.package()
+        standard=(canna.OUT/'package/MANIFEST.TXT').read_bytes()
+        with mock.patch.object(canna,'build',side_effect=AssertionError('unexpected rebuild')):
+            canna.ensure(None,'cc',archive=archive,with_diagnostic=True)
+            diagnostic=canna.OUT/'package-diagnostic'
+            self.assertEqual((diagnostic/'BIN/CANCHK.X').read_bytes(),b'own diagnostic fixture')
+            self.assertFalse((canna.OUT/'package/BIN/CANCHK.X').exists())
+            self.assertEqual((canna.OUT/'package/MANIFEST.TXT').read_bytes(),standard)
+            bundled=json.loads((diagnostic/'MANIFEST.TXT').read_text())
+            self.assertTrue(canna.package_inventory_matches(diagnostic,bundled,True))
+            stamp=(diagnostic/'MANIFEST.TXT').stat().st_mtime_ns
+            canna.ensure(None,'cc',archive=archive,with_diagnostic=True)
+            self.assertEqual((diagnostic/'MANIFEST.TXT').stat().st_mtime_ns,stamp)
 
 
 if __name__=='__main__':

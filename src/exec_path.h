@@ -32,9 +32,35 @@ static int exec_path_tail_separator(const unsigned char *value,unsigned length)
         if(human_name_lead(value[i])) {
             if(i+1>=length || !human_name_tail(value[i+1],0)) return -1;
             ++i;separator=0;
-        } else separator=value[i]=='\\' || value[i]==':';
+        } else separator=human_path_separator(value[i]) || value[i]==':';
     }
     return separator;
+}
+/* Preserve legacy attached DOS /options after an executable leaf. Fuman's
+ * unambiguous slash paths are drive/root forms or names whose following path
+ * contains an explicit .X/.R/.Z leaf. Never retry a missing path as another
+ * program plus arguments. Extensionless relative paths can use backslashes. */
+static int exec_path_executable_leaf(const char *text,unsigned n)
+{
+ unsigned char c;if(n<3||text[n-2]!='.')return 0;
+ c=(unsigned char)text[n-1];if(c>='A'&&c<='Z')c+=32;
+ return c=='x'||c=='r'||c=='z';
+}
+static int exec_path_slash_suffix(const char *text,unsigned at)
+{
+ unsigned start=at+1,i=start;
+ for(;i<EXEC_PATH_INPUT_BYTES;++i){
+  unsigned char c=(unsigned char)text[i];
+  if(!c||c==' '||c=='\t'||human_path_separator(c)){
+   if(exec_path_executable_leaf(text+start,i-start))return 1;
+   if(!c||c==' '||c=='\t')return 0;
+   start=i+1;
+  }else if(human_name_lead(c)){
+   if(i+1>=EXEC_PATH_INPUT_BYTES||!text[i+1])return 0;
+   ++i;
+  }
+ }
+ return 0;
 }
 static int exec_path_split(char *filename,unsigned char *command,
     const unsigned char *environment,exec_path_exists exists,void *context)
@@ -42,14 +68,21 @@ static int exec_path_split(char *filename,unsigned char *command,
     char token[EXEC_PATH_NAME_BYTES],joined[EXEC_PATH_NAME_BYTES];
     unsigned char path[256],logical[HUMAN_NAME_BYTES];
     unsigned at=0,n=0,leaf=0,i,args,length,output_length,start,end,used;
-    int extension=0,qualified=0,separator,overlong;
+    int extension=0,qualified=0,separator,overlong,slash_root=0;
     if(!filename || !command || !exists) return -13;
     while(at<EXEC_PATH_INPUT_BYTES && (filename[at]==' ' || filename[at]=='\t')) ++at;
     while(at<EXEC_PATH_INPUT_BYTES) {
         unsigned char c=(unsigned char)filename[at];
-        if(!c || c==' ' || c=='\t' || c=='/') break;
+        if(!c || c==' ' || c=='\t') break;
+        if(c=='/'){
+            if(exec_path_executable_leaf(token+leaf,n-leaf))break;
+            if(!n || (n==2&&token[1]==':'))slash_root=1;
+            if(!slash_root&&!exec_path_slash_suffix(filename,at))break;
+            c='\\';
+        }
         if(n+1>=EXEC_PATH_NAME_BYTES) return -2;
         token[n++]=(char)c;++at;
+        if(c=='\\'||c==':')leaf=n;
         if(human_name_lead(c)) {
             if(at>=EXEC_PATH_INPUT_BYTES || n+1>=EXEC_PATH_NAME_BYTES ||
                !human_name_tail((unsigned char)filename[at],0)) return -2;
@@ -100,7 +133,11 @@ static int exec_path_split(char *filename,unsigned char *command,
         if(used && used<EXEC_PATH_NAME_BYTES) {
             separator=exec_path_tail_separator(path+start,used);
             if(separator>=0 && used+(separator ? 0U : 1U)+n<EXEC_PATH_NAME_BYTES) {
-                for(i=0;i<used;++i) joined[i]=(char)path[start+i];
+                for(i=0;i<used;++i){
+                    unsigned char c=path[start+i];joined[i]=(char)c;
+                    if(human_name_lead(c)&&i+1<used){++i;joined[i]=(char)path[start+i];}
+                    else if(c=='/')joined[i]='\\';
+                }
                 if(!separator) joined[used++]='\\';
                 for(i=0;i<=n;++i) joined[used+i]=token[i];
                 if(exec_path_try(joined,extension,filename,exists,context)) return 0;

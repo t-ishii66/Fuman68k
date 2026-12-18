@@ -20,6 +20,18 @@
 - Correct Canna recipe notice duplication and clarify host-side startup setup,
   quoting, script expansion and application-monitor behavior.
 
+- Add `make image TREE=...`, standard `WITH_FEP=1` startup images, and an
+  offline `CANNA_ARCHIVE` input. Keep diagnostic Canna packages separate from
+  the standard package and document a separate CANCHK disk.
+- Add interactive `set` environment inspection and distinguish editing-only
+  Canna/Vim disks from guest-development reference layouts that do not fit
+  the named full tool set with notices.
+- Restore the console FEP status area when disabling or removing input.
+- Accept forward-slash file paths while preserving Shift-JIS filename bytes
+  and the documented EXEC attached-option behavior.
+- Identify rejected PROCESS settings separately from DEVICE failures.
+- Use tar directly for the verified SDK archive on Ubuntu.
+
 ## 0.01 — development (2026-12-12)
 
 Initial version: OS, SHELL 0.7.0, standalone build rules and XDF packager.

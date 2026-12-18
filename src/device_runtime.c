@@ -30,6 +30,7 @@ static unsigned char *chain_tail;
 static const char *failed_line;
 static const char *install_stage,*failed_stage;
 static unsigned failure_count,failure_status,failure_reported;
+static unsigned failed_process;
 static unsigned failed_init_status,failed_init_range_valid;
 static unsigned unsupported_opcode,failed_unsupported_opcode;
 unsigned device_runtime_initializing;
@@ -60,7 +61,7 @@ extern void files_device_attach(void);
 extern unsigned files_hdd_workspace_bytes(void);
 extern void files_hdd_workspace_begin(void *);
 static void failure(int status,const char *line)
-{++failure_count;failure_status=(unsigned)status;failed_line=line;failed_stage=install_stage;}
+{++failure_count;failure_status=(unsigned)status;failed_line=line;failed_stage=install_stage;failed_process=0;}
 static void report_hex(unsigned v)
 {
     char text[9];unsigned i;
@@ -71,7 +72,7 @@ void device_runtime_report(void)
 {
     if(!failure_count||failure_reported)return;
     failure_reported=1;
-    console_puts("Fuman68k: DEVICE errors ");report_hex(failure_count);
+    console_puts(failed_process?"Fuman68k: PROCESS errors ":"Fuman68k: DEVICE errors ");report_hex(failure_count);
     console_puts(" last ");report_hex(failure_status);console_puts(": ");
     if(failed_stage){console_puts("\r\nDEVICE stage: ");console_puts(failed_stage);console_puts("\r\n");}
     if(failed_stage && failed_stage[0]=='I'){
@@ -378,7 +379,7 @@ void device_runtime_boot(unsigned upper)
         install_stage=0;
         status=tasks_config_line(config_text+start,i-start);
         if(status){
-            if(status<0)failure(status,"PROCESS");
+            if(status<0){failure(status,"PROCESS");failed_process=1;}
             start=i+1;continue;
         }
         status=config_devices_parse(config_text+start,i-start,&line);
@@ -393,7 +394,7 @@ void device_runtime_boot(unsigned upper)
         }else if(status<0){config_text[i]=0;failure(status,(const char *)config_text+start);}
         start=i+1;
     }
-    if(!memory_conflict){status=tasks_config_finish();if(status)failure(status,"PROCESS timer");}
+    if(!memory_conflict){status=tasks_config_finish();if(status){failure(status,"PROCESS timer");failed_process=1;}}
     device_memory_freeze();
     if(!memory_conflict)files_device_attach();
 }

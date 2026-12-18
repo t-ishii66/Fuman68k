@@ -22,7 +22,8 @@ Ubuntuの前提パッケージに含まれる`build-essential`は、ホスト側
 `ensure`は完成済みの構成要素を検証して再利用し、変更された部分を再ビルドします。
 
 取得対象はCanna 3.8p1に固定し、展開前にSHA-256を検証します。
-`--archive /path/to/Canna38p1.tar.xz`で、固定版のアーカイブをオフラインで指定できます。
+`fetch`または`ensure`の`--archive /path/to/Canna38p1.tar.xz`で、固定版アーカイブをオフライン指定できます。
+通常のmakeからは`make canna-package CANNA_ARCHIVE=/absolute/path/Canna38p1.tar.xz`で指定します。
 ビルド前にはソースファイルをアーカイブと照合します。
 コンポーネント別のコマンドは既存の出力ディレクトリを保持するため、再実行する場合は
 出力を別の場所へ移すか、`ensure`を使ってください。
@@ -161,9 +162,34 @@ Human68kのFEP制御コールやFX-WINDOW連携は提供せず、ネットワー
 
 ## 診断
 
-`build/optional/canna/target/CANCHK.X`はローカル変換エンジン用の別の診断プログラムです。
-パッケージへ含める場合は`package`の代わりに`package --with-diagnostic`を使います。
-`CANCHK A:\SHARE\IME`を実行し、成功すると`CANNA PASS local conversion`を表示します。
+`CANCHK.X`はローカル変換エンジン用の別の診断プログラムです。
+標準の`build/optional/canna/package`はそのまま保持し、次で診断用の
+`build/optional/canna/package-diagnostic`を作成します。標準パッケージの退避・上書きは不要です。
+
+```sh
+python3 tools/optional/canna.py ensure --with-diagnostic
+```
+
+コンポーネントを既に作った場合は`package --with-diagnostic`でも作れます。
+この個別操作では既存の診断用パッケージがあると停止するので、再利用・更新には上の`ensure`を使います。
+診断用パッケージ全体を、Canna・辞書・SHELL入りAへ追加すると容量不足になります。
+CANCHK本体と通知だけを別のBディスクへ格納します。
+
+```sh
+make parts
+mkdir -p build/check-root/BIN build/check-root/LICENSES
+cp build/optional/canna/package-diagnostic/BIN/CANCHK.X build/check-root/BIN/
+cp -a build/optional/canna/package-diagnostic/LICENSES/. build/check-root/LICENSES/
+make image WITH_CANNA=0 TREE=build/check-root OUTPUT=build/check-b.xdf
+```
+
+通常のCanna入りAをdrive 0、`check-b.xdf`をdrive 1に挿入してAから起動し、実行します。
+
+```text
+B:\BIN\CANCHK.X A:\SHARE\IME
+```
+
+成功すると`CANNA PASS local conversion`を表示します。
 「かんじ」の候補に「漢字」が含まれることを、正確なEUC-JPのコード単位で確認します。
 
 ## ライセンス

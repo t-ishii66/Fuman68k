@@ -24,8 +24,14 @@
 GNUツールの実行ファイルを配布するときは、ライセンス名だけを書くのでは足りません。
 採用ライセンスの方法に従い、対応するソース・変更・ビルド用資材も提供します。
 この構成ではXDFと一緒にソース一式を添える方式を基本とし、別版の上流ソースへのリンクだけを
-「対応ソース」の代わりにはしません。必要な通知はディスクにも残し、容量の大きいソースや
-原アーカイブはホスト側の配布アーカイブへまとめます。
+「対応ソース」の代わりにはしません。完全な通知・対応ソース・必要な原アーカイブを
+XDFと一緒にホスト側の配布アーカイブへまとめます。作成ツールは各ディスクへ
+Fuman・選定SDKの基本通知を自動追加します。この機能を無効化して容量を回避する方法はありません。
+追加ツール自身が要求する通知の配置も守ってください。
+
+以下の完全な参考ツール一式は、現在の2枚構成では基本通知を追加する空きがありません。
+[DEVTOOLSの容量制約](../docs/DEVTOOLS.ja.md#容量と利用できる範囲)を確認し、
+配布可能・収容可能なツール構成を別途用意するまで、実行可能な開発キットとは扱わないでください。
 
 ホスト側配布物の例（自分が実際に用意した内容を収録します）:
 
@@ -67,7 +73,11 @@ user program are separate questions. Canna retains [its own terms](CANNA.md).
 
 Keep the actual tool versions, provenance URLs, hashes, local modifications,
 complete source/build materials, runtime notices and original archives with the
-release as illustrated above. This summary does not replace those originals.
+release as illustrated above. The builder still places basic Fuman/SDK notices
+inside every image; external copies do not disable that requirement. The complete
+named reference kit has no room for those notices in its current two-image
+layout. See [capacity limits](../docs/DEVTOOLS.md#capacity-boundary); it is not
+a ready-to-distribute development kit. This summary does not replace original terms.
 
 <a id="sources"></a>
 

@@ -18,10 +18,11 @@ static inline unsigned path_prefix_bytes(const char *prefix,const char *path)
         }
         if(a>='a' && a<='z') a-=32;
         if(b>='a' && b<='z') b-=32;
+        if(human_path_separator(a)&&human_path_separator(b)) a=b='\\';
         if(a!=b) return 0;
         ++i;
     }
-    return !path[i] || path[i]=='\\' ? i : 0;
+    return !path[i] || human_path_separator((unsigned char)path[i]) ? i : 0;
 }
 
 static int path_directory(const struct file_volume *v, const char *name, unsigned parent)
@@ -58,18 +59,17 @@ static int path_normalize(const char *current, const char *input, unsigned drive
     }
     for (i = 0; p[i]; ++i) {
         if (human_name_lead((unsigned char)p[i]) && p[i+1]) ++i;
-        else if (p[i] == '/') return -3;
         else if (p[i] == ':') return -13;
     }
     /* Public OPEN/CREATE/CHDIR reject repeated leading root separators. */
-    if ((directory == 0 || directory == 1) && p[0] == '\\' && p[1] == '\\') return -3;
-    if (*p != '\\') {
+    if ((directory == 0 || directory == 1) && human_path_separator((unsigned char)p[0]) && human_path_separator((unsigned char)p[1])) return -3;
+    if (!human_path_separator((unsigned char)*p)) {
         for (length = 0; current[length]; ++length) {
             if (length >= PATH_CURRENT_BYTES - 1) return -13;
             output[length] = current[length];
         }
     } else {
-        while (*p == '\\') ++p;
+        while (human_path_separator((unsigned char)*p)) ++p;
     }
     output[length] = 0;
     while (*p) {

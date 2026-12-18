@@ -35,6 +35,15 @@ first run `make parts` (components only; it does not rebuild an image), then use
 python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/with-startup.xdf --user-entry --file /path/to/AUTOEXEC.SH
 ```
 
+## Environment inspection
+
+Use `set` at the interactive prompt to list the current process environment as
+`NAME=value` lines, or `set FLAG` to print that exact variable. Names are
+case-sensitive, as with the DOS environment API. An unset name returns status 1
+with a diagnostic. `set NAME=value` assigns it; an empty value removes it.
+This lets you inspect changes retained from AUTOEXEC.SH without variable
+expansion. `export` and `:` are script-only commands listed as such by `help`.
+
 ## Conditions
 
 `test` and `[ ... ]` work in interactive, `-c` and script modes. They return 0
@@ -116,6 +125,9 @@ ordinary command names are still looked up externally, with ordinary 127 errors.
 Human paths are preserved: backslash before ordinary letters stays a backslash,
 including `B:\WORK\HELLO`. Backslash escapes quote/dollar/backslash, and outside
 quotes also whitespace/#/*/?. Forward slashes in `cd` paths are normalized to backslashes.
+File DOS calls also accept forward-slash paths, including editor save paths.
+For program lookup, prefer an explicit drive/root or executable extension when
+using `/`; see the [EXEC path limits](LIMITATIONS.md).
 There is no general POSIX escape language. External arguments are emitted using
 the existing SDK's double-quoted argument convention; literal double quotes in
 external argument values are rejected, not silently misencoded. `cd`, `path`,

@@ -20,10 +20,12 @@ An additional Canna source checkout is not required.
 
 See [the build and usage instructions](../../docs/canna.md).
 Without service options, CANNA.X retains its standalone line-based converter
-and `-o` new-file output. For the experimental resident DOS-console mode, enable
-`PROCESS=8 2 1` in CONFIG.SYS, reboot, then run `A:\BIN\CANNA.X --install`.
-The same install line in AUTOEXEC.SH returns to SHELL. `--status` queries the
-service; `--remove` stops it and waits for the resident worker to exit.
+and `-o` new-file output. For the experimental resident DOS-console mode, build an image with
+`make WITH_FEP=1` from the repository root, or follow the
+[host-side startup recipe](../../docs/XDF-GUIDE.md#startup) to enable
+`PROCESS=8 2 1`, then run `A:\BIN\CANNA.X --install` after rebooting.
+The same install line in AUTOEXEC.SH returns to SHELL. `A:\BIN\CANNA.X --status` queries the
+service; `A:\BIN\CANNA.X --remove` stops it and waits for the resident worker to exit.
 Return to SHELL before removal; pending input is discarded.
 
 Use **Ctrl+Space** as the provisional primary Japanese input ON/OFF key.
@@ -45,3 +47,7 @@ tested on MC68000 with 2 MiB and 12 MiB. Larger sessions need more memory.
 Vim compatibility targets only the current native
 Vim3 build (277,386 bytes). It does not provide direct IOCS keyboard interception,
 Human68k-standard FEP control, FX-WINDOW integration or learning.
+
+The optional local-engine diagnostic is packaged separately under
+`build/optional/canna/package-diagnostic`; it does not replace the standard
+package. See [the separate B-disk procedure](../../docs/canna.md#diagnostic).

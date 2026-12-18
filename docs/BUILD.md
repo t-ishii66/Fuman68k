@@ -14,7 +14,7 @@ On Ubuntu, install these packages with an administrator account:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git make build-essential python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+sudo apt-get install -y git make build-essential python3 tar bzip2 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
 ```
 
 Python 3.10 or later is required. No Python packages from pip are needed.
@@ -29,7 +29,7 @@ mkdir -p "$HOME/fuman-build"
 cd "$HOME/fuman-build"
 wget -O elf2x68k-Linux-20260602.tar.bz2 https://github.com/yunkya2/elf2x68k/releases/download/20260602/elf2x68k-Linux-20260602.tar.bz2
 printf '%s  %s\n' 625968297d140b5b5a47edbc67d69a0b505b0891adb152b45adeee5329fd9832 elf2x68k-Linux-20260602.tar.bz2 | sha256sum -c -
-python3 -m tarfile -e elf2x68k-Linux-20260602.tar.bz2 .
+tar -xjf elf2x68k-Linux-20260602.tar.bz2
 export PATH="$PWD/m68k-xelf/bin:$PATH"
 m68k-xelf-gcc --version
 ```
@@ -139,3 +139,16 @@ and replaces an existing output.
 Generated images automatically include Fuman's MIT notice and the selected SDK's
 basic notices. Check the terms of additional applications and libraries and add
 their required documents to the input tree separately.
+
+## FEP startup and custom trees
+
+`make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf` adds CONFIG.SYS with PROCESS and
+AUTOEXEC.SH that installs Canna to the standard SHELL/Canna disk. For custom
+startup files use `WITH_FEP=0` and place them in your tree. Combining
+`WITH_FEP=1` with CONFIG.SYS or AUTOEXEC.SH in the tree is a conflict error.
+
+`make image WITH_CANNA=0 TREE=build/my-root OUTPUT=build/custom.xdf` builds
+components and packages that tree plus basic notices. Use `WITH_CANNA=1` to
+add the standard Canna package if it was not copied manually. Identical files
+are deduplicated; conflicting contents are rejected. To supply the offline
+archive, add `CANNA_ARCHIVE=/absolute/path/Canna38p1.tar.xz`.

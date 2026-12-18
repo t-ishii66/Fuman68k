@@ -952,8 +952,10 @@ static int directory_dot_leaf(const char *name)
 {
     const char *leaf = name;
     unsigned i;
-    for (i = 0; name[i]; ++i)
-        if (name[i] == '\\' || name[i] == ':') leaf = name + i + 1;
+    for (i = 0; name[i]; ++i) {
+        if (human_name_lead((unsigned char)name[i]) && name[i+1]) ++i;
+        else if (human_path_separator((unsigned char)name[i]) || name[i] == ':') leaf = name + i + 1;
+    }
     return leaf[0] == '.' && (!leaf[1] || (leaf[1] == '.' && !leaf[2]));
 }
 int dos_mkdir(const char *name)

@@ -117,7 +117,8 @@ no drivers need to be loaded.
 
 Interactive startup executes `A:\AUTOEXEC.SH` if present, using SHELL script
 syntax. PATH, environment and working-directory changes remain available at the
-prompt. See the [shell reference](docs/shell.md) for examples and disk packaging.
+prompt. Use `set` or `set NAME` to inspect the environment.
+See the [shell reference](docs/shell.md) for examples and disk packaging.
 CONFIG.SYS driver initialization runs before the shell's startup script.
 `PROCESS=8 2 1` enables background tasks through the public task DOS calls;
 see [background-task setup and limits](docs/tasks.md).
@@ -130,7 +131,14 @@ The provisional primary ON/OFF key is **Ctrl+Space**; committed text is Shift-JI
 Inclusion alone does not install the FEP: CONFIG.SYS must enable PROCESS, followed
 by `A:\BIN\CANNA.X --install` (also usable from AUTOEXEC.SH).
 
-Prepare CONFIG.SYS and AUTOEXEC.SH on Ubuntu, then package a new image using
+To build the standard Canna disk with resident FEP startup on Ubuntu:
+
+```sh
+make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf
+```
+
+For custom settings, prepare CONFIG.SYS and AUTOEXEC.SH on Ubuntu, then package
+a new image using
 [the startup-image recipe](docs/XDF-GUIDE.md#startup). The standard disk has no
 editor or shell redirection with which to create these files inside Fuman.
 Use a new output image to preserve any guest-edited disk.

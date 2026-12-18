@@ -23,7 +23,9 @@ The equivalent Python helper is `tools/optional/canna.py` with those same action
 names. `ensure` verifies/reuses complete components and rebuilds changed ones.
 
 The fetch action pins Canna 3.8p1 and verifies SHA-256 before extraction.
-`--archive /path/to/Canna38p1.tar.xz` supplies the pinned archive offline.
+`fetch` and `ensure` accept `--archive /path/to/Canna38p1.tar.xz` for the
+pinned archive offline. From make, use
+`make canna-package CANNA_ARCHIVE=/absolute/path/Canna38p1.tar.xz`.
 Source files are checked against the archive before building. Component-specific
 commands preserve existing output directories; move them aside before repeating
 those commands, or use `ensure`. Standard builds retain replaced outputs under
@@ -167,11 +169,38 @@ No network conversion server is required.
 
 ## Diagnostic
 
-`build/optional/canna/target/CANCHK.X` is a separate local-engine diagnostic.
-To include it in the optional package, use `package --with-diagnostic` instead of
-`package`. Run `CANCHK A:\SHARE\IME`; success prints
-`CANNA PASS local conversion`. It verifies that 漢字 is among the candidates for
-かんじ using exact EUC-JP code units.
+`CANCHK.X` is a separate local-engine diagnostic. Keep the standard
+`build/optional/canna/package` intact and create the separate
+`build/optional/canna/package-diagnostic` with:
+
+```sh
+python3 tools/optional/canna.py ensure --with-diagnostic
+```
+
+The standard package does not need moving aside or overwriting. After preparing
+components, `package --with-diagnostic` also creates the diagnostic package;
+that component-specific action rejects an existing diagnostic package, so use
+`ensure` to verify/reuse or update it. The complete diagnostic package does not
+fit beside Canna, dictionaries and SHELL on A. Put only CANCHK and its notices
+on a separate B image:
+
+```sh
+make parts
+mkdir -p build/check-root/BIN build/check-root/LICENSES
+cp build/optional/canna/package-diagnostic/BIN/CANCHK.X build/check-root/BIN/
+cp -a build/optional/canna/package-diagnostic/LICENSES/. build/check-root/LICENSES/
+make image WITH_CANNA=0 TREE=build/check-root OUTPUT=build/check-b.xdf
+```
+
+Insert the ordinary Canna image in drive 0 and `check-b.xdf` in drive 1,
+boot A, then run:
+
+```text
+B:\BIN\CANCHK.X A:\SHARE\IME
+```
+
+Success prints `CANNA PASS local conversion`. It verifies that 漢字 is among the
+candidates for かんじ using exact EUC-JP code units.
 
 ## Licenses
 

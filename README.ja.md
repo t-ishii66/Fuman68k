@@ -112,6 +112,7 @@ DEVICE=MYDRV.SYS
 
 対話SHELLの起動時には、存在する場合に`A:\AUTOEXEC.SH`を実行します。
 SHELLスクリプトの文法を使い、PATH、環境変数、作業ディレクトリの変更はプロンプトへ引き継ぎます。
+引き継いだ環境変数は`set`または`set NAME`で確認できます。
 具体例とディスクへの格納方法は[SHELLの使い方](docs/shell.md)を参照してください。
 CONFIG.SYSのドライバ初期化は、この起動スクリプトより前に行います。
 `PROCESS=8 2 1`で、公開タスクDOSコールを使うバックグラウンド処理を有効にできます。
@@ -125,7 +126,13 @@ CONFIG.SYSのドライバ初期化は、この起動スクリプトより前に�
 ディスクへの格納だけでは自動常駐せず、CONFIG.SYSのPROCESS指定と
 `A:\BIN\CANNA.X --install`（AUTOEXEC.SHでの自動実行も可）が必要です。
 
-CONFIG.SYSとAUTOEXEC.SHはUbuntu側で作り、[起動設定入りXDFの手順](docs/XDF-GUIDE.ja.md#startup)で
+標準のCannaを起動時から常駐させるディスクは、Ubuntu側で次のように作れます。
+
+```sh
+make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf
+```
+
+CONFIG.SYSとAUTOEXEC.SHを自分で設定する場合はUbuntu側で作り、[起動設定入りXDFの手順](docs/XDF-GUIDE.ja.md#startup)で
 新しいイメージへ格納してください。標準ディスクにはエディターやSHELLのリダイレクトがなく、
 Fuman内だけでこれらのファイルを作る手段はありません。編集済みディスクを保持するため、別の出力名を使います。
 

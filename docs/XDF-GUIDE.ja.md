@@ -108,11 +108,13 @@ Normalモードへ戻る前に日本語入力をOFFにします。Ctrl+円／バ
 ## 4. XDFを生成して起動する
 
 ```sh
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/cli.xdf --user-entry --tree build/cli-root
+make image WITH_CANNA=0 TREE=build/cli-root OUTPUT=build/cli.xdf
 ```
 
-このコマンドはFuman・SDKの基本ライセンス通知に加え、**指定したツリーだけ**を追加します。先に`make`した構成によってCannaを暗黙追加しません。
-`--file`はルートへのファイル追加用で、BINなどのディレクトリには`--tree`を使います。
+この例は`WITH_CANNA=0`を指定し、Fuman・SDKの基本通知に加えて**指定したツリーだけ**を格納します。
+Cannaは手順2でツリーへ入れた場合のみ含み、前回の`make`設定から暗黙追加しません。
+下位の`tools/mkxdf128.py`では、ルートへのファイル追加用`--file`、
+BINなどのディレクトリ用`--tree`も使えます。
 同名で内容の異なる通知や既存名との重複・容量不足はエラーになり、
 容量不足時には必要量と空き容量、成功時には残りの空きバイト数を表示します。
 1,261,568バイトの2HD XDFなので、保存ファイルやコンパイル時の一時ファイルの空きも残してください。
@@ -135,37 +137,40 @@ Canna常駐時は`A:\BIN\CANNA.X --status`で状態を確認できます。
 BINの内容・PATH・挿入したディスクを確認してください。
 引数なしのlsが動いても、LS.Xや他の外部ツールが入っている証拠にはなりません。
 
-## 開発ツールと2ドライブ構成
+<a id="editing-disks"></a>
 
-コンパイル環境にはGCC.Xだけでなく、組合せの合う**ゲスト用**のプリプロセッサ・コンパイラー本体・
-アセンブラー・リンカー・ヘッダー・ライブラリ・ライセンス文書が必要です。
-コマンドはBIN、ヘッダーはINCLUDE、ライブラリはLIB、サンプルはWORK、一時ファイルはTMPへ置きます。
-環境変数は採用するツールの説明に従い、異なる版を無条件に組み合わせないでください。
-GNU makeやVimもゲスト用が必要です。Ubuntu用SDKをBINへコピーしてもMC68000では実行できません。
+## Canna＋Vimの編集用2枚構成
 
-Canna・Vim・コンパイラー・ライブラリは1枚に収まらない場合があります。
-その場合はCannaをAに置き、BIN・INCLUDE・LIB・WORK・TMP・ライセンス文書を含む
-`build/tools-root`を別途用意します。このディレクトリを作成し、準備済みの8.3形式ツリーを
-`cp -a "$HOME/fuman-tools/dev-root/." build/tools-root/`でコピーする例です。B用XDFを作成します。
+このA/B構成は、AにCannaと辞書、BにVim・必要ならLS.XやCAT.Xを置く**編集用**です。
+DEVTOOLSのコンパイラー・ヘッダー・ライブラリ一式をBへ加える構成ではありません。
+その一式はBの容量を超え、Canna入りAにも分散する空きがありません。
+C開発は[Cannaなしの参考構成と現在の容量制約](DEVTOOLS.ja.md)を参照してください。
+Ubuntu用のクロスSDKはFuman上で実行できません。
+
+新しい編集用ツリーへ、別途用意した対応Vimと通知を入れる例です。
+LS.XやCAT.Xを使う場合は、それらの原通知も一緒に追加してください。
 
 ```sh
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/tools-b.xdf --user-entry --tree build/tools-root
+mkdir -p build/editor-root/BIN build/editor-root/WORK build/editor-root/LICENSES
+cp "$HOME/fuman-tools/VIM.X" build/editor-root/BIN/VIM.X
+cp -a "$HOME/fuman-tools/vim-notices/." build/editor-root/LICENSES/
+make image WITH_CANNA=0 TREE=build/editor-root OUTPUT=build/editor-b.xdf
 ```
 
-この方法ではBにもFumanの起動ファイルが入りますが、Aをdrive 0のまま起動し、Bはツール・作業用に使います。
-起動前に両方を挿入し、AのAUTOEXEC.SHには次を記載します。
+`vim-notices`は自分で用意するVim・リンクruntimeの原通知で、Fumanの配布物ではありません。
+作成ツールはFuman・選定SDKの基本通知を別途自動追加します。
+Bにも起動ファイルは入りますが、Aをdrive 0、Bをdrive 1へ入れてAから起動します。
+AのAUTOEXEC.SHは次のようにします。CannaはAに入れ、CONFIG.SYSのPROCESSも有効にします。
 
 ```sh
 path 'B:\BIN;A:\BIN'
 export VIMINIT='set kt=1 nobackup nowritebackup'
-# Cannaを入れ、PROCESSも有効にした場合だけ追加:
 A:\BIN\CANNA.X --install
 ```
 
-スクリプトではセミコロンを引用符で囲みます。B:\WORKで、採用したコンパイラーパッケージの
-手順に従って小さなプログラムをビルドし、生成された.Xを実行して、ヘッダー・ライブラリまでの接続を確認します。
-ここで説明するのはディスクの構成方法で、任意のツールの互換性保証ではありません。
-ツールの再配布には、対応するソースや元アーカイブの保持が必要になる場合もあります。
+スクリプトではセミコロンを引用符で囲みます。Fuman上で
+`vim -n -T builtin_x68k B:\WORK\JAPAN.TXT`を使い、日本語入力・保存を確認します。
+この手順は任意のVim版の互換性や追加ツールを収容できることを保証しません。
 
 ## XDFを配布する場合のCannaライセンス
 

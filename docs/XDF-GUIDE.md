@@ -112,13 +112,14 @@ See [Canna usage and limits](canna.md). Text committed by this FEP is Shift-JIS.
 ## 4. Generate and boot the image
 
 ```sh
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/cli.xdf --user-entry --tree build/cli-root
+make image WITH_CANNA=0 TREE=build/cli-root OUTPUT=build/cli.xdf
 ```
 
-This explicit command adds the basic Fuman/SDK license notices and packages
-**only** the tree you prepared; it does not
-implicitly add Canna based on a previous `make`. `--file` places a file in the
-root; use `--tree` for BIN and other directories. Conflicting notice contents, other duplicate names and
+This example selects `WITH_CANNA=0`, adding basic Fuman/SDK notices and
+**only** the prepared tree. It includes Canna only if copied in step 2,
+not implicitly from a previous build. The lower-level `tools/mkxdf128.py`
+also provides `--file` for root files and `--tree` for directories.
+Conflicting notice contents, other duplicate names and
 insufficient space are errors. Capacity errors report required and available
 bytes; successful builds report remaining free bytes.
 The image is a 1,261,568-byte 2HD XDF; leave space for saved files and temporary
@@ -141,41 +142,42 @@ the tested Vim port. If Canna is resident, `A:\BIN\CANNA.X --status` reports its
 check BIN contents, PATH, and the mounted disk. Bare ls working does not prove
 that an external LS.X or other tool is installed.
 
-## Development tools and two floppy drives
+<a id="editing-disks"></a>
 
-A compiler environment needs more than GCC.X: use a complete matching **guest**
-compiler package, including its preprocessor/compiler stages, assembler, linker,
-headers, libraries and notices. Put commands in BIN, headers in INCLUDE,
-libraries in LIB, examples in WORK, and temporary files in TMP. Follow that
-package's own environment settings; arbitrary compiler/library versions are not
-interchangeable. GNU make and Vim must likewise be guest builds. Fuman's Ubuntu
-SDK cannot be copied into BIN and executed on the MC68000.
+## Two disks for Canna-plus-Vim editing
 
-Canna, Vim, a compiler and its libraries can exceed one floppy. In that case
-keep Canna on A and prepare a separate `build/tools-root` containing BIN,
-INCLUDE, LIB, WORK, TMP and the tool notices. For example, copy your complete
-prearranged 8.3 tool tree with `cp -a "$HOME/fuman-tools/dev-root/." build/tools-root/`
-after creating that directory. Package B using:
+This A/B layout is for **editing**: Canna and dictionaries on A, Vim and
+optionally LS.X/CAT.X on B. It does not place the DEVTOOLS compiler, headers
+and libraries on B: that full set exceeds B's capacity, and Canna leaves too
+little space on A to split it. For C development, see the
+[no-Canna reference layout and its capacity limits](DEVTOOLS.md).
+The Ubuntu cross SDK cannot execute inside Fuman.
+
+For example, put a separately supplied compatible Vim and its notices in a
+fresh editing tree. Include original notices for LS.X/CAT.X too if adding them.
 
 ```sh
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/tools-b.xdf --user-entry --tree build/tools-root
+mkdir -p build/editor-root/BIN build/editor-root/WORK build/editor-root/LICENSES
+cp "$HOME/fuman-tools/VIM.X" build/editor-root/BIN/VIM.X
+cp -a "$HOME/fuman-tools/vim-notices/." build/editor-root/LICENSES/
+make image WITH_CANNA=0 TREE=build/editor-root OUTPUT=build/editor-b.xdf
 ```
 
-This recipe also puts the Fuman boot files on B; B is used as the tool/data disk
-while A remains drive 0. Mount both before boot. In A's AUTOEXEC.SH use:
+`vim-notices` is your separately supplied set of Vim/linked-runtime notices,
+not a directory distributed by Fuman. The builder automatically adds the basic
+Fuman/selected-SDK notices as well. B also contains boot files, but insert A as
+drive 0 and B as drive 1 and boot A. Use this AUTOEXEC.SH on A, with Canna
+included and PROCESS enabled in CONFIG.SYS:
 
 ```sh
 path 'B:\BIN;A:\BIN'
 export VIMINIT='set kt=1 nobackup nowritebackup'
-# Add only when Canna is included and PROCESS is enabled:
 A:\BIN\CANNA.X --install
 ```
 
-Quote the semicolon in script mode. Build a small program in B:\WORK using the
-compiler package's documented command, then run its .X output; only that proves
-the installed compiler/header/library chain works. This recipe explains disk
-assembly, not compatibility with every third-party tool. Distribution of tool
-binaries may also require corresponding source or intact original archives.
+Quote the semicolon in script mode. In Fuman, use
+`vim -n -T builtin_x68k B:\WORK\JAPAN.TXT` to check Japanese input and saving.
+This recipe does not certify arbitrary Vim versions or capacity for extra tools.
 
 ## Canna licenses when sharing an XDF
 

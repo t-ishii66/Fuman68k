@@ -1,4 +1,4 @@
-# Fuman上でCをビルドする開発ツール入りXDF
+# ゲストC開発環境の参考構成
 
 [English](DEVTOOLS.md)。本書は開発版の構成例です。将来、実装・操作・手順は変わる可能性があります。
 
@@ -13,7 +13,7 @@
 Fumanのビルド時に、**別途用意したゲスト用ツール**をディスクへ追加します。
 標準の`make`だけではGCC.X・MAKE.X・VIM.Xは取得・導入されません。
 このリポジトリには、それらの移植ソース一式や自動取得・再ビルドスクリプトもまだ含まれません。
-以下は組合せの合うツールを持っている場合のXDF構成手順です。
+以下は、後述する容量内に収まる代替ツール構成を持つ場合の参考テンプレートです。
 上流の旧バイナリを取得しただけで、同じ移植版・動作になるとは限りません。
 
 Ubuntuの`m68k-xelf-gcc`はFuman自体を作る**ホスト用**、ディスクのGCC.Xは
@@ -43,11 +43,25 @@ GCC.Xだけではコンパイルできません。CPP・CC1・アセンブラー
 ヘッダー・ライブラリまで必要です。MC68000向けの通常のCを対象とし、C++、POSIX/Linux API、
 任意のX68000グラフィックライブラリを揃える手順ではありません。
 
-## ホスト側でXDFを作る
+## 容量と利用できる範囲
 
-UbuntuのFumanソースディレクトリで作業します。まずCannaなしを基本とします。
-完全なCanna辞書とこの開発ツール一式がA/Bの2枚に収まることは保証しません。
-日本語編集用のCanna＋Vim構成と、C開発用構成は必要に応じて別に作成します。
+以下の完全な参考ツール一式は、**通知文書を含む現在の2枚のXDFには収まりません**。
+参考構成のAは通知追加前でも空き約1KiBしかなく、作成ツールが自動追加するFuman・SDKの
+基本通知だけで容量不足になります。Cannaとこのコンパイラー一式をA/Bの2枚で同時に
+使う構成も成立しません。[Canna＋Vimの2枚構成](XDF-GUIDE.ja.md#editing-disks)は編集用です。
+
+このリポジトリは、上記ツール一式を公開資材だけから再現し、必要な通知も含めて
+2枚へ収める手順をまだ提供していません。次の配置・コマンドは、**必要な通知を含めて
+容量内に収まる代替ツール構成を別途用意した場合の参考テンプレート**です。
+そのまま実行できる配布済み開発キットの導入手順ではありません。
+基本通知の自動追加を無効にして容量を回避する機能はありません。
+
+## ホスト側の参考テンプレート
+
+収容可能な代替ツール構成を用意した場合に、UbuntuのFumanソースディレクトリで作業します。
+C開発はCannaなしの構成として検討してください。
+完全なCanna辞書とこの開発ツール一式はA/Bの2枚には収まりません。
+日本語編集用のCanna＋Vim構成と、C開発用構成は別に作成します。
 
 ```sh
 make parts
@@ -76,8 +90,8 @@ cp -a "$HOME/fuman-devkit/notices/b/." build/dev-b/LICENSES/
 
 `notices/a`・`notices/b`には、そのディスクに入れるツールとリンク済みruntimeの原通知を
 8.3形式の名前で用意します。Fuman・SDKの通知も[XDF手順](XDF-GUIDE.ja.md)の例に従って残します。
-対応ソース・差分・ビルド手順・原アーカイブはFDへ無理に詰めず、配布する場合はXDFと一緒の
-ホスト側配布物へ含めます。詳しくは[開発ツールのライセンス](../LICENSES/DEVTOOLS.md)。
+対応ソース・差分・ビルド手順・必要な原アーカイブに加え、完全な通知文書一式も、
+配布する場合はXDFと一緒のホスト側配布物へ含めます。ディスク内の基本通知を省く機能はありません。詳しくは[開発ツールのライセンス](../LICENSES/DEVTOOLS.md)。
 
 現在の`--tree`は全階層でASCII 8.3名を要求します。一部のライブラリ配布物にはそれより長い名前があります。
 この例には、参照するファイルが8.3内に収まる小さなC用構成を用意してください。
@@ -103,19 +117,19 @@ export VIMINIT='set kt=1 nobackup nowritebackup'
 B:
 cd B:\WORK\HELLO
 EOF
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/dev-a.xdf --user-entry --tree build/dev-a
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/dev-b.xdf --user-entry --tree build/dev-b
+make image WITH_CANNA=0 TREE=build/dev-a OUTPUT=build/dev-a.xdf
+make image WITH_CANNA=0 TREE=build/dev-b OUTPUT=build/dev-b.xdf
 ```
 
 Bにも起動ファイルは入りますが、Aをdrive 0、Bをdrive 1として使います。容量不足はエラーです。
 Bには編集ファイル、生成物、一時ファイルの空きを残してください。容量不足を回避するために
 必要なライセンス文書やランタイムを削るのではなく、構成を見直します。
-Cannaを追加する場合は[XDF手順](XDF-GUIDE.ja.md)に従い、実際の残容量を再確認します。
-常駐させる場合だけPROCESS指定と`A:\BIN\CANNA.X --install`が必要で、日本語ON/OFFは暫定で**Ctrl+Space**です。
+この2枚のコンパイラー構成へCannaを追加せず、
+[日本語編集用のディスク](XDF-GUIDE.ja.md#editing-disks)を別に用意してください。
 
-## Fuman上でHello Worldを作る
+## 収容可能な構成でHello Worldを作る
 
-A/Bの両方を挿入してリセットします。`B:\WORK\HELLO`で次を実行します。
+上記条件を満たすツール構成で作成したA/Bの両方を挿入してリセットします。`B:\WORK\HELLO`で次を実行します。
 
 ```text
 gcc -v

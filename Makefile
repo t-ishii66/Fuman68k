@@ -23,9 +23,10 @@ KERNEL_LD = m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -nostdlib
 OBJCOPY := m68k-xelf-objcopy
 
 OUTPUT ?= build/fuman68k.xdf
-.PHONY: all parts canna-package clean distclean test test-shell test-tools
+.PHONY: all image parts canna-package clean distclean test test-shell test-tools
 .DEFAULT_GOAL := all
 all: $(OUTPUT)
+image: $(OUTPUT)
 
 # Component-only targets never create or replace an XDF.
 parts: build/boot.bin build/loader.bin build/SHELL.X
@@ -50,7 +51,13 @@ SHELL_DIR ?= userland/shell-v7-script-v1
 SHELL_SOURCES := $(SHELL_DIR)/shell.c $(wildcard $(SHELL_DIR)/*.h)
 
 # The normal interactive disk includes Canna; application-only images can opt in.
-WITH_CANNA ?= $(if $(filter build/SHELL.X,$(PROGRAM)),1,0)
+WITH_FEP ?= 0
+ifneq ($(filter $(WITH_FEP),0 1),$(WITH_FEP))
+$(error WITH_FEP must be 0 or 1)
+endif
+WITH_CANNA ?= $(if $(filter 1,$(WITH_FEP)),1,$(if $(filter build/SHELL.X,$(PROGRAM)),1,0))
+TREE ?=
+CANNA_ARCHIVE ?=
 CANNA_HOST_CC ?= cc
 CANNA_PACKAGE := build/optional/canna/package/MANIFEST.TXT
 ifeq ($(WITH_CANNA),1)
@@ -59,13 +66,25 @@ IMAGE_TREE := --tree build/optional/canna/package
 else ifneq ($(WITH_CANNA),0)
 $(error WITH_CANNA must be 0 or 1)
 endif
+ifeq ($(WITH_FEP),1)
+ifneq ($(WITH_CANNA),1)
+$(error WITH_FEP=1 requires WITH_CANNA=1)
+endif
+ifneq ($(PROGRAM),build/SHELL.X)
+$(error WITH_FEP=1 requires the standard build/SHELL.X startup program)
+endif
+IMAGE_TREE += --with-fep
+endif
+ifneq ($(strip $(TREE)),)
+IMAGE_TREE += --tree "$(TREE)"
+endif
 
 .PHONY: FORCE_CANNA_PACKAGE FORCE_IMAGE
 FORCE_CANNA_PACKAGE:
 FORCE_IMAGE:
 
 $(CANNA_PACKAGE): FORCE_CANNA_PACKAGE $(wildcard userland/canna/*) tools/optional/canna.py tools/optional/canna_dictionary.py $(wildcard LICENSES/*.txt) LICENSE Makefile
-	$(TOOL) python3 -B tools/optional/canna.py ensure --host-cc "$(CANNA_HOST_CC)"
+	$(TOOL) python3 -B tools/optional/canna.py ensure --host-cc "$(CANNA_HOST_CC)" $(if $(CANNA_ARCHIVE),--archive "$(CANNA_ARCHIVE)")
 
 REPLACE_MODIFIED_IMAGE ?= 0
 
@@ -246,10 +265,16 @@ test-shell:
 	  ./build/tests/test_$$name; \
 	done
 
-test-tools:
+test-tools: test-path
 	python3 -B tests/test_public_build.py
 	python3 -B tests/test_fattree.py
 	python3 -B tests/test_canna_optional.py
+
+.PHONY: test-path
+test-path:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Wno-unused-function tests/test_path_separators.c -o build/tests/test_path_separators
+	./build/tests/test_path_separators
 
 clean:
 	rm -f build/boot.o build/boot.elf build/boot.bin build/loader.bin build/loader.elf build/loader.symbols build/loader.sections build/SHELL.X build/SHELL.X.elf build/SHELL.map

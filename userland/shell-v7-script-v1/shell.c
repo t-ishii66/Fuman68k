@@ -43,6 +43,30 @@ static int path_command(const char *argument)
   else if(status==-1){_dos_print("path is not set\r\n");return 0;}}
  if(status<0){print_result("SHELL: path error ",status);return 1;}return 0;
 }
+/* Inspect only our copied environment. Validate the complete list before
+ * emitting any entry, and never copy a potentially long inherited value. */
+static int set_inspect(const char *name)
+{
+ unsigned size,end,start,next,length=(unsigned)strlen(name),i;
+ if(length){
+  if(!((name[0]>='A'&&name[0]<='Z')||(name[0]>='a'&&name[0]<='z')||name[0]=='_'))goto usage;
+  for(i=1;i<length;++i)if(!((name[i]>='A'&&name[i]<='Z')||(name[i]>='a'&&name[i]<='z')||(name[i]>='0'&&name[i]<='9')||name[i]=='_'))goto usage;
+ }
+ size=((unsigned)environment[0]<<24)|((unsigned)environment[1]<<16)|((unsigned)environment[2]<<8)|environment[3];
+ if(size<6||size>FSH_ENV_BYTES)goto invalid;
+ for(end=4;end+1<size;++end)if(!environment[end]&&!environment[end+1])break;
+ if(end+1>=size)goto invalid;
+ for(start=4;start<end&&environment[start];start=next+1){
+  for(next=start;next<end&&environment[next];++next){}
+  if(!length||(next-start>length&&environment[start+length]=='='&&!memcmp(environment+start,name,length))){
+   _dos_print((const char *)environment+start);_dos_print("\r\n");if(length)return 0;
+  }
+ }
+ if(!length)return 0;
+ _dos_print("set: ");_dos_print(name);_dos_print(" is not set\r\n");return 1;
+usage:_dos_print("Usage: set [name[=value]]\r\n");return 2;
+invalid:_dos_print("SHELL: invalid environment\r\n");return 1;
+}
 static int execute(const char *line,int quiet,int *fatal)
 {
  unsigned i;int status,io_status;struct fsh_standard_io saved;
@@ -72,14 +96,15 @@ static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
  switch(kind){
  case FSH_EMPTY:return 0;
  case FSH_EXIT:*leave=1;return 0;
- case FSH_HELP:_dos_print("help  exit  ls  pwd  test/[  export (scripts only)  SHELL script [args]  echo [-n] [words]  cd [path]  path [dirs]  set name=value  B:  program [args]\r\n");return 0;
+ case FSH_HELP:_dos_print("help  exit  ls  pwd  test/[  export (scripts only)  : (scripts only)  SHELL script [args]  echo [-n] [words]  cd [path]  path [dirs]  set [name[=value]]  B:  program [args]\r\n");return 0;
  case FSH_DRIVE:status=_dos_chgdrv((int)request.drive);if(status<0){print_result("SHELL: drive error ",status);return 1;}return 0;
  case FSH_ECHO:return fsh_echo_run(request.text);
  case FSH_PWD:if(request.text[0]){_dos_print("Usage: pwd\r\n");return 2;}return print_directory();
  case FSH_CD:if(!request.text[0])return print_directory();for(name=request.text;*name;++name)if(*name=='/')*name='\\';status=_dos_chdir(request.text);if(status<0){print_result("SHELL: directory error ",status);return 1;}return 0;
  case FSH_PATH:return path_command(request.text);
  case FSH_SET:
-  if(fsh_assignment(request.text,&name,&setting)){_dos_print("Usage: set name=value\r\n");return 2;}
+  if(!strchr(request.text,'='))return set_inspect(request.text);
+  if(fsh_assignment(request.text,&name,&setting)){_dos_print("Usage: set [name[=value]]\r\n");return 2;}
   status=_dos_setenv(name,(const char *)environment,setting);if(status<0){print_result("SHELL: set error ",status);return 1;}return 0;
  case FSH_EXTERNAL:
   status=fsh_ls_options(request.text);

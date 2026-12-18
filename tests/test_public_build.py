@@ -135,6 +135,34 @@ class PublicBuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'input tree'):
                 image_target.update(boot,loader,program,tree/'disk.xdf',tree=tree,replace_modified=True)
 
+    def test_custom_trees_merge_and_fep_startup_conflicts_preserve_output(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            boot,loader,program,output=[root/n for n in ('boot','loader','SHELL.X','disk.xdf')]
+            boot.write_bytes(b'\x60\x00');loader.write_bytes(b'own kernel');program.write_bytes(b'HU'+bytes(62))
+            one,two=root/'one',root/'two';(one/'BIN').mkdir(parents=True);(two/'bin').mkdir(parents=True)
+            (one/'BIN/SAME.X').write_bytes(b'same file');(two/'bin/same.x').write_bytes(b'same file')
+            with self.assertRaisesRegex(ValueError,'requires BIN/CANNA.X'):
+                image_target.update(boot,loader,program,output,tree=[one,two],with_fep=True)
+            self.assertFalse(output.exists())
+            (one/'BIN/CANNA.X').write_bytes(b'HU'+bytes(62))
+            (two/'HELLO.TXT').write_bytes(b'custom tree payload')
+            image_target.update(boot,loader,program,output,tree=[one,two],with_fep=True)
+            image=output.read_bytes()
+            self.assertIn(b'custom tree payload',image)
+            self.assertIn(b'PROCESS=8 2 1\r\n',image)
+            self.assertIn(b'A:\\BIN\\CANNA.X --install\r\n',image)
+            (two/'bin/same.x').write_bytes(b'different file')
+            with self.assertRaisesRegex(ValueError,'conflicting image tree file'):
+                image_target.update(boot,loader,program,output,tree=[one,two],with_fep=True,replace_modified=True)
+            self.assertEqual(output.read_bytes(),image)
+            (two/'bin/same.x').write_bytes(b'same file');(two/'AUTOEXEC.SH').write_bytes(b'custom startup')
+            with self.assertRaisesRegex(ValueError,'startup conflicts'):
+                image_target.update(boot,loader,program,output,tree=[one,two],with_fep=True,replace_modified=True)
+            self.assertEqual(output.read_bytes(),image)
+            image_target.update(boot,loader,program,output,tree=[one,two],with_fep=False,replace_modified=True)
+            self.assertIn(b'custom startup',output.read_bytes())
+
     def test_clean_keeps_guest_media_and_distclean_keeps_external_output(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);build=root/'build'

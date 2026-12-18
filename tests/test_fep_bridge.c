@@ -8,6 +8,7 @@
 #include <stdlib.h>
 static unsigned keys[32],key_count,key_position,drop_keys;
 static char echoed[128];static unsigned echo_count;
+static unsigned row_blanks,row_restores,last_blank,row_planes,text_plane;
 unsigned tasks_enabled=1;
 unsigned files_process_id(void);
 #endif
@@ -40,11 +41,13 @@ unsigned files_process_id(void){return current;}
 int console_peekkey(void){return key_position<key_count;}
 int console_getkey(void){assert(key_position<key_count);return keys[key_position++];}
 int console_control_iocs(unsigned call,unsigned first,unsigned second,const char *text)
-{(void)call;(void)first;(void)second;(void)text;return 0;}
+{(void)second;(void)text;if(call==0x15)text_plane=first;
+ if(call==0x1a||call==0x1b)assert(text_plane==1||text_plane==2);
+ if(call==0x1b){assert(last_blank);++row_restores;row_planes|=text_plane;}return 0;}
 int console_putchar(unsigned c){assert(echo_count<sizeof(echoed));echoed[echo_count++]=(char)c;return 0;}
 void console_puts(const char *text){while(*text)console_putchar((unsigned char)*text++);}
 void console_putmes(unsigned a,unsigned x,unsigned y,unsigned n,const char *text)
-{(void)a;(void)x;(void)y;(void)n;(void)text;}
+{(void)a;(void)x;if(y==31){unsigned i;last_blank=0;assert(text[0]);for(i=0;i<=n&&text[i]==' ';++i){}if(i==n+1){++row_blanks;last_blank=1;}}}
 void dos_console_break(void){abort();}
 void tasks_poll_idle(void)
 {
@@ -135,6 +138,12 @@ int main(void)
     assert(control()==0 && !channel.stop_requested);
     valid=0;assert(!fep_bridge_attached());request.operation=FEP_QUERY;assert(control()==0);
 #ifdef FEP_CONSOLE_TEST
+    {unsigned before=row_blanks;
+     assert(console_hendsp_control(0,0,0,0x7000)==16);
+     assert(row_blanks==before+1);
+     assert(console_hendsp_control(1,0,(const unsigned char *)"Canna",0x7000)==5);
+     console_hendsp_finish(0x7000,0);
+     assert(row_restores==2&&row_planes==3&&!text_plane&&row_blanks==before+2);}
     valid=1;current=0x1000;request.operation=FEP_ATTACH;request.shared_address=0x2000;request.shared_bytes=sizeof(channel);request.service_task=1;assert(control()==0);current=0x4000;
     drop_keys=1;keys[0]=0x5400;key_count=1;key_position=0;
     {unsigned previous=channel.raw_write;assert(!console_pending());

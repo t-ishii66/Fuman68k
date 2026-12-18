@@ -16,6 +16,11 @@ application interfaces. Full Human68k application compatibility is not guarantee
   (Ctrl+¥ on JIS) remain alternatives. Switching foreground DOS input ownership resets it to off, and
   removal with `A:\BIN\CANNA.X --remove` discards pending input. Direct IOCS input, Human68k-standard KNJCTRL/FEP
   control, FX-WINDOW integration and learning are not implemented. See [Canna](canna.md).
+- File DOS paths accept `/` and `\` separators. EXEC retains attached DOS
+  `/option` syntax: use `A:/BIN/APP`, `BIN/APP.X`, or `BIN\APP` for unambiguous
+  program paths. An extensionless relative `BIN/APP` can be interpreted as a
+  program plus attached options. Missing explicit paths are not retried as a
+  different program.
 - General HDD filesystem write/create support is incomplete.
 - GCC, make, Vim, Python and tar/zip/lha application packages are not bundled.
 - Firmware/ROM, Human68k and third-party GUI/driver packages require separate

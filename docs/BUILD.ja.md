@@ -13,7 +13,7 @@ SDKは公式GitHubから別途取得します。
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git make build-essential python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+sudo apt-get install -y git make build-essential python3 tar bzip2 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
 ```
 
 Pythonは3.10以降を使用します。pipによるパッケージ追加は不要です。
@@ -25,7 +25,7 @@ mkdir -p "$HOME/fuman-build"
 cd "$HOME/fuman-build"
 wget -O elf2x68k-Linux-20260602.tar.bz2 https://github.com/yunkya2/elf2x68k/releases/download/20260602/elf2x68k-Linux-20260602.tar.bz2
 printf '%s  %s\n' 625968297d140b5b5a47edbc67d69a0b505b0891adb152b45adeee5329fd9832 elf2x68k-Linux-20260602.tar.bz2 | sha256sum -c -
-python3 -m tarfile -e elf2x68k-Linux-20260602.tar.bz2 .
+tar -xjf elf2x68k-Linux-20260602.tar.bz2
 export PATH="$PWD/m68k-xelf/bin:$PATH"
 m68k-xelf-gcc --version
 ```
@@ -128,3 +128,16 @@ GCC・make・Vimの具体的な配置、起動設定、同梱のHELLO.C・MAKEFI
 
 生成媒体にはFumanのMITと選定SDKの基本通知が自動で入ります。
 追加アプリやライブラリの通知は別途確認し、必要な文書をツリーへ加えてください。
+
+## 起動時FEPとツリーの格納
+
+`make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf`は標準SHELL・Cannaに加え、
+PROCESSを指定するCONFIG.SYSとCannaを常駐させるAUTOEXEC.SHを自動格納します。
+自分の起動設定を使う場合は`WITH_FEP=0`としてツリーへ設定を入れます。
+`WITH_FEP=1`とツリー内CONFIG.SYS／AUTOEXEC.SHの併用は競合エラーになります。
+
+`make image WITH_CANNA=0 TREE=build/my-root OUTPUT=build/custom.xdf`で、
+部品をビルドして指定ツリーと基本通知を格納します。Cannaをツリーへ手動コピーしない場合、
+`WITH_CANNA=1`で標準パッケージを追加できます。同名・同内容のファイルは一つへまとめ、
+異なる内容の衝突は拒否します。オフラインアーカイブは
+`CANNA_ARCHIVE=/absolute/path/Canna38p1.tar.xz`で指定できます。

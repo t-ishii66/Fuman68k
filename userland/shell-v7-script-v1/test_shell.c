@@ -118,5 +118,24 @@ int main(void){
  {char *v[]={"SHELL.X","-c","ls BIN",0};reset();lookup_status=-2;
  assert(shell_main(3,v)==127&&strstr(output,"external LS.X on PATH"));
  reset();child_status=127;assert(shell_main(3,v)==127&&!strstr(output,"external LS.X on PATH"));}
+ {char *all[]={"SHELL.X","-c","set",0};char *query[]={"SHELL.X","-c","set path",0};
+ char *prefix[]={"SHELL.X","-c","set pat",0};char *upper[]={"SHELL.X","-c","set PATH",0};
+ char *invalid[]={"SHELL.X","-c","set two names",0};char *badname[]={"SHELL.X","-c","set 1FLAG",0};
+ char *badassign[]={"SHELL.X","-c","set 1FLAG=value",0};char *help[]={"SHELL.X","-c","help",0};
+ reset();memcpy(snapshot,parent_env,sizeof snapshot);assert(shell_main(3,all)==0);
+ assert(!strcmp(output,"path=B:\\BIN\r\ntemp=B:\\TMP\r\nMAKE_SHELL=A:\\SHELL.X\r\n")&&exec_calls==0&&!set_count&&!path_count&&!memcmp(snapshot,parent_env,sizeof snapshot));
+ reset();memcpy(snapshot,parent_env,sizeof snapshot);assert(shell_main(3,query)==0&&!strcmp(output,"path=B:\\BIN\r\n")&&!memcmp(snapshot,parent_env,sizeof snapshot));
+ reset();assert(shell_main(3,prefix)==1&&!strcmp(output,"set: pat is not set\r\n")&&exec_calls==0);
+ reset();assert(shell_main(3,upper)==1&&!strcmp(output,"set: PATH is not set\r\n"));
+ reset();assert(shell_main(3,invalid)==2&&strstr(output,"Usage: set")&&!set_count&&!path_count);
+ reset();assert(shell_main(3,badname)==2&&!set_count&&!path_count);
+ reset();assert(shell_main(3,badassign)==2&&!set_count&&!path_count);
+ reset();assert(shell_main(3,help)==0&&strstr(output,": (scripts only)")&&strstr(output,"export (scripts only)")&&strstr(output,"set [name[=value]]"));
+ reset();memset(parent_env+4,0,sizeof parent_env-4);assert(shell_main(3,all)==0&&!output[0]);
+ reset();memset(parent_env+4,0,sizeof parent_env-4);memcpy(parent_env+4,"LONG=",5);memset(parent_env+9,'v',4000);assert(shell_main(3,all)==0&&strlen(output)==4007&&output[4005]=='\r');
+ reset();fsh_env_copy(environment,parent_env);memcpy(snapshot,environment,sizeof snapshot);assert(set_inspect("temp")==0&&!strcmp(output,"temp=B:\\TMP\r\n")&&!memcmp(snapshot,environment,sizeof snapshot));
+ output[0]=0;memset(environment+4,'x',sizeof environment-4);assert(set_inspect("")==1&&!strcmp(output,"SHELL: invalid environment\r\n"));
+ output[0]=0;fsh_env_empty(environment);environment[2]=32;assert(set_inspect("")==1&&!strcmp(output,"SHELL: invalid environment\r\n"));
+ }
  puts("PASS actual SHELL0.3 command/status/exactquote/ENV/stdIO/profile paths");return 0;
 }

@@ -1,4 +1,4 @@
-# Build a guest C-development XDF
+# Reference guest C-development configuration
 
 [日本語](DEVTOOLS.ja.md). This is a development-version recipe; behavior and
 procedures may change. See [Ubuntu setup](BUILD.md) and [tool XDF basics](XDF-GUIDE.md).
@@ -8,8 +8,8 @@ procedures may change. See [Ubuntu setup](BUILD.md) and [tool XDF basics](XDF-GU
 **Reference configuration: it cannot currently be reproduced from the public
 Fuman materials alone.** The modified GCC, make and Vim executables, complete
 matching port sources and build instructions used for this configuration do not
-yet have a public distribution location. The commands below apply only if you
-already have a matching tool set. The [license source links](../LICENSES/DEVTOOLS.md#sources)
+yet have a public distribution location. The commands below are templates that also require a matching alternative
+tool profile satisfying the capacity boundary below. The [license source links](../LICENSES/DEVTOOLS.md#sources)
 identify upstream provenance; they do not supply those modified builds.
 
 Standard `make` does **not** acquire or install GCC.X, MAKE.X or VIM.X. Supply a
@@ -39,11 +39,26 @@ GCC.X alone is insufficient. The complete preprocessor/compiler/assembler/linker
 CRT/header/library chain is required. This is a small MC68000 C example, not a
 complete C++, POSIX/Linux or X68000 graphics-library environment.
 
-## Assemble A and B on Ubuntu
+## Capacity boundary
 
-Start without Canna. A complete Canna dictionary plus the development tool set
-is not guaranteed to fit two floppies. Build Japanese-editing and C-development
-configurations separately when necessary.
+The complete named reference tool set **does not fit the current two XDFs with
+its notices**. Reference disk A had only about 1 KiB free before adding notices;
+even the automatically included Fuman/SDK notices exceed that space. Canna plus
+this compiler set also cannot share two floppies. The
+[Canna-plus-Vim two-disk recipe](XDF-GUIDE.md#editing-disks) is for editing only.
+
+This repository does not yet supply public reproduction inputs or a layout
+that fits this complete tool set and its required notices into two images.
+The placement and commands below are **reference templates for a separately
+provided alternative tool profile that fits, including its notices**. They are
+not a ready-to-run installer for the named reference kit. The image builder has
+no option to omit its automatic notices to bypass capacity limits.
+
+## Host-side reference templates
+
+For a separately prepared tool profile that fits, start without Canna.
+Keep Japanese-editing and C-development configurations separate; the complete
+named compiler set plus Canna does not fit two floppies.
 
 ```sh
 make parts
@@ -74,8 +89,9 @@ cp -a "$HOME/fuman-devkit/notices/b/." build/dev-b/LICENSES/
 Prepare notices/a and notices/b with original notices for each disk's tools and
 linked runtimes, using 8.3 names. Also retain Fuman/SDK notices as described in
 the [XDF guide](XDF-GUIDE.md). Keep corresponding sources, patches, build scripts
-and required original archives alongside distributed XDFs in the host-side
-release; they need not all fit a floppy. Read [development-tool licenses](../LICENSES/DEVTOOLS.md).
+and required original archives, together with the complete set of notices,
+alongside distributed XDFs in the host-side release. This does not disable the
+basic notices automatically included inside each image. Read [development-tool licenses](../LICENSES/DEVTOOLS.md).
 
 The current `--tree` accepts ASCII 8.3 names at every level. Some library
 packages have longer names: use a small-C profile whose referenced files fit
@@ -102,19 +118,20 @@ export VIMINIT='set kt=1 nobackup nowritebackup'
 B:
 cd B:\WORK\HELLO
 EOF
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/dev-a.xdf --user-entry --tree build/dev-a
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/dev-b.xdf --user-entry --tree build/dev-b
+make image WITH_CANNA=0 TREE=build/dev-a OUTPUT=build/dev-a.xdf
+make image WITH_CANNA=0 TREE=build/dev-b OUTPUT=build/dev-b.xdf
 ```
 
 B also contains boot files, but use A as drive 0 and B as drive 1. Capacity
 failure is an error; leave B space for edited files, outputs and temporary data.
-Do not remove necessary notices or runtime files to force a fit. For Canna,
-follow the [XDF guide](XDF-GUIDE.md) and check actual capacity again. Only resident
-input needs PROCESS plus `A:\BIN\CANNA.X --install`; its provisional ON/OFF key is Ctrl+Space.
+Do not remove necessary notices or runtime files to force a fit. Do not add
+Canna to this two-disk compiler layout. Prepare separate
+[Japanese-editing disks](XDF-GUIDE.md#editing-disks) instead.
 
-## Compile Hello World inside Fuman
+## Compile Hello World with a tool profile that fits
 
-Insert both disks and reset. At B:\WORK\HELLO run:
+After preparing a tool profile that meets the conditions above, insert both
+disks and reset. At B:\WORK\HELLO run:
 
 ```text
 gcc -v

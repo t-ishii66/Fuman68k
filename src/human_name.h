@@ -4,6 +4,9 @@
 #ifndef FUMAN_HUMAN_NAME_H
 #define FUMAN_HUMAN_NAME_H
 #define HUMAN_NAME_BYTES 21
+/* Fuman accepts both ASCII separators; call only outside a DBCS pair. */
+static inline int human_path_separator(unsigned char c)
+{ return c == '\\' || c == '/'; }
 static inline int human_name_sjis_lead(unsigned char c)
 {
     return (c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc);
@@ -125,7 +128,7 @@ static inline int human_name_component_bytes(const char *path, unsigned availabl
     unsigned n = 0;
     while (n < available) {
         unsigned char c = (unsigned char)path[n];
-        if (!c || c == '\\') return (int)n;
+        if (!c || human_path_separator(c)) return (int)n;
         if (human_name_lead(c)) {
             unsigned char tail;
             if (n + 1 >= available) return -1;
@@ -173,7 +176,7 @@ static inline const char *human_path_leaf(const char *path)
     const char *leaf = path;
     while (*path) {
         if (human_name_lead((unsigned char)*path) && path[1]) path += 2;
-        else if (*path++ == '\\') leaf = path;
+        else if (human_path_separator((unsigned char)*path++)) leaf = path;
     }
     return leaf;
 }
@@ -185,7 +188,7 @@ static inline int human_path_component(const char *path, unsigned char key[11], 
     part[n] = 0;
     if (!human_name_parse_key(part,key)) return 0;
     *next = path+n;
-    if (path[n] == '\\') { ++*next; return 2; }
+    if (human_path_separator((unsigned char)path[n])) { ++*next; return 2; }
     return 1;
 }
 #endif
