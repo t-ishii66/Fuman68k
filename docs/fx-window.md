@@ -49,7 +49,8 @@ output may require additional storage.
 - F5 or the Files icon: open or restore the Files browser.
 - F10: request shutdown. Close editors normally, then type `exit` in each SHELL.
 - Both desktop icon pictures and their labels are clickable.
-  Click to focus; drag the title bar's outline and release to move. Esc cancels.
+  Clicking an exposed part of a background window focuses it and raises it to
+  the front on button press. Drag the title bar's outline and release to move. Esc cancels.
   Horizontal dragging uses two-pixel steps. Minimize and close buttons are in
   the title bar. A terminal close requests cooperative exit, without killing it.
 

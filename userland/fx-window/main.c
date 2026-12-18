@@ -375,6 +375,14 @@ static void controller(void)
     int was_focused=windows.focus==hit;
     enum fxl_hit part=fxl_hit(v->rect,mouse.x,mouse.y);
     (void)fxw_focus(&windows,hit);
+    /* Publish the raise before title dragging defers normal repaint, or a
+     * Files action starts I/O. A press on an exposed background window must
+     * visibly activate it without waiting for release or cursor movement. */
+    if(!was_focused){
+     struct fxw_rect raised;
+     if(fxw_take_damage(&windows,&raised)>0)fxd_damage(&display,&raised);
+     (void)fxd_render(&display,&windows,&terminals);
+    }
     if(part==FXL_CLOSE){
      if(hit==files_window)close_files();
      for(i=0;i<WORKERS;++i)if(workers[i].window==hit)closing(&workers[i]);
