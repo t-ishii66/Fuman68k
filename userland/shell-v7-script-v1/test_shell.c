@@ -12,6 +12,7 @@ static int drive_count,cd_status,current_drive,curdir_status,curdir_calls;
 static const char *cwd_value;
 static const char *cd_expected;
 static int child_status,lookup_status,exec_calls,dups,restored,closed,opened,gets_count,set_count,path_count,cd_count;
+static const char *interactive_first;
 static const char *profile_data;static unsigned profile_at;static int script_read_fail,script_close_fail;
 void _dos_print(const char *s){assert(strlen(output)+strlen(s)<sizeof output);strcat(output,s);}
 struct dos_psp *_dos_getpdb(void){return &own;}
@@ -29,13 +30,13 @@ int _dos_exec2(int m,char *f,const char *c,const char *e){
 }
 int _dos_dup(int f){++dups;return f+5;}int _dos_dup2(int f,int target){assert(f==target+5);++restored;return 99;}
 int _dos_close(int f){if(f==20)return script_close_fail?-13:0;assert(f>=5&&f<10);++closed;return 0;}
-int _dos_gets(struct dos_inpptr *p){const char *s=gets_count++?"exit":"help";p->length=(unsigned char)strlen(s);strcpy(p->buffer,s);return 0;}
+int _dos_gets(struct dos_inpptr *p){const char *s=gets_count++?"exit":interactive_first;p->length=(unsigned char)strlen(s);strcpy(p->buffer,s);return 0;}
 int _dos_open(const char *n,int mode){assert((!strcmp(n,"A:\\AUTOEXEC.SH")||!strcmp(n,"DEMO.SH")||!strcmp(n,"B:\\DEMO.SH"))&&mode==0);++opened;return profile_data?20:-2;}
 int _dos_read(int fd,void *buf,int count){unsigned n;assert(fd==20);if(script_read_fail)return -13;n=(unsigned)strlen(profile_data)-profile_at;if(n>(unsigned)count)n=(unsigned)count;memcpy(buf,profile_data+profile_at,n);profile_at+=n;return (int)n;}
 static void reset(void){
  static const char entries[]="path=B:\\BIN\0temp=B:\\TMP\0MAKE_SHELL=A:\\SHELL.X\0\0";
  memset(parent_env,0,sizeof parent_env);parent_env[2]=16;memcpy(parent_env+4,entries,sizeof entries);own.env=(char *)parent_env;
- current_drive=0;curdir_status=0;curdir_calls=0;cwd_value="WORK";drive_count=0;cd_status=0;cd_expected="B:\\WORK";output[0]=lookedup[0]=0;child_status=42;lookup_status=0;exec_calls=dups=restored=closed=opened=gets_count=set_count=path_count=cd_count=0;profile_data=0;profile_at=0;script_read_fail=script_close_fail=0;
+ current_drive=0;curdir_status=0;curdir_calls=0;cwd_value="WORK";drive_count=0;cd_status=0;cd_expected="B:\\WORK";output[0]=lookedup[0]=0;child_status=42;lookup_status=0;exec_calls=dups=restored=closed=opened=gets_count=set_count=path_count=cd_count=0;interactive_first="help";profile_data=0;profile_at=0;script_read_fail=script_close_fail=0;
 }
 int main(void){
  char *one[]={"SHELL.X",0};char *commandv[]={"SHELL.X","-c","  B:\\CHILD.X  \"Two Words\" ",0};char *slash[]={"SHELL.X","/C","B:\\CHILD.X",0};char *extra[]={"SHELL.X","-c","child","extra",0};unsigned char snapshot[4096];
@@ -59,8 +60,8 @@ int main(void){
  {char *pathslash[]={"SHELL.X","-c","path B:/BIN",0};
   reset();assert(shell_main(3,pathslash)==0&&path_count==1);}
  {char *ls[]={"SHELL.X","-c"," ls ",0};char *args[]={"SHELL.X","-c","ls -l",0};char *explicit[]={"SHELL.X","-c","A:\\BIN\\LS.X",0};
- reset();assert(shell_main(3,ls)==0&&exec_calls==0&&dups==0&&!output[0]);
- reset();assert(shell_main(3,args)==0&&exec_calls==0);
+ reset();assert(shell_main(3,ls)==42&&exec_calls==2&&dups==5&&!output[0]&&!strcmp(lookedup,ls[2]));
+ reset();assert(shell_main(3,args)==42&&exec_calls==2&&!strcmp(lookedup,args[2]));
  reset();assert(shell_main(3,explicit)==42&&exec_calls==2&&!strcmp(lookedup,"A:\\BIN\\LS.X"));}
  {char *pwd[]={"SHELL.X","-c","pwd",0};char *space[]={"SHELL.X","-c"," \tpwd \t",0};char *args[]={"SHELL.X","-c","pwd extra",0};
  reset();current_drive=1;cwd_value="WORK\\HELLO";assert(shell_main(3,pwd)==0&&!strcmp(output,"B:\\WORK\\HELLO\r\n")&&curdir_calls==1&&exec_calls==0&&opened==0);
@@ -121,7 +122,7 @@ int main(void){
  assert(shell_main(3,v)==0&&strstr(output,"lookup error")&&strstr(output,"fallback")&&!strstr(output,"wrong"));
  }
  {char *v[]={"SHELL.X","-c","ls BIN",0};reset();lookup_status=-2;
- assert(shell_main(3,v)==127&&strstr(output,"external LS.X on PATH"));
+ assert(shell_main(3,v)==127&&strstr(output,"lookup error")&&!strstr(output,"[-lF]"));
  reset();child_status=127;assert(shell_main(3,v)==127&&!strstr(output,"external LS.X on PATH"));}
  {char *all[]={"SHELL.X","-c","set",0};char *query[]={"SHELL.X","-c","set path",0};
  char *prefix[]={"SHELL.X","-c","set pat",0};char *upper[]={"SHELL.X","-c","set PATH",0};
@@ -136,11 +137,24 @@ int main(void){
  reset();assert(shell_main(3,badname)==2&&!set_count&&!path_count);
  reset();assert(shell_main(3,badassign)==2&&!set_count&&!path_count);
  reset();assert(shell_main(3,help)==0&&strstr(output,": (scripts only)")&&strstr(output,"export (scripts only)")&&strstr(output,"set [name[=value]]"));
- reset();memset(parent_env+4,0,sizeof parent_env-4);assert(shell_main(3,all)==0&&!output[0]);
- reset();memset(parent_env+4,0,sizeof parent_env-4);memcpy(parent_env+4,"LONG=",5);memset(parent_env+9,'v',4000);assert(shell_main(3,all)==0&&strlen(output)==4007&&output[4005]=='\r');
+ reset();memset(parent_env+4,0,sizeof parent_env-4);assert(shell_main(3,all)==0&&!strcmp(output,"path=A:\\BIN\r\n"));
+ reset();memset(parent_env+4,0,sizeof parent_env-4);memcpy(parent_env+4,"LONG=",5);memset(parent_env+9,'v',4000);assert(shell_main(3,all)==0&&strlen(output)>4007&&output[4005]=='\r'&&strstr(output,"path=A:\\BIN\r\n"));
  reset();fsh_env_copy(environment,parent_env);memcpy(snapshot,environment,sizeof snapshot);assert(set_inspect("temp")==0&&!strcmp(output,"temp=B:\\TMP\r\n")&&!memcmp(snapshot,environment,sizeof snapshot));
  output[0]=0;memset(environment+4,'x',sizeof environment-4);assert(set_inspect("")==1&&!strcmp(output,"SHELL: invalid environment\r\n"));
  output[0]=0;fsh_env_empty(environment);environment[2]=32;assert(set_inspect("")==1&&!strcmp(output,"SHELL: invalid environment\r\n"));
  }
+ {const char *commands[]={"ls","ls BIN","ls -lF BIN","cat BIN/FILE.TXT","vim HELLO.TXT"};
+  for(unsigned i=0;i<sizeof commands/sizeof commands[0];++i){
+   char *args[]={"SHELL.X","-c",(char *)commands[i],0};
+   reset();assert(shell_main(3,args)==42&&exec_calls==2&&!strcmp(lookedup,commands[i])&&dups==5&&restored==5);
+  }
+  reset();interactive_first="ls BIN";child_status=0;
+  assert(shell_main(1,one)==0&&exec_calls==2&&!strcmp(lookedup,"ls BIN"));
+  {char *args[]={"SHELL.X","DEMO.SH",0};
+   reset();profile_data="ls -lF BIN\n";child_status=0;
+   assert(shell_main(2,args)==0&&exec_calls==2&&!strcmp(lookedup,"ls \"-lF\" \"BIN\""));
+  }
+ }
+ puts("PASS external ls/cat/vim routing in interactive, -c and script modes");
  puts("PASS actual SHELL0.3 command/status/exactquote/ENV/stdIO/profile paths");return 0;
 }

@@ -1,4 +1,4 @@
-# Reference guest C-development configuration
+# Guest tools and reference C-development configuration
 
 [日本語](DEVTOOLS.ja.md). This is a development-version recipe; behavior and
 procedures may change. See [Ubuntu setup](BUILD.md) and [tool XDF basics](XDF-GUIDE.md).
@@ -16,30 +16,43 @@ In this guide:
 
 ## Scope and required inputs
 
-**Reference configuration: it cannot currently be reproduced from the public
-Fuman materials alone.** The modified GCC, make and Vim executables, complete
-matching port sources and build instructions used for this configuration do not
-yet have a public distribution location. The commands below are templates that also require a matching alternative
-tool profile satisfying the capacity boundary below. The [license source links](#sources)
-identify upstream provenance; they do not supply those modified builds.
+The standard `make` builds a bootable A disk with SHELL.X and external
+`A:\BIN\LS.X`, `CAT.X` and `VIM.X`. LS and CAT are original MIT programs.
+Vim is rebuilt from checksum-pinned public Vim 3.0 and x68.7 port sources with
+the Ubuntu SDK; no prebuilt editor executable is used. See [Ubuntu setup](BUILD.md).
 
-Standard `make` does **not** acquire or install GCC.X, MAKE.X or VIM.X. Supply a
-matching guest tool set separately. This repository does not yet contain the
-complete port sources or an automatic download/rebuild installer for that set.
-An upstream legacy binary is not necessarily the modified build used here.
-The Ubuntu `m68k-xelf-gcc` SDK is a host tool, not the guest GCC.X.
+Use `ls BIN`, `ls -lF BIN`, `cat FILE` and `vim FILE`. Vim's `:help` reads
+`A:\BIN\VIM.HLP`; save and exit with `:wq`. The editor chooses console or
+FX terminal settings automatically and respects a supplied `VIMINIT`.
+This legacy editor supports Shift-JIS/EUC Japanese text, not modern UTF-8 Vim.
+
+The generated `build/optional/vim/package/` contains BIN files and original
+LICENSES notices. `build/optional/vim/source.tar.gz` contains the complete
+prepared sources, original port differences, adapters and `REBUILD.py`;
+`BUILD.json` records input hashes, changes, SDK and build commands. Keep these
+host-side materials with distributed editor images. Extract the source bundle
+and run `python3 REBUILD.py` with the matching SDK on PATH to rebuild offline.
+The build also accepts `VIM_ARCHIVE` and `VIM_PORT_ARCHIVE` for separately
+downloaded, checksum-matching archives.
+
+**The GCC/make configuration below remains a reference template.** Its modified
+compiler/make executables, matching complete port sources and build instructions
+do not currently have a public reproduction kit. Standard `make` does not
+acquire or install GCC.X or MAKE.X. The Ubuntu `m68k-xelf-gcc` SDK is a host tool,
+not the guest GCC.X. Upstream source links identify provenance, not these
+modified guest builds.
 
 The reference small-C configuration uses GCC 1.30 Tool#2 patchlevel 8-derived
 driver/CPP, GCC 1.42-derived CC1, a GNU make 3.79 human68k-1.4-derived port,
 native X68000 Vim3, HAS060X 2.0.3, HLKX 1.1.0, PD LIBC 1.1.32 and matching LIBGNU.
-The compiler/make/Vim builds include port changes such as Newlib adaptation.
+The compiler/make builds require their matching port changes. Vim is supplied by the standard public source build described above.
 Do not substitute arbitrary binaries or library versions based only on filenames.
 
 | Disk path | Contents |
 | --- | --- |
 | A:\SHELL.X | Fuman shell, supplied by the image builder |
-| A:\BIN | GCC_CPP.X, GCC_CC1.X, MAKE.X |
-| B:\BIN | GCC.X, HAS060X.X, HLKX.R, VIM.X; optionally CAT.X etc. |
+| A:\BIN | Standard LS.X, CAT.X, VIM.X; reference GCC_CPP.X, GCC_CC1.X, MAKE.X |
+| B:\BIN | GCC.X, HAS060X.X, HLKX.R |
 | B:\INCLUDE | Matching C headers and assembler definitions |
 | B:\LIB | LIBC.A including CRT, and LIBGNU.A |
 | B:\WORK\HELLO | HELLO.C, MAKEFILE and generated HELLO.X |
@@ -92,7 +105,6 @@ cp "$HOME/fuman-devkit/bin/MAKE.X" build/dev-a/BIN/
 cp "$HOME/fuman-devkit/bin/GCC.X" build/dev-b/BIN/
 cp "$HOME/fuman-devkit/bin/HAS060X.X" build/dev-b/BIN/
 cp "$HOME/fuman-devkit/bin/HLKX.R" build/dev-b/BIN/
-cp "$HOME/fuman-devkit/bin/VIM.X" build/dev-b/BIN/
 cp -a "$HOME/fuman-devkit/include/." build/dev-b/INCLUDE/
 cp "$HOME/fuman-devkit/lib/LIBC.A" build/dev-b/LIB/
 cp "$HOME/fuman-devkit/lib/LIBGNU.A" build/dev-b/LIB/
@@ -129,7 +141,6 @@ export TMP='B:\TMP'
 export temp='B:\TMP'
 export MAKE_SHELL='A:\SHELL.X'
 export SHELL='A:\SHELL.X'
-export VIMINIT='set kt=1 nobackup nowritebackup'
 B:
 cd B:\WORK\HELLO
 EOF
@@ -191,7 +202,7 @@ HELLO.X: HELLO.C MAKEFILE $(HDRDIR)/STDIO.H
 The recipe starts with a **TAB**, as in the supplied file. Implicit-rule
 suppression is appropriate for this explicit example, not every project.
 The selected old make does not support `-B`; use `make -W HELLO.C` when needed.
-For the named native Vim3 port, edit with `vim -n -T builtin_x68k HELLO.C`, save
+For the standard native Vim3 port, edit with `vim HELLO.C`, save
 with `:wq`, then make and run again. General shell pipes/redirection are not supported.
 
 Lookup errors suggest missing .X files/PATH; STDIO.H errors suggest include
@@ -210,7 +221,7 @@ does not remove their redistribution requirements when distributing the image.
 
 | Component | Reference version and terms | Retain with the image or release |
 | --- | --- | --- |
-| Fuman, SHELL and Hello World examples | MIT | LICENSE, copyright and permission notice |
+| Fuman, SHELL, LS, CAT, Vim adapters and Hello World examples | MIT | LICENSE, copyright and permission notice |
 | GCC driver/CPP | Port derived from GCC 1.30 Tool#2 / gcc1p p8; a GPL-2.0-or-later combination | COPYING, source notices, complete corresponding port sources, changes and build instructions |
 | GCC CC1 | Derived from GCC 1.42; GNU GPL with the original source's version designation and COPYING | Corresponding sources, instructions to regenerate generated sources, port changes and COPYING |
 | GNU make | Derived from 3.79 human68k-1.4; GPL, with separate LGPL terms for components such as the included glob | COPYING, COPYING.LIB and other applicable notices, corresponding modified sources and build instructions |
@@ -270,7 +281,7 @@ terms.
 
 - [gcc1p source and licensing](https://github.com/kg68k/gcc1p) and [p8](https://github.com/kg68k/gcc1p/releases/tag/p8)
 - [GNU make source archives](https://ftp.gnu.org/gnu/make/) — guest port changes require their own matching source
-- [Vim 3.0 original source archive](https://ftp.nluug.nl/pub/vim/unix/vim-3.0.tar.gz) — retain the x68.7 port notices too
+- [Vim 3.0 original source archive](https://ftp.nluug.nl/pub/vim/unix/vim-3.0.tar.gz) and [x68.7 port source distribution](https://www.vector.co.jp/download/file/x68/writing/fh052129.html) — the build retains original author/porter notices and records both archive hashes
 - [HAS060X distribution terms](https://github.com/kg68k/has060xx#license)
 - [HLKX distribution terms](https://github.com/kg68k/hlkx#license)
 - [Project LIBC source and original PDS statement](https://github.com/kg68k/libc-src#license)

@@ -273,7 +273,7 @@ int fcan_service_command(int argc,char **argv)
 {
     if(argc<2||strncmp(argv[1],"--",2))return -1;
     int install=!strcmp(argv[1],"--install"),status=!strcmp(argv[1],"--status"),remove=!strcmp(argv[1],"--remove");
-    if(!strcmp(argv[1],"--fep-daemon"))return daemon(argc==3?argv[2]:"A:\\SHARE\\IME");
+    if(!strcmp(argv[1],"--fep-daemon"))return daemon(argc==3?argv[2]:fcan_dictionary_home());
     if(!install&&!status&&!remove)return -1;
     if(argc!=2){fputs("CANNA: service command takes no arguments\n",stderr);return 2;}
     struct fep_request request;request_init(&request,FEP_QUERY);

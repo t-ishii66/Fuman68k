@@ -21,4 +21,33 @@ static inline int fsh_env_copy(unsigned char *out,const unsigned char *in)
  out[0]=out[1]=0;out[2]=(unsigned char)(FSH_ENV_BYTES>>8);out[3]=(unsigned char)FSH_ENV_BYTES;
  return 0;
 }
+/* The caller first validates/copies the environment with fsh_env_copy. */
+static inline const char *fsh_env_value(const unsigned char *env,const char *name)
+{
+ unsigned at=4,n=0;while(name[n])++n;
+ while(at<FSH_ENV_BYTES&&env[at]){
+  unsigned end=at,i=0;while(end<FSH_ENV_BYTES&&env[end])++end;
+  if(end==FSH_ENV_BYTES)return 0;
+  while(i<n&&at+i<end&&env[at+i]==(unsigned char)name[i])++i;
+  if(i==n&&at+i<end&&env[at+i]=='=')return (const char *)env+at+i+1;
+  at=end+1;
+ }
+ return 0;
+}
+/* A missing optional default must not displace user entries. Full inherited
+ * environments remain usable; callers can still use explicit command paths. */
+static inline int fsh_env_default(unsigned char *env,const char *name,const char *setting)
+{
+ unsigned at=4,n=0,v=0,i;
+ if(fsh_env_value(env,name))return 0;
+ while(at<FSH_ENV_BYTES&&env[at]){while(at<FSH_ENV_BYTES&&env[at])++at;++at;}
+ while(name[n])++n;
+ while(setting[v])++v;
+ if(at>=FSH_ENV_BYTES||n+v+3>FSH_ENV_BYTES-at)return -13;
+ for(i=0;i<n;++i){env[at++]=(unsigned char)name[i];}
+ env[at++]='=';
+ for(i=0;i<v;++i){env[at++]=(unsigned char)setting[i];}
+ env[at++]=0;env[at]=0;
+ return 1;
+}
 #endif

@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Make the standard command disk a single A image with external LS, CAT and source-rebuilt Vim3, help and notices. Resolve all `ls` forms through external LS.X.
+- Make Canna opt-in: keep its executable on A and generate a separate dictionary B image. Apply the same layout to FX-WINDOW.
+
+
 - Use a sixteen-level gray palette in FX-WINDOW; include desktop labels in icon
   click targets and add graphical Files controls, row highlighting and double-click opening.
 
@@ -17,9 +21,8 @@
 - Separate English and Japanese guides and consolidate each topic's setup,
   usage and licensing in its own guide.
 - Include the pinned Canna engine, standard dictionaries and original notices
-  when building the default disk; add an experimental resident DOS-console FEP
+  when explicitly requested; add an experimental resident DOS-console FEP
   with Ctrl+Space input switching.
-- Support shell `ls -l`, `-F` and combined options without an external LS.X.
 - Add the original `examples/hello` C source and explicit Makefile.
 - Document Canna/no-Canna tool disks, A/B floppy layouts, optional guest
   development tools, and their separate redistribution requirements.

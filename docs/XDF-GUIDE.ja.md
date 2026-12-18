@@ -7,57 +7,43 @@
 
 ## 構成を選ぶ
 
-| 作成方法 | 起動プログラム | 外部コマンド |
+| 作成方法 | 起動プログラム | 格納されるツール |
 | --- | --- | --- |
-| `make` | 標準SHELL.X | 標準の内蔵コマンド。外部ツールは別途用意 |
-| `make PROGRAM=/path/DEMO.X OUTPUT=build/demo.xdf` | 指定したDEMO.X | 自分で追加したもの |
-| 以下の`make image TREE=...` | SHELL.X | ツリーへ入れたもの |
+| `make` | 標準SHELL.X | 外部LS.X・CAT.X・VimをAディスク1枚へ格納 |
+| `make WITH_CANNA=1` | 標準SHELL.X | 最低限ツールとCanna本体をA、辞書を付属のBディスクへ格納 |
+| `make PROGRAM=/path/DEMO.X OUTPUT=build/demo.xdf` | 指定したDEMO.X | 自分で追加したもの。最低限のシェル用ツールは自動追加しない |
+| 以下の`make image TREE=...` | SHELL.X | 最低限ツールと指定したツリー |
 
-標準の日本語入力構成とCannaなしの選択は、[Cannaガイドの構成一覧](canna.ja.md#build)を参照してください。
-
-`ls`・`pwd`・`cd`・`echo`・`path`・`help`はシェル内蔵です。
-現在ディレクトリの`ls -l`・`ls -F`・`ls -lF`もLS.Xなしで使えます。
-その他のlsオプションやパス指定は外部LS.Xへ渡し、そのプログラムの互換性に依存します。
-Vim・cat・gcc・makeは外部プログラムです。Ubuntu用クロスSDKを入れただけでは、
-Fuman上で動く開発ツールは導入されません。
-
-## 1. ディスクへ入れるツリーを用意する
-
-構成ごとに新しい作業用ディレクトリを使ってください。前の構成のファイルを使い回すと、
-「Cannaなし」のつもりでもCannaや他のツールが残ることがあります。
+既定のビルドは、固定した公開ソースから選定したVim移植版を取得・ビルドし、
+Fuman独自のLS.X・CAT.Xをビルドします。必要なヘルプ・設定・ライセンス通知も格納します。
+Vim用の別ディスクを用意する必要はありません。
+`pwd`・`cd`・`echo`・`path`・`help`はシェル内蔵で、`ls`・`cat`は
+`A:\BIN`の外部プログラムを実行します。ゲスト用GCC・makeは追加のツールです。
+ホスト用クロスSDKの導入だけでは入りません。[開発ツール](DEVTOOLS.ja.md)を参照してください。
 
 ```sh
-make parts
-mkdir -p build/cli-root/BIN build/cli-root/LICENSES build/cli-root/WORK build/cli-root/TMP
-cp LICENSE build/cli-root/LICENSES/FUMAN.TXT
-cp LICENSES/elf2x68k-src-LICENSE.txt build/cli-root/LICENSES/SDK-BSD.TXT
-cp LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt build/cli-root/LICENSES/NEWLIB.TXT
-cp LICENSES/GCC-13.4.0-COPYING3.txt build/cli-root/LICENSES/GCC-GPL.TXT
-cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/cli-root/LICENSES/GCC-RT.TXT
+make
 ```
 
-`make parts`は部品だけをビルドし、XDFを作成・上書きしません。Fuman・SDKの基本通知は
-作成ツールも自動追加します。上のコピー先名を使うと同じ内容の基本通知を重複格納しません。
+`build/fuman68k.xdf`をAドライブとして起動します。日本語入力は
+[Cannaの構成一覧](canna.ja.md#build)を参照してください。Cannaは既定で無効です。
+`WITH_CANNA=1`ではBドライブ用の`build/fuman68k-ime.xdf`も自動生成します。
+日本語入力の使用中は辞書ディスクを取り外さないでください。
 
-このツリーがディスクのルートになります。`BIN/VIM.X`は`A:\BIN\VIM.X`に入ります。
-文書を含むすべてのファイル・ディレクトリ名をASCIIの8.3形式にしてください。
-SHELL.X・FUMAN.SYS・FUMANJNL.SYSは作成ツールが入れるので、ツリーへ重複して置きません。
+## 1. 追加ファイルを用意する
 
-互換性のあるHuman68k／MC68000用実行ファイルは別途用意します。
-手元のツールが次の場所にある場合の例です。
+最低限ツールのためのツリー準備は不要です。作業ファイルや起動設定を追加する場合は、
+構成ごとに新しいディレクトリを用意します。
 
 ```sh
-cp "$HOME/fuman-tools/LS.X" build/cli-root/BIN/LS.X
-cp "$HOME/fuman-tools/CAT.X" build/cli-root/BIN/CAT.X
-cp "$HOME/fuman-tools/VIM.X" build/cli-root/BIN/VIM.X
+mkdir -p build/cli-root/WORK build/cli-root/TMP
 ```
 
-これは**自分で用意する入力ファイルの場所の例**で、自動取得やFumanへの同梱を示すものではありません。
-必要なデータ・ライセンス文書も、そのパッケージの導入・再配布条件に従って入れてください。
+ツリーがディスクのルートになります。文書を含むすべてのファイル・ディレクトリ名を
+ASCIIの8.3形式にしてください。自動生成するFUMAN.SYS・FUMANJNL.SYS・ツールを
+置き換えないでください。同名で内容が異なる場合はエラーになります。
+追加アプリに必要なデータ・ソース・ライセンス通知も保持してください。
 FumanのMITライセンスは第三者ツールへ適用されません。[ライセンスの区分](../THIRD_PARTY.ja.md)を参照してください。
-この手順は第三者ツールを一括ダウンロード・導入するスクリプトではありません。
-
-日本語入力を追加する場合は、[Cannaのカスタムツリー設定](canna.ja.md#custom-tree)を参照してください。
 
 <a id="startup"></a>
 
@@ -81,10 +67,11 @@ EOF
 make image WITH_CANNA=0 TREE=build/cli-root OUTPUT=build/cli.xdf
 ```
 
-この例は`WITH_CANNA=0`を指定し、Fuman・SDKの基本通知に加えて**指定したツリーだけ**を格納します。
-この例で追加されるアプリはTREE内のものだけで、前回のビルド設定は引き継ぎません。
-下位の`tools/mkxdf128.py`では、ルートへのファイル追加用`--file`、
-BINなどのディレクトリ用`--tree`も使えます。
+SHELL・LS.X・CAT.X・Vimと指定したツリーを、起動可能な1枚のディスクへ格納します。
+`WITH_CANNA=0`は明示していますが、指定しない場合も既定値です。
+Fuman・SDK・Vimの通知は自動追加されます。`PROGRAM=...`を指定した独自アプリ用の
+イメージは、従来どおりそのアプリ用の構成です。手作業で組み立てる場合は、
+下位の`tools/mkxdf128.py`の`--file`・`--tree`も使えます。
 同名で内容の異なる通知や既存名との重複・容量不足はエラーになり、
 容量不足時には必要量と空き容量、成功時には残りの空きバイト数を表示します。
 1,261,568バイトの2HD XDFなので、保存ファイルやコンパイル時の一時ファイルの空きも残してください。
@@ -98,13 +85,13 @@ help
 path
 ls -lF
 cat AUTOEXEC.SH
-vim -n -T builtin_x68k WORK/NOTES.TXT
+vim WORK/NOTES.TXT
 ```
 
-catの例にはCAT.X、vimの例には試験対象のVimが必要です。
-`SHELL: lookup error FFFFFFFE`は外部実行ファイルが見つからない状態です。
-BINの内容・PATH・挿入したディスクを確認してください。
-引数なしのlsが動いても、LS.Xや他の外部ツールが入っている証拠にはなりません。
+Vimは通常コンソール用の設定を自動選択します。`i`で挿入、Escでノーマルモード、
+`:wq`で保存終了します。`SHELL: lookup error FFFFFFFE`は外部実行ファイルが
+見つからない状態です。BINの内容・PATH・挿入したディスクを確認してください。
+既定のイメージでは`ls`・`cat`のどちらも外部コマンドです。
 
 日本語の編集用2枚構成は[Canna＋Vimの手順](canna.ja.md#editing-disks)、
 Cannaの配布条件は[Cannaのライセンス](canna.ja.md#licenses)を参照してください。

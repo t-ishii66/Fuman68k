@@ -18,23 +18,28 @@ make -C userland/fx-window image
 
 `build/fx-window/fxwin.xdf`で起動します。`/FXWIN.X`（起動用）、
 `/BIN/FXSRV.X`（常駐デスクトップ）、`/BIN/SHELL.X`、`/BIN/VIMFX.SH`、
-`/BIN/FXVIM.RC`、ライセンス通知と`PROCESS=8 2 10`指定のCONFIG.SYSが入ります。
+`/BIN/LS.X`・`/BIN/CAT.X`・`/BIN/VIM.X`、Vimのヘルプと設定、
+ライセンス通知と`PROCESS=8 2 10`指定のCONFIG.SYSが入ります。
+既定はCannaなしの起動可能なAディスク1枚です。選定したVim移植版は固定した公開ソースから
+自動取得・ビルドするため、別のVimディスクは不要です。
 現在の起動処理はAドライブを前提とします。FX側がアプリと端末を管理し、
 Fuman側がタスク切替、EXECの寿命管理、対応コンソール入出力の転送を担います。
 
 Cannaエンジンと辞書を使う構成は次のとおりです。
 
 ```sh
-python3 -B tools/optional/canna.py ensure --host-cc cc
 make -C userland/fx-window FX_CANNA=1 OUTPUT=../../build/fx-window-canna image
 ```
 
-`build/fx-window-canna/fxwin.xdf`で起動します。別途`CANNA.X --install`を
+`build/fx-window-canna/fxwin.xdf`をA、自動生成した
+`build/fx-window-canna/fxwin-ime.xdf`をBへ挿入し、Aから起動します。
+Aには最低限ツールとCanna本体、Bには辞書とその通知が入ります。
+日本語入力の使用中はBを挿入したままにしてください。別途`CANNA.X --install`を
 常駐させる必要はありません。[Cannaの準備とライセンス](canna.ja.md)も参照してください。
-ASCII構成は2MiBを対象とし、CannaとVimを使う場合は4MiB以上を用意します。
-GCCやVimなどの外部アプリは別途用意するものです。
-Canna入りの媒体は満杯です（選定ビルドでは空きデータクラスターなし）。作業ファイルや
-大きなアプリは、別途用意した書込み可能なBディスクへ置いてください。
+ASCIIデスクトップは2MiBを対象とし、CannaとVimには4MiB以上を用意します。
+ゲスト用GCC・makeは追加のツールです。[開発ツール](DEVTOOLS.ja.md)を参照してください。
+生成した両ディスクには書込み用の空き領域もありますが、大きなアプリやコンパイル結果には
+追加の保存領域が必要になる場合があります。
 
 ## 窓と端末の操作
 
@@ -98,21 +103,21 @@ F9でフロッピーのA/Bドライブを切り替えます。HDDの利用は未
 Filesを閉じるとコピーを中断してハンドルを閉じます。ディレクトリのコピー、再帰処理、
 削除、ドラッグ＆ドロップ、別ドライブへの移動は未実装です。
 
-## 任意のVimと日本語入力
+<a id="任意のvimと日本語入力"></a>
 
-選定したX68000版**Vim 3.0 x68.7**（`VIM.X`は277,386バイト）は付属の設定を使えます。
-対応バイナリ、ソース・パッチ、通知は[開発ツールの案内](DEVTOOLS.ja.md)に従い別途用意します。
-完全な参考キットは現状、このリポジトリだけでは再現できません。
-必要な通知を揃えた別のBディスクの`B:\BIN`にVimを置き、次を実行します。
+## Vimと任意の日本語入力
+
+既定のイメージには選定した**Vim 3.0 x68.7**移植版と、対応するヘルプ・設定が入ります。
+どちらの端末でも次のように実行できます。
 
 ```text
-SHELL A:/BIN/VIMFX.SH B:\HELLO.TXT
+vim A:\HELLO.TXT
 ```
 
-ラッパーは60列×20行と`vim -d -n -T builtin_x68k`を指定します。この移植版の`-d`は
-DOS出力の指定で、端末への転送に必須です。Shift-JIS、対応する矢印キー列、
-旧FEPインターフェースを無効にする`fc=0`を設定します。`i`で挿入、Escでノーマルモード、
-`:wq`で保存終了します。
+組み込んだ起動処理がFX用の60列×20行、DOS出力の転送、対応する矢印キー列を
+自動選択します。Shift-JISを使い、Vimの旧FEPインターフェースは無効にします。
+ラッパーコマンドや別のVimディスクは不要です。既存の`VIMINIT`設定がある場合は、
+そちらを優先します。`i`で挿入、Escでノーマルモード、`:wq`で保存終了します。
 
 Canna構成では、フォーカス中の端末でCtrl+Spaceにより日本語入力を切り替えます。
 ローマ字を入力し、Spaceで変換・候補巡回、Enterで確定、再度Enterで送信します。

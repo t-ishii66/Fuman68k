@@ -1,4 +1,4 @@
-# ゲストC開発環境の参考構成
+# ゲストツールとC開発環境の参考構成
 
 [English](DEVTOOLS.md)。本書は開発版の構成例です。将来、実装・操作・手順は変わる可能性があります。
 
@@ -15,35 +15,43 @@
 
 ## この手順の範囲
 
-**参考構成です。現時点では、公開されているFumanの資材だけでこのゲスト開発環境を再現できません。**
-使用した改変版GCC・make・Vimの実行ファイル、完全な対応ソース、ビルド手順の公開配布先は
-まだありません。以下のコマンドは、それらに対応するツール一式を別途持つ場合に限る構成例です。
-上流ソースの出自は[ライセンス文書](#sources)で確認できますが、
-そのリンクは使用した改変版を取得する手順ではありません。
+標準の`make`で、SHELL.Xと外部コマンド`A:\BIN\LS.X`・`CAT.X`・`VIM.X`を
+備えたAディスクを作成します。LSとCATは独自のMITプログラムです。
+Vimは公開されているVim 3.0とx68.7移植ソースをハッシュ検証し、UbuntuのSDKで再ビルドします。
+既成のエディター実行ファイルは使用しません。[Ubuntuの準備](BUILD.ja.md)を参照してください。
 
-Fumanのビルド時に、**別途用意したゲスト用ツール**をディスクへ追加します。
-標準の`make`だけではGCC.X・MAKE.X・VIM.Xは取得・導入されません。
-このリポジトリには、それらの移植ソース一式や自動取得・再ビルドスクリプトもまだ含まれません。
-以下は、後述する容量内に収まる代替ツール構成を持つ場合の参考テンプレートです。
-上流の旧バイナリを取得しただけで、同じ移植版・動作になるとは限りません。
+`ls BIN`、`ls -lF BIN`、`cat FILE`、`vim FILE`を使用できます。
+Vimの`:help`は`A:\BIN\VIM.HLP`を読み、`:wq`で保存終了します。
+コンソールとFX端末の設定は自動選択し、指定済みの`VIMINIT`は保持します。
+この旧版はShift-JIS/EUCの日本語テキスト向けで、現行のUTF-8版Vimではありません。
 
-Ubuntuの`m68k-xelf-gcc`はFuman自体を作る**ホスト用**、ディスクのGCC.Xは
-Fuman上で実行する**ゲスト用**です。別のプログラムです。
-[UbuntuとSDKの準備](BUILD.ja.md)・[基本的なXDF作成](XDF-GUIDE.ja.md)を先に確認してください。
+生成する`build/optional/vim/package/`にはBINのファイルとLICENSESの原通知が入ります。
+`build/optional/vim/source.tar.gz`には完全な準備済みソース、移植原差分、接続コード、
+`REBUILD.py`を収録し、`BUILD.json`には入力ハッシュ・変更・SDK・ビルドコマンドを記録します。
+エディター入りイメージを配布する場合は、これらのホスト側資材も添えてください。
+ソースアーカイブを展開し、対応するSDKをPATHに入れて`python3 REBUILD.py`を実行すると、
+ネットワーク取得なしで再ビルドできます。別途取得したハッシュ一致のアーカイブは
+`VIM_ARCHIVE`・`VIM_PORT_ARCHIVE`で指定できます。
+
+**以下のGCC・make構成は引き続き参考テンプレートです。** 改変版コンパイラー・makeと
+完全な対応移植ソース・ビルド手順を揃えた公開再現キットは、まだありません。
+標準の`make`はGCC.X・MAKE.Xを取得・導入しません。Ubuntuの`m68k-xelf-gcc`は
+ホスト用であり、Fuman上で実行するGCC.Xとは別です。上流へのリンクは出自を示すもので、
+改変済みゲストツールの取得手順ではありません。[基本的なXDF作成](XDF-GUIDE.ja.md)も参照してください。
 
 ## 必要なツールと配置例
 
 小さなCプログラム向けの参考構成は、GCC 1.30 Tool#2 patchlevel 8由来のドライバー/CPP、
 GCC 1.42由来のCC1、GNU make 3.79 human68k-1.4由来の移植版、
 X68000用Vim3、HAS060X 2.0.3、HLKX 1.1.0、PD LIBC 1.1.32と対応LIBGNUです。
-ここでいうGCC・make・Vimは、Newlib対応等の移植を施した版を想定しています。
+GCC・makeには対応する移植変更が必要です。Vimは前述の標準公開ソースビルドで用意します。
 版や実行時依存を確認せず、名前だけ同じファイルで置換しないでください。
 
 | パス | 入れるもの |
 | --- | --- |
 | `A:\SHELL.X` | Fumanのシェル（作成ツールが格納） |
-| `A:\BIN` | `GCC_CPP.X`・`GCC_CC1.X`・`MAKE.X` |
-| `B:\BIN` | `GCC.X`・`HAS060X.X`・`HLKX.R`・`VIM.X`、必要ならCAT.X等 |
+| `A:\BIN` | 標準の`LS.X`・`CAT.X`・`VIM.X`と、参考構成の`GCC_CPP.X`・`GCC_CC1.X`・`MAKE.X` |
+| `B:\BIN` | `GCC.X`・`HAS060X.X`・`HLKX.R` |
 | `B:\INCLUDE` | 選定したLIBCに対応するヘッダーとアセンブラー定義 |
 | `B:\LIB` | 対応する`LIBC.A`（CRTを含む）・`LIBGNU.A` |
 | `B:\WORK\HELLO` | `HELLO.C`・`MAKEFILE`、生成される`HELLO.X` |
@@ -94,7 +102,6 @@ cp "$HOME/fuman-devkit/bin/MAKE.X" build/dev-a/BIN/
 cp "$HOME/fuman-devkit/bin/GCC.X" build/dev-b/BIN/
 cp "$HOME/fuman-devkit/bin/HAS060X.X" build/dev-b/BIN/
 cp "$HOME/fuman-devkit/bin/HLKX.R" build/dev-b/BIN/
-cp "$HOME/fuman-devkit/bin/VIM.X" build/dev-b/BIN/
 cp -a "$HOME/fuman-devkit/include/." build/dev-b/INCLUDE/
 cp "$HOME/fuman-devkit/lib/LIBC.A" build/dev-b/LIB/
 cp "$HOME/fuman-devkit/lib/LIBGNU.A" build/dev-b/LIB/
@@ -128,7 +135,6 @@ export TMP='B:\TMP'
 export temp='B:\TMP'
 export MAKE_SHELL='A:\SHELL.X'
 export SHELL='A:\SHELL.X'
-export VIMINIT='set kt=1 nobackup nowritebackup'
 B:
 cd B:\WORK\HELLO
 EOF
@@ -190,7 +196,7 @@ HELLO.X: HELLO.C MAKEFILE $(HDRDIR)/STDIO.H
 この例の暗黙ルール抑制を、暗黙ルールが必要な別プロジェクトへ無条件に移さないでください。
 選定した旧makeでは`-B`を使わず、必要なら`make -W HELLO.C`で再ビルドします。
 
-編集は`vim -n -T builtin_x68k HELLO.C`、保存終了は`:wq`です（上記のnative Vim3向け）。
+編集は`vim HELLO.C`、保存終了は`:wq`です（上記のnative Vim3向け）。
 その後にmakeし、生成物を再実行します。SHELLの一般的なパイプ・リダイレクト等には対応していません。
 lookup errorならPATHと外部.X、STDIO.H未検出ならinclude、リンク失敗ならLIBC/CRT/LIBGNUと
 アセンブラー・リンカーを確認してください。ライブラリのABIが合わないものを混ぜないでください。
@@ -208,7 +214,7 @@ lookup errorならPATHと外部.X、STDIO.H未検出ならinclude、リンク失
 
 | 構成要素 | 対象とする版・条件 | XDF／配布物に残すもの |
 | --- | --- | --- |
-| Fuman・SHELL・Hello World例 | MIT | LICENSE、著作権・許諾文 |
+| Fuman・SHELL・LS・CAT・Vim接続コード・Hello World例 | MIT | LICENSE、著作権・許諾文 |
 | GCC ドライバー/CPP | GCC 1.30 Tool#2／gcc1p p8由来の移植版。GPL-2.0-or-laterの組合せ | COPYING、各ソースの表示、対応する完全な移植ソース・差分・ビルド手順 |
 | GCC CC1 | GCC 1.42由来。GNU GPL（原ソースの版指定とCOPYINGを保持） | 対応ソース・生成ソースの再生成手順・移植差分・COPYING |
 | GNU make | 3.79 human68k-1.4由来。GPL、付属glob等には個別のLGPL条項もある | COPYING・COPYING.LIB等、変更した部分を含む対応ソース・ビルド手順 |
@@ -262,7 +268,7 @@ PD LIBCのPDS宣言も、任意の追加ファイルへ無条件に適用でき�
 
 - [gcc1pのソースとライセンス](https://github.com/kg68k/gcc1p)、[p8版](https://github.com/kg68k/gcc1p/releases/tag/p8)
 - [GNU makeの原ソース](https://ftp.gnu.org/gnu/make/) — ゲスト移植版の変更には、それに対応するソースも必要です。
-- [Vim 3.0の原ソース](https://ftp.nluug.nl/pub/vim/unix/vim-3.0.tar.gz) — x68.7移植版の通知も保持します。
+- [Vim 3.0の原ソース](https://ftp.nluug.nl/pub/vim/unix/vim-3.0.tar.gz)と[x68.7移植ソース配布](https://www.vector.co.jp/download/file/x68/writing/fh052129.html) — ビルド時に作者・移植者の原通知を保持し、両アーカイブのハッシュを記録します。
 - [HAS060Xの配布条件](https://github.com/kg68k/has060xx#license)
 - [HLKXの配布条件](https://github.com/kg68k/hlkx#license)
 - [Project LIBCの原ソースとPDS宣言](https://github.com/kg68k/libc-src#license)

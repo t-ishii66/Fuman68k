@@ -8,7 +8,6 @@
 #include "standard_io.h"
 #include "environment_copy.h"
 #include "invocation.h"
-#include "ls_builtin.h"
 #include "echo_builtin.h"
 #include "script.h"
 #include "test_builtin.h"
@@ -94,10 +93,7 @@ static int execute(const char *line,int quiet,int *fatal)
   if(filename[i]=='/')filename[i]='\\';
  status=_dos_exec2(2,filename,(const char *)command,(const char *)environment);
  if(status<0){
-  const char *name=line;while(fsh_space((unsigned char)*name))++name;
   print_result("SHELL: lookup error ",status);
-  if(fsh_word(name,(unsigned)strcspn(name," \t"),"ls"))
-   _dos_print("ls: this form requires an external LS.X on PATH; builtin supports ls [-lF] in the current directory\r\n");
   return 127;
  }
  io_status=fsh_standard_save(&saved,_dos_dup,_dos_close);
@@ -116,7 +112,7 @@ static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
  switch(kind){
  case FSH_EMPTY:return 0;
  case FSH_EXIT:*leave=1;return 0;
- case FSH_HELP:_dos_print("help  exit  ls  pwd  test/[  export (scripts only)  : (scripts only)  SHELL script [args]  echo [-n] [words]  cd [path]  path [dirs]  set [name[=value]]  B:  program [args]\r\n");return 0;
+ case FSH_HELP:_dos_print("help  exit  pwd  test/[  export (scripts only)  : (scripts only)  SHELL script [args]  echo [-n] [words]  cd [path]  path [dirs]  set [name[=value]]  B:  program [args]\r\n");return 0;
  case FSH_DRIVE:status=_dos_chgdrv((int)request.drive);if(status<0){print_result("SHELL: drive error ",status);return 1;}return 0;
  case FSH_ECHO:return fsh_echo_run(request.text);
  case FSH_PWD:if(request.text[0]){_dos_print("Usage: pwd\r\n");return 2;}return print_directory();
@@ -127,8 +123,6 @@ static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
   if(fsh_assignment(request.text,&name,&setting)){_dos_print("Usage: set [name[=value]]\r\n");return 2;}
   status=set_environment(name,setting);if(status<0){print_result("SHELL: set error ",status);return 1;}return 0;
  case FSH_EXTERNAL:
-  status=fsh_ls_options(request.text);
-  if(status>=0)return fsh_list_directory_options(status);
   if(fsh_word(request.text,(unsigned)(strcspn(request.text," \t")),"test")||
      fsh_word(request.text,(unsigned)(strcspn(request.text," \t")),"[")){
    status=fsh_test_line(request.text);if(status==2)_dos_print("test: invalid or unsupported expression\r\n");return status;
@@ -205,6 +199,7 @@ int main(int argc,char **argv)
  if(mode<0){_dos_print("Usage: SHELL [-c|/c command] | SHELL script [args]\r\n");return 2;}
  psp=_dos_getpdb();if(!psp){_dos_print("SHELL: process unavailable\r\n");return 127;}
  if(fsh_env_copy(environment,(const unsigned char *)psp->env)<0){_dos_print("SHELL: invalid/oversized environment\r\n");return 127;}
+ (void)fsh_env_default(environment,"path","A:\\BIN");
  psp->env=(char *)environment;
  if(mode==2)return load_script(argc-1,argv+1,0);
  if(mode)return dispatch(single,1,&leave,&fatal);

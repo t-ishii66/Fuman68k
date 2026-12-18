@@ -82,18 +82,10 @@ $(OUTPUT)/FXWIN.X: launcher.c
 $(CANNA_TARGET)/libRK.a:
 	$(MAKE) -C ../.. build/optional/canna/package/MANIFEST.TXT
 image: all
-	$(MAKE) -C ../.. build/boot.bin build/loader.bin build/SHELL.X $(if $(filter 1,$(FX_CANNA)),build/optional/canna/package/MANIFEST.TXT)
-	mkdir -p $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES
-ifeq ($(FX_CANNA),1)
-	cp -R ../../build/optional/canna/package/SHARE ../../build/optional/canna/package/LICENSES $(OUTPUT)/tree-gui-$(FX_CANNA)/
-endif
-	cp ../../LICENSE $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSE
-	cp ../../LICENSES/elf2x68k-src-LICENSE.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/SDK-BSD.TXT
-	cp ../../LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/NEWLIB.TXT
-	cp ../../LICENSES/GCC-13.4.0-COPYING3.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/GCC-GPL.TXT
-	cp ../../LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt $(OUTPUT)/tree-gui-$(FX_CANNA)/LICENSES/GCC-RT.TXT
-	cp $(OUTPUT)/FXSRV.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/FXSRV.X
-	cp ../../build/SHELL.X $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/SHELL.X
-	cp VIMFX.SH FXVIM.RC $(OUTPUT)/tree-gui-$(FX_CANNA)/BIN/
-	printf 'PROCESS=8 2 10\r\n' > $(OUTPUT)/CONFIG.SYS
-	cd ../.. && python3 -B tools/mkxdf128.py build/boot.bin build/loader.bin $(patsubst ../../%,%,$(OUTPUT))/FXWIN.X $(patsubst ../../%,%,$(OUTPUT))/fxwin.xdf --user-entry --file $(patsubst ../../%,%,$(OUTPUT))/CONFIG.SYS --tree $(patsubst ../../%,%,$(OUTPUT))/tree-gui-$(FX_CANNA)
+	$(MAKE) -C ../.. parts base-tools-package vim-package $(if $(filter 1,$(FX_CANNA)),canna-package)
+	mkdir -p $(OUTPUT)/tree-userland-$(FX_CANNA)/BIN
+	cp $(OUTPUT)/FXSRV.X $(OUTPUT)/tree-userland-$(FX_CANNA)/BIN/FXSRV.X
+	cp ../../build/SHELL.X $(OUTPUT)/tree-userland-$(FX_CANNA)/BIN/SHELL.X
+	cp VIMFX.SH $(OUTPUT)/tree-userland-$(FX_CANNA)/BIN/
+	printf 'PROCESS=8 2 10\r\n' > $(OUTPUT)/tree-userland-$(FX_CANNA)/CONFIG.SYS
+	cd ../.. && python3 -B tools/userland_image.py build/boot.bin build/loader.bin $(patsubst ../../%,%,$(OUTPUT))/FXWIN.X $(patsubst ../../%,%,$(OUTPUT))/fxwin.xdf --user-entry --tree $(patsubst ../../%,%,$(OUTPUT))/tree-userland-$(FX_CANNA) $(if $(filter 1,$(FX_CANNA)),--canna-package build/optional/canna/package) $(if $(filter 1,$(REPLACE_MODIFIED_IMAGE)),--replace-modified)

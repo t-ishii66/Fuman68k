@@ -1,0 +1,4 @@
+" SPDX-License-Identifier: MIT
+" Default console settings for the selected native Vim3 port.
+set fc=0 kt=1 nobackup nowritebackup
+set helpfile=A:/BIN/VIM.HLP

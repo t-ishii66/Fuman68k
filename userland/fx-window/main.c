@@ -10,6 +10,7 @@
 #include "clipboard.h"
 #include "files_ui.h"
 #include "../../src/fep_bridge.h"
+#include "../shell-v7-script-v1/environment_copy.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -436,19 +437,21 @@ static void mailbox_init(struct dos_prcctrl *box,unsigned char *buffer)
 {memset(box,0,sizeof(*box));box->length=4;box->buf_ptr=buffer;box->your_id=65535;}
 static int daemon(void)
 {
- struct dos_psp *psp=_dos_getpdb();unsigned i;uint32_t size;void *reserve;
- char path_value[256];
+ struct dos_psp *psp=_dos_getpdb();unsigned i;void *reserve;
+ const char *home;
  unsigned reserve_bytes;
  if(!psp || !psp->env)return 1;
- size=*(const uint32_t *)psp->env;
- if(size<6 || size>sizeof(environment))return 1;
- memcpy(environment,psp->env,size);psp->env=(char *)environment;
- if(_dos_getenv("path",(const char *)environment,path_value)<0||!path_value[0]){
-  if(_dos_setenv("path",(const char *)environment,"A:\\BIN")<0){
-   _dos_print("FX-WINDOW: cannot initialize command path\r\n");return 1;
-  }
+ if(fsh_env_copy(environment,(const unsigned char *)psp->env)<0)return 1;
+ psp->env=(char *)environment;
+ (void)fsh_env_default(environment,"path","A:\\BIN");
+ (void)fsh_env_default(environment,"VIMINIT","source A:\\BIN\\FXVIM.RC");
+ if(_dos_setenv("FUMAN_FXTERM",(const char *)environment,"1")<0 ||
+    _dos_setenv("LINES",(const char *)environment,"20")<0 ||
+    _dos_setenv("COLUMNS",(const char *)environment,"60")<0){
+  _dos_print("FX-WINDOW: cannot initialize terminal environment\r\n");return 1;
  }
- ime_open_result=fxime_open(&ime,"A:\\SHARE\\IME");
+ home=fsh_env_value(environment,"CANNA_HOME");
+ ime_open_result=fxime_open(&ime,home&&*home?home:"B:\\SHARE\\IME");
  /* Initialize dictionaries first, then retain space for both the GUI screen
   * snapshot and conversion allocations before KEEPPR prevents heap growth. */
  if(!mallopt(M_TRIM_THRESHOLD,-1)){

@@ -14,7 +14,7 @@ On Ubuntu, install these packages with an administrator account:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git make build-essential python3 tar bzip2 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+sudo apt-get install -y git make build-essential python3 tar bzip2 wget ca-certificates patch libarchive-dev libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
 ```
 
 Python 3.10 or later is required. No Python packages from pip are needed.
@@ -55,19 +55,51 @@ make
 ls -l build/fuman68k.xdf
 ```
 
-If you downloaded a GitHub source archive instead, extract it and run `make`
-in the directory containing its Makefile.
+A GitHub source archive also works: extract it and run `make` next to its Makefile.
+The minimum/default result is **one bootable XDF**, `build/fuman68k.xdf`
+(1,261,568 bytes), with Fuman, SHELL and real external commands:
 
-The output is `build/fuman68k.xdf` (1,261,568 bytes), containing Fuman68k, SHELL,
-`BIN/CANNA.X`, standard Canna dictionaries and license notices. Canna acquisition,
-configuration and Japanese input are documented in the [Canna guide](canna.md).
-No emulator or firmware is needed to produce it. To boot it, mount the XDF as
-floppy drive 0 in an X68000 emulator; obtain any required firmware separately
-under its own terms. Building an image does not establish application compatibility.
+| Location | Purpose |
+| --- | --- |
+| `BIN/LS.X` | File and directory listings, including `ls BIN` |
+| `BIN/CAT.X` | Display or concatenate files |
+| `BIN/VIM.X`, `BIN/VIM.HLP` | Editing and Vim help |
+| `BIN/SHELL.X` | Script execution from any working directory |
+
+Vim 3.0/x68.7 is rebuilt with the SDK from pinned public source archives,
+automatically downloaded and checksum-verified. No separately prepared guest
+kit is needed. Its original notices and linked-runtime notices are included.
+**Canna is not included in the minimum configuration.**
+
+Mount the XDF in floppy drive 0 and boot using appropriately supplied firmware.
+No emulator or firmware is needed to build it. Try these guest commands:
+
+```text
+ls BIN
+ls -lF BIN
+cat LICENSES/FUMAN.TXT
+vim NOTES.TXT
+```
+
+In Vim, `i` enters Insert mode, Esc returns to Normal mode, and `:wq` followed by
+Enter saves and quits. Files default to Shift-JIS. Use writable disposable image
+copies. A successful build does not certify all Human68k applications.
+
+## Optional: Canna Japanese input
+
+```sh
+make WITH_CANNA=1 OUTPUT=build/canna.xdf
+```
+
+Insert `build/canna.xdf` in drive 0 (**A**) and the automatically generated
+`build/canna-ime.xdf` in drive 1 (**B**). A still contains LS, CAT and Vim, plus
+CANNA.X; B contains the dictionaries and is a data disk, not a second boot disk.
+For CONFIG.SYS, automatic resident startup and Ctrl+Space controls, see the
+[Canna guide](canna.md). This is optional; minimum editing needs only A.
 
 ## Optional: host tests
 
-The XDF build above does not require Clang. To run the included host tests:
+Clang is optional for building images. To run host tests:
 
 ```sh
 sudo apt-get install -y clang libclang-rt-dev
@@ -76,67 +108,69 @@ make test HOST_CC=clang
 
 ## Optional: package your own application
 
-From the Fuman68k source directory:
-
 ```sh
 make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
 ```
 
-The application must be an MC68000-compatible Human68k HU-format executable
-with an ASCII 8.3 filename. The generated disk contains the current Fuman kernel
-and that executable. See [license boundaries](../THIRD_PARTY.md).
-
-`make clean` removes local objects, binaries and host-test executables. It keeps
-XDFs and optional downloaded/built components. `make distclean` additionally
-removes `build/optional/`, `build/*.xdf` and their build records, including any
-guest edits in those images. Neither target removes an externally specified OUTPUT.
-`TOOL` is an optional execution prefix and defaults to empty.
-
-## Canna integration
-
-The standard disk includes Canna. Its configurations, offline builds, resident
-startup, custom trees, Vim editing disks and terms are documented in the
-[Canna guide](canna.md).
-
-## Troubleshooting
-
-- `m68k-xelf-gcc: not found`: set PATH as shown above in the same terminal.
-- `Exec format error`: check `uname -m`; this SDK requires x86_64 Linux.
-- Missing shared libraries: install the prerequisite packages above.
-
-For SDK information, see the [upstream project](https://github.com/yunkya2/elf2x68k).
-
-## Add commands, Vim or a development environment
-
-Follow [the tool-disk guide](XDF-GUIDE.md) for BIN/INCLUDE/LIB layout,
-external command placement and general startup configuration.
-A plain build does not include external LS.X, CAT.X, VIM.X, GCC or make.
-
-For concrete guest GCC/make/Vim placement, startup environment and the supplied
-HELLO.C/MAKEFILE example, follow [the development-tool recipe](DEVTOOLS.md).
-Read [the separate tool licenses](DEVTOOLS.md#licenses) before redistribution.
+The application must be an MC68000 Human68k HU executable with an ASCII 8.3 name.
+This application-only image does not automatically add the interactive tools or
+Canna. [License boundaries](../THIRD_PARTY.md) still apply.
 
 ## Build parts and preserve existing images
 
-`make parts` builds only boot.bin, loader.bin and SHELL.X without updating an XDF.
-Ordinary `make` reuses an existing XDF when its inputs and settings are unchanged,
-preserving guest edits. If inputs or settings change, an existing image that
-has not been guest-modified is regenerated. All configurations share the default
-`build/fuman68k.xdf` output: for example, `make WITH_CANNA=0` without `OUTPUT=`
-can replace an unmodified standard image with the no-Canna configuration. Use
-different OUTPUT names to keep variants. When inputs changed and the existing image was also
-modified in the guest, replacement is refused. Choose another `OUTPUT`, or back
-up your edits before explicitly rebuilding with `REPLACE_MODIFIED_IMAGE=1`.
-Direct execution of `tools/mkxdf128.py` is an explicit image-generation operation
-and replaces an existing output.
+`make parts` builds boot.bin, loader.bin and SHELL.X without creating a disk.
+`make base-tools-package` builds LS/CAT; `make vim-package` builds Vim.
+Normal `make` preserves existing image bytes, including guest edits, when inputs
+are unchanged. When inputs change, pristine generated images can be rebuilt;
+modified images are rejected before replacement. Canna pairs preflight both A
+and B before installing either candidate. Back up your edits and use a fresh
+`OUTPUT`, or explicitly request `REPLACE_MODIFIED_IMAGE=1`.
 
-Generated images automatically include Fuman's MIT notice and the selected SDK's
-basic notices. Check the terms of additional applications and libraries and add
-their required documents to the input tree separately.
+Different options still use the same default output name. Keep separate
+configurations with separate OUTPUT paths. Direct `tools/mkxdf128.py` execution
+is a lower-level explicit replacement operation.
+
+`make clean` removes kernel/SHELL objects and executables while retaining XDFs
+and component caches. `make distclean` also removes `build/optional` and
+`build/*.xdf` with their input records, including guest edits. XDFs in deeper
+subdirectories and outside `build/` remain. `TOOL` is an optional execution prefix; it is empty for a native build.
 
 ## Custom trees
 
-`make image WITH_CANNA=0 TREE=build/my-root OUTPUT=build/custom.xdf` builds
-components and packages that tree plus basic notices. Identical files are
-deduplicated; conflicting contents are rejected. For Canna configuration and
-startup files, see the [Canna guide](canna.md#custom-tree).
+Use fresh staging directories. For example:
+
+```sh
+mkdir -p build/my-root/WORK build/my-root/TMP
+printf 'Example text\r\n' > build/my-root/WORK/HELLO.TXT
+make image TREE=build/my-root OUTPUT=build/custom.xdf
+```
+
+This adds files **alongside** the mandatory LS/CAT/Vim package, rather than
+replacing the minimum tools. Use ASCII 8.3 names for staged files/directories.
+Conflicting contents, reserved names, missing notices and capacity errors stop
+the build. Required Fuman, Vim and SDK notices are included automatically.
+See the [XDF guide](XDF-GUIDE.md) for additional programs and startup scripts.
+GCC and guest make are separate: see the [C development reference](DEVTOOLS.md)
+for its availability and capacity limits. The Ubuntu cross compiler is not a
+guest executable.
+
+## Offline Vim inputs
+
+Obtain the exact archives recorded by `tools/optional/vim.py`, then use:
+
+```sh
+make VIM_ARCHIVE=/absolute/path/vim-3.0.tar.gz VIM_PORT_ARCHIVE=/absolute/path/vim3x687.lzh
+```
+
+Hashes are checked before extraction. Corresponding prepared sources and build
+metadata are retained beside the package under `build/optional/vim/`.
+Original Vim notices govern Vim; Fuman's MIT license does not replace them.
+
+## Troubleshooting
+
+- Compiler missing: set the SDK PATH in the same terminal.
+- Exec format error: the supported SDK requires x86_64 Linux.
+- Missing shared libraries: install all prerequisites, including libarchive.
+- Network failure: use the pinned offline archives; do not substitute unknown versions.
+
+See the [SDK project](https://github.com/yunkya2/elf2x68k) for SDK information.

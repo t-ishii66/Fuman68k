@@ -18,23 +18,28 @@ make -C userland/fx-window image
 
 Boot `build/fx-window/fxwin.xdf`. This includes `/FXWIN.X` (launcher),
 `/BIN/FXSRV.X` (resident desktop), `/BIN/SHELL.X`, `/BIN/VIMFX.SH`,
-`/BIN/FXVIM.RC`, licenses and `CONFIG.SYS` with `PROCESS=8 2 10`.
+`/BIN/LS.X`, `/BIN/CAT.X`, `/BIN/VIM.X`, Vim help/configuration, licenses and
+`CONFIG.SYS` with `PROCESS=8 2 10`. The default is one bootable A disk without Canna.
+The build automatically obtains and rebuilds the selected Vim port from pinned
+public sources; a separate Vim disk is not required.
 The launcher currently expects drive A. It manages applications and sessions;
 Fuman supplies task scheduling, EXEC lifecycle and supported console routing.
 
 To build the optional local Canna engine and dictionaries instead:
 
 ```sh
-python3 -B tools/optional/canna.py ensure --host-cc cc
 make -C userland/fx-window FX_CANNA=1 OUTPUT=../../build/fx-window-canna image
 ```
 
-Boot `build/fx-window-canna/fxwin.xdf`. This variant does not need a separate
-`CANNA.X --install` service. See [Canna setup and licenses](canna.md).
-The ASCII configuration targets 2 MiB; use at least 4 MiB for Canna and Vim.
-GCC, Vim and other external applications are supplied separately.
-The Canna desktop image is full (no free data clusters in the selected build);
-keep working files and larger applications on a separate writable B disk.
+Insert `build/fx-window-canna/fxwin.xdf` in A and the automatically generated
+`build/fx-window-canna/fxwin-ime.xdf` in B, then boot A. The A disk contains the
+minimum tools and Canna engine; B contains the dictionaries and their notices.
+Keep B inserted while Japanese input is in use. This variant does not need a
+separate `CANNA.X --install` service. See [Canna setup and licenses](canna.md).
+The ASCII desktop targets 2 MiB; use at least 4 MiB for Canna and Vim.
+Guest GCC and make are additional tools; see [development tools](DEVTOOLS.md).
+Both generated disks retain writable space, but larger applications and compiler
+output may require additional storage.
 
 ## Windows and terminals
 
@@ -104,22 +109,22 @@ Rename errors, including unsupported cross-drive moves, are reported. Closing
 Files cancels its pending copy and closes handles. Directory copying, recursive
 operations, deletion, drag-and-drop and cross-drive moves are not implemented.
 
-## Optional Vim and Japanese input
+<a id="optional-vim-and-japanese-input"></a>
 
-The selected native **Vim 3.0 x68.7** (277,386-byte `VIM.X`) can use the supplied
-adapter. Supply its matching binary, sources/patches and notices separately as
-described in the [development-tool guide](DEVTOOLS.md); the full reference kit
-is not currently reproducible from this repository alone. Put Vim under
-`B:\BIN` on a separate licensed B image, then run:
+## Vim and optional Japanese input
+
+The default image includes the selected **Vim 3.0 x68.7** port and its matching
+help and settings. In either terminal, run:
 
 ```text
-SHELL A:/BIN/VIMFX.SH B:\HELLO.TXT
+vim A:\HELLO.TXT
 ```
 
-The wrapper selects 60×20 cells and `vim -d -n -T builtin_x68k`. Here `-d` means
-DOS output, essential for routing into the terminal. Settings select Shift-JIS,
-matching arrow sequences and `fc=0` to disable Vim's legacy FEP interface.
-Use `i` to insert, Esc for Normal mode, and `:wq` to save and quit.
+The integrated entry selects FX's 60×20 cells, DOS output routing and matching
+arrow sequences automatically. It selects Shift-JIS and disables Vim's legacy
+FEP interface. No wrapper command or separate Vim disk is needed. An existing
+`VIMINIT` setting overrides the default configuration. Use `i` to insert, Esc for
+Normal mode, and `:wq` to save and quit.
 
 In a Canna desktop, Ctrl+Space toggles Japanese input for the focused terminal.
 Type romaji, Space to convert/cycle, Enter to commit; another Enter submits.

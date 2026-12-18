@@ -18,12 +18,14 @@ def _name(name):
     return (parts[0].ljust(8) + (parts[1] if len(parts) == 2 else '').ljust(3)).encode('ascii')
 
 
-def add_tree(image: bytes, folder: Path) -> tuple[bytes, dict]:
+def add_tree(image: bytes, folder: Path, *, data_disk: bool = False) -> tuple[bytes, dict]:
     """Return new image and capacity statistics; failures never change input.
 
     Duplicate names, including existing directories, are rejected. Statistics
     describe allocated data-cluster bytes (not boot/FAT/root overhead).
     """
+    if type(data_disk) is not bool:
+        raise ValueError('data_disk must be boolean')
     if not isinstance(image, bytes) or len(image) < 512:
         raise ValueError('expected immutable FAT12 image bytes')
     sector = int.from_bytes(image[11:13], 'little')
@@ -84,7 +86,10 @@ def add_tree(image: bytes, folder: Path) -> tuple[bytes, dict]:
     names=validate(existing)
     # A tree insertion must never relocate or change the reserved loader slot.
     kernel=[e for _,e in existing if e[:11]==b'FUMAN   SYS']
-    if len(kernel)!=1 or struct.unpack_from('<I',kernel[0],28)[0]!=KERNEL_SECTORS*1024 or chain(struct.unpack_from('<H',kernel[0],26)[0])!=list(range(2,2+KERNEL_SECTORS)):
+    if data_disk:
+        if image[:2]!=b'\0\0' or image[2:10]!=b'FUMANDAT' or kernel:
+            raise ValueError('expected original non-bootable FUMANDAT data disk')
+    elif len(kernel)!=1 or struct.unpack_from('<I',kernel[0],28)[0]!=KERNEL_SECTORS*1024 or chain(struct.unpack_from('<H',kernel[0],26)[0])!=list(range(2,2+KERNEL_SECTORS)):
         raise ValueError(f'expected fixed {KERNEL_SECTORS}-sector FUMAN.SYS chain')
     free=[c for c in range(2,count+2) if get(c)==0]
     limit=len(free)*clusterbytes;needed=0;filecount=0;dircount=0
