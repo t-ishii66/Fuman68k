@@ -1,7 +1,7 @@
 /* Original bare-metal kernel layout, paired with layout.h/layout.inc. */
 ENTRY(_start)
 KERNEL_BASE = 0x4000;
-KERNEL_LOAD_LIMIT = 0x24000;
+KERNEL_LOAD_LIMIT = 0x26000;
 KERNEL_LIMIT = 0x3c000;
 PHDRS {
     text PT_LOAD FLAGS(5);

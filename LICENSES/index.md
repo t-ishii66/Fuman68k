@@ -18,5 +18,11 @@ The original SDK notices retained in this repository are:
 - [GCC GPLv3](GCC-13.4.0-COPYING3.txt)
 - [GCC Runtime Library Exception 3.1](GCC-13.4.0-COPYING.RUNTIME.txt)
 
-Fuman's original code uses [MIT](../LICENSE). Original legal texts are retained
+The standard Vim build additionally retains its downloaded original notices as
+`UGANDA.TXT`, `VIMREAD.TXT`, `VIMPORT.TXT` and `VIMDIFF.TXT` in the generated
+package's `LICENSES` directory. These source-archive notices are generated at
+build time, not copied into this index. Its corresponding complete source bundle
+and rebuild instructions are described in [guest tools](../docs/DEVTOOLS.md#inputs).
+
+Fuman's original code, including LS/CAT and Vim integration adapters, uses [MIT](../LICENSE). Original legal texts are retained
 in their original languages; these navigation pages do not replace them.

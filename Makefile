@@ -23,7 +23,7 @@ KERNEL_LD = m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -nostdlib
 OBJCOPY := m68k-xelf-objcopy
 
 OUTPUT ?= build/fuman68k.xdf
-.PHONY: all image parts canna-package clean distclean test test-shell test-tools
+.PHONY: all image parts canna-package base-tools-package vim-package clean distclean test test-shell test-tools
 .DEFAULT_GOAL := all
 all: $(OUTPUT)
 image: $(OUTPUT)
@@ -31,6 +31,8 @@ image: $(OUTPUT)
 # Component-only targets never create or replace an XDF.
 parts: build/boot.bin build/loader.bin build/SHELL.X
 canna-package: build/optional/canna/package/MANIFEST.TXT
+base-tools-package: build/base-tools/package/MANIFEST.TXT
+vim-package: build/optional/vim/package/MANIFEST.TXT
 
 # Build the standalone shell from source with the existing Human-target SDK.
 PROGRAM ?= build/SHELL.X
@@ -50,19 +52,37 @@ WRITEBACK_COMPILE += && m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACIT
 SHELL_DIR ?= userland/shell-v7-script-v1
 SHELL_SOURCES := $(SHELL_DIR)/shell.c $(wildcard $(SHELL_DIR)/*.h)
 
-# The normal interactive disk includes Canna; application-only images can opt in.
+# A normal interactive disk always has real external minimum commands.
+# Canna is opt-in and adds a dictionary data disk for drive B.
 WITH_FEP ?= 0
 ifneq ($(filter $(WITH_FEP),0 1),$(WITH_FEP))
 $(error WITH_FEP must be 0 or 1)
 endif
-WITH_CANNA ?= $(if $(filter 1,$(WITH_FEP)),1,$(if $(filter build/SHELL.X,$(PROGRAM)),1,0))
+WITH_CANNA ?= $(if $(filter 1,$(WITH_FEP)),1,0)
 TREE ?=
 CANNA_ARCHIVE ?=
 CANNA_HOST_CC ?= cc
+VIM_ARCHIVE ?=
+VIM_PORT_ARCHIVE ?=
 CANNA_PACKAGE := build/optional/canna/package/MANIFEST.TXT
+BASE_PACKAGE := build/base-tools/package/MANIFEST.TXT
+VIM_PACKAGE := build/optional/vim/package/MANIFEST.TXT
+STANDARD_USERLAND := $(if $(filter build/SHELL.X,$(PROGRAM)),1,0)
+IMAGE_TREE :=
+IMAGE_EXTRAS :=
+ifeq ($(STANDARD_USERLAND),1)
+IMAGE_PACKAGER := tools/userland_image.py
+IMAGE_EXTRAS += $(BASE_PACKAGE) $(VIM_PACKAGE)
+else
+IMAGE_PACKAGER := tools/image_target.py
+endif
 ifeq ($(WITH_CANNA),1)
-IMAGE_EXTRAS := $(CANNA_PACKAGE)
-IMAGE_TREE := --tree build/optional/canna/package
+IMAGE_EXTRAS += $(CANNA_PACKAGE)
+ifeq ($(STANDARD_USERLAND),1)
+IMAGE_TREE += --canna-package build/optional/canna/package
+else
+IMAGE_TREE += --tree build/optional/canna/package
+endif
 else ifneq ($(WITH_CANNA),0)
 $(error WITH_CANNA must be 0 or 1)
 endif
@@ -79,17 +99,25 @@ ifneq ($(strip $(TREE)),)
 IMAGE_TREE += --tree "$(TREE)"
 endif
 
-.PHONY: FORCE_CANNA_PACKAGE FORCE_IMAGE
+.PHONY: FORCE_CANNA_PACKAGE FORCE_BASE_PACKAGE FORCE_VIM_PACKAGE FORCE_IMAGE
 FORCE_CANNA_PACKAGE:
+FORCE_BASE_PACKAGE:
+FORCE_VIM_PACKAGE:
 FORCE_IMAGE:
 
 $(CANNA_PACKAGE): FORCE_CANNA_PACKAGE $(wildcard userland/canna/*) tools/optional/canna.py tools/optional/canna_dictionary.py $(wildcard LICENSES/*.txt) LICENSE Makefile
 	$(TOOL) python3 -B tools/optional/canna.py ensure --host-cc "$(CANNA_HOST_CC)" $(if $(CANNA_ARCHIVE),--archive "$(CANNA_ARCHIVE)")
 
+$(BASE_PACKAGE): FORCE_BASE_PACKAGE $(wildcard userland/base-tools/*) LICENSE Makefile
+	$(TOOL) $(MAKE) -C userland/base-tools OUTPUT=../../build/base-tools package
+
+$(VIM_PACKAGE): FORCE_VIM_PACKAGE tools/optional/vim.py $(wildcard userland/vim/*) $(wildcard LICENSES/*.txt) Makefile
+	$(TOOL) python3 -B tools/optional/vim.py ensure $(if $(VIM_ARCHIVE),--archive "$(VIM_ARCHIVE)") $(if $(VIM_PORT_ARCHIVE),--port-archive "$(VIM_PORT_ARCHIVE)")
+
 REPLACE_MODIFIED_IMAGE ?= 0
 
-$(OUTPUT): build/boot.bin build/loader.bin $(PROGRAM) tools/mkxdf128.py tools/image_target.py tools/fatjournal.py tools/fattree.py LICENSE $(wildcard LICENSES/*.txt) $(IMAGE_EXTRAS) Makefile FORCE_IMAGE
-	python3 -B tools/image_target.py build/boot.bin build/loader.bin $(PROGRAM) $@ $(ROOT_ENTRY_FLAGS) $(IMAGE_TREE) $(if $(filter 1,$(REPLACE_MODIFIED_IMAGE)),--replace-modified)
+$(OUTPUT): build/boot.bin build/loader.bin $(PROGRAM) tools/mkxdf128.py tools/image_target.py tools/userland_image.py tools/data_image.py tools/fatjournal.py tools/fattree.py LICENSE $(wildcard LICENSES/*.txt) $(IMAGE_EXTRAS) Makefile FORCE_IMAGE
+	python3 -B $(IMAGE_PACKAGER) build/boot.bin build/loader.bin $(PROGRAM) "$@" $(ROOT_ENTRY_FLAGS) $(IMAGE_TREE) $(if $(filter 1,$(REPLACE_MODIFIED_IMAGE)),--replace-modified)
 
 build/SHELL.X: $(SHELL_SOURCES) Makefile
 	mkdir -p build
@@ -254,7 +282,7 @@ build/fat-journal.o: src/fat_journal.c Makefile $(wildcard src/*.h)
 
 HOST_CC ?= clang
 HOST_TEST_FLAGS ?= -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined
-SHELL_TESTS := parse standard_io environment shell ls echo script
+SHELL_TESTS := parse standard_io environment shell echo script
 
 test: test-shell test-tools
 
@@ -267,6 +295,7 @@ test-shell:
 
 test-tools: test-path
 	python3 -B tests/test_public_build.py
+	python3 -B tests/test_userland_image.py
 	python3 -B tests/test_fattree.py
 	python3 -B tests/test_canna_optional.py
 
@@ -423,3 +452,32 @@ test-canna-service-start:
 	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_canna_service_start.c -o build/tests/test_canna_service_start
 	./build/tests/test_canna_service_start
 test: test-canna-service-start
+# Terminal routing metadata; cell buffers remain in the FX-WINDOW process.
+WRITEBACK_OBJECTS += build/terminal-bridge.o
+build/loader.bin: build/terminal-bridge.o
+build/terminal-bridge.o: src/terminal_bridge.c $(wildcard src/*.h) Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+
+.PHONY: test-fx
+test: test-fx
+test-fx:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc tests/test_terminal_bridge.c src/terminal_bridge.c -o build/tests/test_terminal_bridge
+	./build/tests/test_terminal_bridge
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_file_sessions.c -o build/tests/test_file_sessions
+	./build/tests/test_file_sessions
+	$(MAKE) -C userland/fx-window test HOST_CC="$(HOST_CC)"
+
+.PHONY: test-base-tools
+test: test-base-tools
+test-base-tools:
+	$(MAKE) -C userland/base-tools OUTPUT=../../build/base-tools test HOST_CC="$(HOST_CC)"
+
+.PHONY: test-vim-entry
+test: test-vim-entry
+test-vim-entry:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Dmain=fuman_vim_entry -c userland/vim/entry.c -o build/tests/vim-entry.o
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_vim_entry.c build/tests/vim-entry.o -o build/tests/test_vim_entry
+	./build/tests/test_vim_entry

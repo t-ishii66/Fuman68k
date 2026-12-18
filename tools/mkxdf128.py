@@ -9,7 +9,7 @@ from fatjournal import NAME as JOURNAL_NAME, record as journal_record
 SECTOR = 1024
 DISK_SIZE = 77 * 2 * 8 * SECTOR
 RESERVED = 1
-KERNEL_SECTORS = 128
+KERNEL_SECTORS = 136
 KERNEL_NAME = b"FUMAN   SYS"
 FATS = 2
 FAT_SECTORS = 2
@@ -31,7 +31,7 @@ def notice_sources() -> dict[str, Path]:
     }
 
 
-def add_noticed_tree(image: bytes, tree: Path | None):
+def add_noticed_tree(image: bytes, tree: Path | None, *, data_disk: bool = False):
     from fattree import add_tree
     with tempfile.TemporaryDirectory(prefix='fuman-notices-') as temporary:
         merged = Path(temporary) / 'tree'
@@ -56,7 +56,7 @@ def add_noticed_tree(image: bytes, tree: Path | None):
                     raise ValueError('conflicting required license notice: ' + name)
             else:
                 shutil.copyfile(source, notices / name)
-        return add_tree(image, merged)
+        return add_tree(image, merged, data_disk=data_disk)
 
 
 def fat_set(fat: bytearray, cluster: int, value: int) -> None:

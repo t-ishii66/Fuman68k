@@ -2,7 +2,9 @@
 
 [日本語](shell.ja.md)
 
-The default disk includes SHELL.X. Run a script with `SHELL DEMO.SH [args]`,
+The default interactive disk includes SHELL.X and the external LS.X, CAT.X and
+VIM.X in `A:\BIN`. SHELL defaults an absent `path` environment variable to
+`A:\BIN`, preserving an existing value. Run a script with `SHELL DEMO.SH [args]`,
 or a single command with `SHELL -c "echo sub"` (also `/c`). The command must be a single argument:
 quote the complete command string when it contains spaces, for example
 `SHELL -c "ls -l"`. `SHELL -c echo sub` is rejected with usage status 2.
@@ -30,12 +32,16 @@ Single-command (`-c` / `/c`) and explicit-script invocations do not run AUTOEXEC
 The former `FUMAN.RC` startup file is no longer read. This is not Human68k
 AUTOEXEC.BAT syntax; CONFIG.SYS driver configuration is separate.
 
-To include only the startup file in a new disk (without Canna or extra tools),
-first run `make parts` (components only; it does not rebuild an image), then use:
+To add your startup file to the standard interactive disk, prepare an extra tree:
 
 ```sh
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/with-startup.xdf --user-entry --file /path/to/AUTOEXEC.SH
+mkdir -p build/startup-root
+cp /path/to/AUTOEXEC.SH build/startup-root/AUTOEXEC.SH
+make TREE=build/startup-root OUTPUT=build/with-startup.xdf
 ```
+
+This retains the minimum external commands and Vim, without Canna by default.
+See the [Canna guide](canna.md) for the optional program/dictionary disk pair.
 
 ## Environment inspection
 
@@ -163,11 +169,31 @@ and its descriptor closed before commands run, leaving fd0 available for child
 stdin. Redirection is not supported. Standard descriptors are saved and restored
 around external execution.
 
-Current-directory `ls` accepts `-l`, `-F`, `-l -F` and `-lF` in the shell.
-`-l` shows DOS directory/read/write attributes, byte size and modification date/time;
-it does not invent Unix owners or permissions. `-F` appends `/` to directories
-and `*` to `.X`/`.R` executable names. Bare `ls` retains its directory `/` suffix.
-Other options and path operands require an external `LS.X` on the command path.
+`ls`, including bare `ls`, always executes the external `A:\BIN\LS.X` through
+normal program lookup; there is no built-in listing command. `ls BIN` and
+`ls -lF BIN` list that directory. The supplied original LS.X accepts multiple
+file/directory operands and DOS wildcard patterns. Options precede operands:
+
+| Option | Meaning |
+| --- | --- |
+| `-a` / `-A` | Include hidden/system/dot names, with / without `.` and `..` |
+| `-l` | DOS directory/read/write attributes, size and modification date/time |
+| `-F` | Append `/` to directories and `*` to `.X`/`.R` executables |
+| `-d` | List directory operands themselves |
+| `-r` | Reverse sorting |
+| `-R` | Recurse into subdirectories |
+| `-h` | Rounded K/M/G sizes with `-l` |
+| `-t` / `-S` | Sort newest first / largest first; the last of these wins |
+| `-1` | One entry per line, already the default |
+| `--` / `--help` | End options / show usage |
+
+Short options can be combined, as in `-lF`. Default sorting is by name,
+case-insensitive for ASCII; default listing omits hidden/system/dot entries.
+Long format does not invent Unix owners or permissions. Paths are limited to
+255 bytes, collections to 8192 entries and recursion to 16 levels.
+CAT.X accepts `cat [-n] [--] [FILE ...]`; no file or `-` reads standard input.
+Use `vim FILE` for the bundled editor. These tools use their own arguments;
+SHELL forwards them in interactive, `-c` and script modes.
 
 For adding BIN tools and general startup files, see [tool-disk recipes](XDF-GUIDE.md).
 Japanese input and its configuration are covered in the [Canna guide](canna.md).
@@ -209,3 +235,25 @@ Monitor command words are case-insensitive; environment variable names used by
 shell-style quoting, variable expansion or script syntax. `SET` operates on the
 monitor's environment for subsequent root-program launches, separately from a
 running SHELL process's copied environment.
+
+## File-management commands
+
+The minimum disk also includes external `cp`, `mv`, `rm`, `mkdir` and `rmdir`.
+
+```text
+mkdir WORK
+cp BIN/VIM.RC WORK/CONFIG.RC
+mv WORK/CONFIG.RC WORK/SAVED.RC
+rm WORK/SAVED.RC
+rmdir WORK
+```
+
+`cp SOURCE DESTINATION` copies one regular file; `mv SOURCE DESTINATION` renames
+one file or directory on the same drive. Give an explicit destination name,
+not an existing directory. Existing destinations are never overwritten. A copy
+failure attempts to remove the incomplete new file and reports cleanup errors.
+Cross-drive moves, recursive copying and timestamp preservation are unsupported.
+`rm`, `mkdir` and `rmdir` accept multiple paths; `rm` deletes files only and
+`rmdir` removes empty directories only. Wildcards and recursive deletion are not
+supported. `--help` shows usage; `--` allows a path beginning with `-`.
+All commands report errors in English and return a nonzero status on failure.

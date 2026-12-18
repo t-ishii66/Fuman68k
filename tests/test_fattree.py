@@ -45,7 +45,7 @@ class TreeTests(unittest.TestCase):
         for i in range(40):(d/('F%03d.TXT'%i)).write_bytes(b'')
         out,stats=add_tree(self.image,self.tree);self.assertEqual(stats['addedfiles'],41)
         b,r,s,root,data,n=self.geometry(out);old=self.listing(self.image);new=self.listing(out)
-        self.assertEqual(out[:b],self.image[:b]);self.assertEqual(out[data:data+129*b],self.image[data:data+129*b])
+        self.assertEqual(out[:b],self.image[:b]);self.assertEqual(out[data:data+137*b],self.image[data:data+137*b])
         for name,e in old.items():self.assertEqual(new[name],e)
         self.assertEqual(out[r*b:(r+s)*b],out[(r+s)*b:(r+2*s)*b])
         first=struct.unpack_from('<H',new[b'BIN        '],26)[0];self.assertEqual(len(self.chain(out,first)),2)
@@ -80,6 +80,12 @@ class TreeTests(unittest.TestCase):
         with self.assertRaises(ValueError):add_tree(self.image,self.tree)
         (self.tree/'FIFO').unlink();raw=bytearray(self.image);raw[3072]^=1
         with self.assertRaisesRegex(ValueError,'mirrors'):add_tree(bytes(raw),self.tree)
+    def test_reject_previous_kernel_slot_size(self):
+        raw=bytearray(self.image);_,_,_,root,_,_=self.geometry(raw)
+        struct.pack_into('<I',raw,root+28,128*1024)
+        with self.assertRaisesRegex(ValueError,'fixed 136-sector'):
+            add_tree(bytes(raw),self.tree)
+
     def test_empty_tree_byte_exact(self):
         out,stats=add_tree(self.image,self.tree);self.assertEqual(out,self.image);self.assertEqual(stats['addedfiles'],0)
 

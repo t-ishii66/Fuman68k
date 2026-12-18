@@ -2,11 +2,12 @@
 
 [日本語](THIRD_PARTY.ja.md)
 
-The original OS, standalone SHELL, disk packager and tests in this repository
+The original OS, standalone SHELL, LS/CAT and file-management commands, Vim integration adapters, FX-WINDOW, disk packager and tests in this repository
 are licensed under MIT. MIT does not replace another author's license.
 
-The kernel uses `-nostdlib` and its own linker specifications. The normal SHELL
-build uses the external elf2x68k SDK's startup code, DOS/IOCS wrappers, Newlib
+The kernel uses `-nostdlib` and its own linker specifications. The normal SHELL, base commands and rebuilt Vim
+builds and the optional FX-WINDOW launcher/server use the external elf2x68k
+SDK's startup code, DOS/IOCS wrappers, Newlib
 and compiler support. The original notices are retained in LICENSES/:
 
 | Component | Tested version | Notices |
@@ -19,9 +20,17 @@ and compiler support. The original notices are retained in LICENSES/:
 
 Canna's engine, dictionaries, integration changes, original notices and
 redistribution guidance are covered in the [Canna guide](docs/canna.md#licenses).
-Separately supplied guest GCC/make/Vim and supporting tools are covered in the
+The standard source-rebuilt Vim 3.0/x68.7 editor and the separately supplied
+guest GCC/make reference tools are covered in the
 [development-tool guide](docs/DEVTOOLS.md#licenses). They are not relicensed by
 Fuman's MIT license.
+
+The Vim builder downloads checksum-pinned public source archives and retains the
+original `uganda.txt` public-domain statement, author/porter documents and SDK
+notices in the generated package. Its complete prepared source bundle, original
+port differences and offline rebuild instructions are generated alongside it;
+see [development tools](docs/DEVTOOLS.md#inputs). Original Vim terms do not cover
+the separately linked SDK runtime.
 
 ## SDK and generated images
 
@@ -37,7 +46,7 @@ together with all applicable notices.
 The GCC runtime exception is subject to its own conditions; it is not a license
 for unrelated legacy compilers or applications.
 
-GCC/make/Vim/MicroPython application packages, HAS/HLK, PD library collections,
+Guest GCC/make/MicroPython application packages, HAS/HLK, PD library collections,
 SX-WINDOW, Human68k, COMMAND/ED, ROM/SRAM and emulator configurations are not
 included in this release. They retain their respective terms when separately used.
 A game merely packaged as a separate executable with Fuman is not re-licensed

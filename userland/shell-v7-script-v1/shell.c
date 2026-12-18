@@ -8,7 +8,6 @@
 #include "standard_io.h"
 #include "environment_copy.h"
 #include "invocation.h"
-#include "ls_builtin.h"
 #include "echo_builtin.h"
 #include "script.h"
 #include "test_builtin.h"
@@ -18,6 +17,21 @@ static struct dos_inpptr input;
 static struct fsh_request request;
 static char filename[FSH_BUFFER_BYTES],value[FSH_BUFFER_BYTES],directory[128];
 static unsigned char command[FSH_BUFFER_BYTES],environment[FSH_ENV_BYTES] __attribute__((aligned(4)));
+static void path_slashes(char *text)
+{for(;*text;++text)if(*text=='/')*text='\\';}
+static int set_environment(const char *name,const char *setting)
+{
+ unsigned i;const char key[]="path";
+ for(i=0;i<4;++i){unsigned c=(unsigned char)name[i];
+  if(c>='A'&&c<='Z')c+='a'-'A';
+  if(c!=(unsigned)key[i])break;
+ }
+ if(i==4&&!name[4]){
+  if(strlen(setting)>=sizeof value)return -13;
+  strcpy(value,setting);path_slashes(value);setting=value;
+ }
+ return _dos_setenv(name,(const char *)environment,setting);
+}
 static void print_result(const char *label,int result)
 {
  static const char digits[]="0123456789ABCDEF";char hex[9];
@@ -37,7 +51,7 @@ static int print_directory(void)
 static int path_command(const char *argument)
 {
  int status;
- if(*argument)status=_dos_setenv("path",(const char *)environment,argument);
+ if(*argument)status=set_environment("path",argument);
  else {status=_dos_getenv("path",(const char *)environment,value);
   if(status>=0){_dos_print(value);_dos_print("\r\n");}
   else if(status==-1){_dos_print("path is not set\r\n");return 0;}}
@@ -72,12 +86,14 @@ static int execute(const char *line,int quiet,int *fatal)
  unsigned i;int status,io_status;struct fsh_standard_io saved;
  for(i=0;i<FSH_BUFFER_BYTES;++i){filename[i]=0;command[i]=0;}
  for(i=0;line[i];++i)filename[i]=line[i];
+ /* EXEC2 preserves Human68k's '/' option delimiter. Translate only the
+  * executable pathname here; arguments such as sed expressions stay intact. */
+ for(i=0;filename[i]==' '||filename[i]=='\t';++i){}
+ for(;filename[i]&&filename[i]!=' '&&filename[i]!='\t';++i)
+  if(filename[i]=='/')filename[i]='\\';
  status=_dos_exec2(2,filename,(const char *)command,(const char *)environment);
  if(status<0){
-  const char *name=line;while(fsh_space((unsigned char)*name))++name;
   print_result("SHELL: lookup error ",status);
-  if(fsh_word(name,(unsigned)strcspn(name," \t"),"ls"))
-   _dos_print("ls: this form requires an external LS.X on PATH; builtin supports ls [-lF] in the current directory\r\n");
   return 127;
  }
  io_status=fsh_standard_save(&saved,_dos_dup,_dos_close);
@@ -87,7 +103,7 @@ static int execute(const char *line,int quiet,int *fatal)
  if(io_status<0){print_result("SHELL: restore standard IO error ",io_status);*fatal=1;return 127;}
  if(status<0){print_result("SHELL: exec error ",status);return 126;}
  if((unsigned)status>65535U){print_result("SHELL: abnormal exit ",status);return 126;}
- if(!quiet)print_result("SHELL: status ",status);
+ if(!quiet && status)print_result("SHELL: status ",status);
  return status;
 }
 static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
@@ -96,7 +112,7 @@ static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
  switch(kind){
  case FSH_EMPTY:return 0;
  case FSH_EXIT:*leave=1;return 0;
- case FSH_HELP:_dos_print("help  exit  ls  pwd  test/[  export (scripts only)  : (scripts only)  SHELL script [args]  echo [-n] [words]  cd [path]  path [dirs]  set [name[=value]]  B:  program [args]\r\n");return 0;
+ case FSH_HELP:_dos_print("help  exit  pwd  test/[  export (scripts only)  : (scripts only)  SHELL script [args]  echo [-n] [words]  cd [path]  path [dirs]  set [name[=value]]  B:  program [args]\r\n");return 0;
  case FSH_DRIVE:status=_dos_chgdrv((int)request.drive);if(status<0){print_result("SHELL: drive error ",status);return 1;}return 0;
  case FSH_ECHO:return fsh_echo_run(request.text);
  case FSH_PWD:if(request.text[0]){_dos_print("Usage: pwd\r\n");return 2;}return print_directory();
@@ -105,10 +121,8 @@ static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
  case FSH_SET:
   if(!strchr(request.text,'='))return set_inspect(request.text);
   if(fsh_assignment(request.text,&name,&setting)){_dos_print("Usage: set [name[=value]]\r\n");return 2;}
-  status=_dos_setenv(name,(const char *)environment,setting);if(status<0){print_result("SHELL: set error ",status);return 1;}return 0;
+  status=set_environment(name,setting);if(status<0){print_result("SHELL: set error ",status);return 1;}return 0;
  case FSH_EXTERNAL:
-  status=fsh_ls_options(request.text);
-  if(status>=0)return fsh_list_directory_options(status);
   if(fsh_word(request.text,(unsigned)(strcspn(request.text," \t")),"test")||
      fsh_word(request.text,(unsigned)(strcspn(request.text," \t")),"[")){
    status=fsh_test_line(request.text);if(status==2)_dos_print("test: invalid or unsupported expression\r\n");return status;
@@ -123,7 +137,7 @@ static char script_data[16385],script_command[FSH_LINE_BYTES+1],script_env[FSH_E
 static const char *script_get(const char *name,void *ctx)
 {(void)ctx;return _dos_getenv(name,(const char *)environment,script_env)<0?"":script_env;}
 static int script_set(const char *name,const char *setting,void *ctx)
-{(void)ctx;return _dos_setenv(name,(const char *)environment,setting);}
+{(void)ctx;return set_environment(name,setting);}
 static int script_assignment(char *word)
 {
  char *p=word;unsigned n=0;int result;while(p[n]&&p[n]!='='){if(!ss_ident(p[n],n==0))return -1;++n;}
@@ -164,7 +178,9 @@ static int script_command_run(struct ss_words *w,void *ctx)
 static int load_script(int argc,char **argv,int missing_ok)
 {
  int fd,got,result=0;unsigned used=0,i;char beyond,line[12];struct ss_engine *e=&script_engine;
- fd=_dos_open(argv[0],0);if(fd==-2&&missing_ok)return 0;if(fd<0){print_result("SHELL: script open error ",fd);return 127;}
+ if(strlen(argv[0])>=sizeof filename){_dos_print("SHELL: script path too long\r\n");return 127;}
+ strcpy(filename,argv[0]);path_slashes(filename);
+ fd=_dos_open(filename,0);if(fd==-2&&missing_ok)return 0;if(fd<0){print_result("SHELL: script open error ",fd);return 127;}
  while(used<16384){got=_dos_read(fd,script_data+used,(int)(16384-used));if(got<0){result=127;break;}if(!got)break;used+=(unsigned)got;}
  if(!result&&used==16384){got=_dos_read(fd,&beyond,1);if(got!=0)result=127;}
  if(_dos_close(fd)<0)result=127;
@@ -183,6 +199,7 @@ int main(int argc,char **argv)
  if(mode<0){_dos_print("Usage: SHELL [-c|/c command] | SHELL script [args]\r\n");return 2;}
  psp=_dos_getpdb();if(!psp){_dos_print("SHELL: process unavailable\r\n");return 127;}
  if(fsh_env_copy(environment,(const unsigned char *)psp->env)<0){_dos_print("SHELL: invalid/oversized environment\r\n");return 127;}
+ (void)fsh_env_default(environment,"path","A:\\BIN");
  psp->env=(char *)environment;
  if(mode==2)return load_script(argc-1,argv+1,0);
  if(mode)return dispatch(single,1,&leave,&fatal);

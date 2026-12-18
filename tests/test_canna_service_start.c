@@ -3,6 +3,12 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+static char *mock_home;
+static char *mock_getenv(const char *name){assert(!strcmp(name,"CANNA_HOME"));return mock_home;}
+#define getenv mock_getenv
+#include "../userland/canna/service.h"
+#undef getenv
 #include "../src/fep_bridge.h"
 struct dos_prcptr { unsigned char max_counter,name[16]; };
 static int interface_result,write_query,process_result,fill_info,query_calls,process_calls;
@@ -36,6 +42,10 @@ static void reset(void)
 int main(void)
 {
     const char *error;
+    assert(!strcmp(fcan_dictionary_home(),"B:\\SHARE\\IME"));
+    mock_home="A:\\CUSTOM";assert(fcan_dictionary_home()==mock_home);
+    mock_home="";assert(!strcmp(fcan_dictionary_home(),"B:\\SHARE\\IME"));
+    mock_home=NULL;
     reset();assert(!fcan_service_start_error());assert(process_calls==1);
     reset();process_result=7;assert(!fcan_service_start_error());
     reset();process_result=-1;error=fcan_service_start_error();assert(error&&strstr(error,"PROCESS scheduling is required"));assert(process_calls==1);

@@ -1,5 +1,6 @@
 /* Original Fuman68k local Canna diagnostic, MIT. */
 #include <stdio.h>
+#include "service.h"
 #define CANNA_NEW_WCHAR_AWARE
 #define CANNA_WCHAR16
 #include <canna/RK.h>
@@ -10,7 +11,7 @@ int main(int argc,char **argv)
     unsigned short reading[]={0xa4abu,0xa4f3u,0xa4b8u,0};
     unsigned short result[256];
     if(argc>2){puts("Usage: CANCHK [dictionary-home]");return 2;}
-    context=RkwInitialize(argc==2?argv[1]:".");
+    context=RkwInitialize(argc==2?argv[1]:fcan_dictionary_home());
     if(context<0){puts("CANNA FAIL initialize");return 1;}
     if(RkwSetDicPath(context,"canna")<0){puts("CANNA FAIL dictionary path");RkwFinalize();return 1;}
     if(RkwMountDic(context,"iroha",0)<0){puts("CANNA FAIL mount iroha");RkwFinalize();return 1;}

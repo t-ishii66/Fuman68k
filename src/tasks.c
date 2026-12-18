@@ -14,7 +14,8 @@ struct task {
 static struct task threads[TASK_LIMIT];
 unsigned tasks_enabled;
 #define enabled tasks_enabled
-static unsigned requested,limit,level,slice,current,quantum,need_switch,in_scheduler;
+static unsigned requested,limit,level,slice,current,quantum,need_switch;
+static volatile unsigned in_scheduler,copying_context;
 static uint32_t milliseconds,ram_limit;
 static uint32_t rd32(const unsigned char *p)
 {return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];}
@@ -94,6 +95,7 @@ void tasks_clock_tick(void)
 {
     unsigned i;if(!enabled)return;
     milliseconds=(milliseconds+1)&0x7fffffffUL;
+    if(copying_context)return; /* Time still advances during an interruptible copy. */
     for(i=0;i<limit;++i){struct task *t=&threads[i];
         if(t->state==T_WAIT&&!t->forced&&t->has_deadline&&!remaining(t)){
             if(t->wait_call&&t->frame)wr32(t->frame+TASK_SWITCH_D0_OFFSET,(unsigned)-1);
@@ -252,11 +254,22 @@ static unsigned char *schedule(unsigned char *frame,int irq)
         if(i<=limit)break;
         task_runtime_idle();
     }
-    if(next!=current){task_runtime_save(current);current=next;task_runtime_load(current);}
+    if(next!=current){copying_context=1;task_runtime_save(current);current=next;task_runtime_load(current);copying_context=0;}
     need_switch=0;threads[current].count=threads[current].max_count;in_scheduler=0;return threads[current].frame?threads[current].frame:frame;
 }
 unsigned char *tasks_return(unsigned char *frame){return schedule(frame,0);}
 unsigned char *tasks_return_irq(unsigned char *frame){tasks_clock_tick();return schedule(frame,1);}
+/* A terminal reader is blocked, not runnable work for another empty reader.
+ * A bounded wait also covers userland's direct shared-queue publication: the
+ * producer need not make a wake syscall. No mailbox/D0 wait result is used. */
+void tasks_terminal_wait(void)
+{
+    struct task *t;
+    if(!enabled||in_scheduler)return;
+    t=threads+current;t->start=milliseconds;t->duration=10;
+    t->has_deadline=1;t->wait_call=t->forced=0;t->state=T_WAIT;
+    need_switch=1;task_runtime_cooperate();
+}
 void tasks_poll_idle(void)
 {unsigned i;if(!enabled||in_scheduler)return;for(i=0;i<limit;++i)if(i!=current&&threads[i].state==T_READY){
     need_switch=1;task_runtime_cooperate();break;}}

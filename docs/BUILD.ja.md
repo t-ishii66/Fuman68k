@@ -13,7 +13,7 @@ SDKは公式GitHubから別途取得します。
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git make build-essential python3 tar bzip2 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+sudo apt-get install -y git make build-essential python3 tar bzip2 wget ca-certificates patch libarchive-dev libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
 ```
 
 Pythonは3.10以降を使用します。pipによるパッケージ追加は不要です。
@@ -50,19 +50,51 @@ make
 ls -l build/fuman68k.xdf
 ```
 
-GitHubのソースアーカイブを取得した場合は、展開後のMakefileがあるディレクトリで`make`を実行してください。
+GitHubのソースアーカイブも、展開後のMakefileの場所で`make`を実行できます。
+最小・標準構成は**起動できるXDF 1枚**、`build/fuman68k.xdf`（1,261,568バイト）です。
+Fuman・SHELLと、次の実際の外部コマンドが入ります。
 
-出力は`build/fuman68k.xdf`（1,261,568バイト）。Fuman68k、SHELL、`BIN/CANNA.X`、
-Canna標準辞書、ライセンス文書が入ります。Cannaの取得・構成・日本語入力は
-[Cannaガイド](canna.ja.md)にまとめています。
-イメージの生成にはエミュレータやfirmwareは不要です。
-起動する場合はX68000エミュレータのフロッピードライブ0へ挿入し、
-必要なfirmwareはそれぞれの条件に従って別途用意してください。
-ビルドの成功だけで、全Human68kアプリの動作を保証するものではありません。
+| 配置 | 用途 |
+| --- | --- |
+| `BIN/LS.X` | `ls BIN`など、ファイル・ディレクトリ内容の一覧 |
+| `BIN/CAT.X` | ファイルの表示・連結 |
+| `BIN/VIM.X`・`BIN/VIM.HLP` | 編集とVimのヘルプ |
+| `BIN/CP.X`・`BIN/MV.X`・`BIN/RM.X` | コピー・名前変更／移動・ファイル削除 |
+| `BIN/MKDIR.X`・`BIN/RMDIR.X` | ディレクトリの作成・削除 |
+| `BIN/SHELL.X` | 作業ディレクトリに関係なくスクリプトを実行 |
+
+Vim 3.0/x68.7は、固定した公開ソースを自動取得・チェックサム検証し、同じSDKで再ビルドします。
+別途用意したゲスト用ツールキットは不要です。Vimと実行時ライブラリの原通知も入ります。
+**Cannaは最小構成には含みません。**
+
+XDFをドライブ0へ入れて起動します。必要なfirmwareは別途用意してください。
+ビルドにエミュレーターやfirmwareは不要です。Fuman上で次を試せます。
+
+```text
+ls BIN
+ls -lF BIN
+cat LICENSES/FUMAN.TXT
+vim NOTES.TXT
+```
+
+Vimは`i`で挿入、Escでノーマルモード、`:wq`とEnterで保存終了します。
+標準の文字コードはShift-JISです。書込み可能な試用イメージのコピーを使ってください。
+ビルド成功だけで全Human68kアプリの互換性を保証するものではありません。
+
+## 任意：Cannaによる日本語入力
+
+```sh
+make WITH_CANNA=1 OUTPUT=build/canna.xdf
+```
+
+`build/canna.xdf`をドライブ0（**A**）、自動生成する`build/canna-ime.xdf`をドライブ1（**B**）へ入れます。
+AにはLS・CAT・Vimに加えてCANNA.X、Bには辞書が入ります。Bは起動用ではなくデータ用です。
+CONFIG.SYS、FEPの自動起動、Ctrl+Spaceの操作は[Cannaガイド](canna.ja.md)を参照してください。
+任意の追加機能なので、最小構成で編集するだけならAだけで使えます。
 
 ## 任意：ホスト側テスト
 
-XDFのビルドにはClangは不要です。付属テストを実行する場合だけ追加します。
+ビルドにClangは必須ではありません。ホスト試験を実行する場合に追加します。
 
 ```sh
 sudo apt-get install -y clang libclang-rt-dev
@@ -71,62 +103,62 @@ make test HOST_CC=clang
 
 ## 任意：自作アプリを入れた起動ディスク
 
-Fuman68kのソースディレクトリで実行します。
-
 ```sh
 make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
 ```
 
-アプリはMC68000対応のHuman68k HU形式実行ファイルで、名前はASCIIの8.3形式とします。
-現在のFumanカーネルと指定アプリがXDFへ格納されます。
-アプリのライセンスはFumanとは別です。[ライセンスの範囲](../THIRD_PARTY.ja.md)を参照してください。
-
-`make clean`はオブジェクト・実行ファイル・ホスト試験用実行ファイルを削除し、
-XDFと外部componentは残します。`make distclean`はさらに`build/optional/`、
-`build/*.xdf`とビルド記録も削除し、そのイメージ内のゲスト側編集も失われます。
-どちらも外部パスに指定したOUTPUTは削除しません。
-`TOOL`は任意の実行コマンド接頭辞で、標準では空です。
-
-## 困った場合
-
-- `m68k-xelf-gcc: not found`：同じ端末で上記PATHを設定してください。
-- `Exec format error`：`uname -m`を確認してください。このSDKはx86_64 Linux用です。
-- 共有ライブラリがない：手順1のパッケージを導入してください。
-
-SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)を参照してください。
-
-## Cannaの組込み
-
-標準ディスクにはCannaが入ります。構成の選択、オフラインビルド、FEPの自動起動、
-カスタムツリー、Vimとの2枚構成、利用条件は[Cannaガイド](canna.ja.md)を参照してください。
-
-## コマンド・Vim・開発環境を追加する
-
-[ツール入りXDFの作成手順](XDF-GUIDE.ja.md)でBIN・INCLUDE・LIBの配置、
-外部コマンドの追加と一般的な起動設定を説明しています。
-標準ビルドには外部LS.X・CAT.X・VIM.X・GCC・makeは入りません。
-
-GCC・make・Vimの具体的な配置、起動設定、同梱のHELLO.C・MAKEFILEを使う手順は
-[開発ツール入りXDF](DEVTOOLS.ja.md)を参照してください。
-配布時は[ツールごとのライセンス](DEVTOOLS.ja.md#licenses)も確認します。
+アプリはASCII 8.3名のMC68000対応Human68k HU形式です。
+このアプリ専用構成には、対話用ツールやCannaを自動追加しません。
+[ライセンスの区分](../THIRD_PARTY.ja.md)はそれぞれ適用されます。
 
 ## 部品だけのビルドと既存イメージの保持
 
-`make parts`はboot.bin・loader.bin・SHELL.Xだけを作り、XDFを更新しません。
-通常の`make`は入力・設定が同じなら既存XDFを再生成せず、ゲスト側の編集を保持します。
-入力や設定を変えると、ゲスト側で変更していない既存XDFは再生成します。
-設定が違っても既定の出力は同じ`build/fuman68k.xdf`なので、例えば`OUTPUT=`なしの
-`make WITH_CANNA=0`は、未編集の標準ディスクをCannaなし構成へ置き換える場合があります。
-複数の構成を残すには、異なるOUTPUT名を指定してください。
-入力が変わっていて既存XDFもゲストで変更されている場合は、上書きを拒否します。
-別の`OUTPUT`を使うか、編集内容をバックアップしてから`REPLACE_MODIFIED_IMAGE=1`で明示的に再生成します。
-`tools/mkxdf128.py`の直接実行は明示的な生成操作で、既存出力を置換します。
+`make parts`はboot.bin・loader.bin・SHELL.Xだけを作り、ディスクを生成しません。
+`make base-tools-package`はLS・CAT、`make vim-package`はVimだけを作ります。
+通常の`make`は、入力が同じならゲスト編集を含めて既存のイメージを保持します。
+入力が変わったときは、未編集の生成媒体だけを再生成し、編集済み媒体は上書き前に拒否します。
+Canna構成ではA/B両方を事前検査してから候補を配置します。
+編集をバックアップして別の`OUTPUT`を使うか、`REPLACE_MODIFIED_IMAGE=1`で明示的に再生成してください。
 
-生成媒体にはFumanのMITと選定SDKの基本通知が自動で入ります。
-追加アプリやライブラリの通知は別途確認し、必要な文書をツリーへ加えてください。
+オプションを変えても既定の出力名は同じです。構成を分けて保存する場合はOUTPUTも分けます。
+`tools/mkxdf128.py`の直接実行は、低水準の明示的な上書き操作です。
+
+`make clean`はカーネルとSHELLのオブジェクト・実行ファイルを削除し、XDFと部品キャッシュは残します。
+`make distclean`はさらに`build/optional`と`build/*.xdf`および入力記録を削除し、ゲスト編集も失われます。
+buildの深いサブディレクトリやbuild外のXDFは残ります。`TOOL`は任意のコマンド接頭辞で、通常のビルドでは空です。
 
 ## カスタムツリーの格納
 
-`make image WITH_CANNA=0 TREE=build/my-root OUTPUT=build/custom.xdf`で、
-部品をビルドして指定ツリーと基本通知を格納します。同名・同内容は一つへまとめ、
-異なる内容の衝突は拒否します。Cannaの構成と起動設定は[Cannaガイド](canna.ja.md#custom-tree)を参照してください。
+構成ごとに新しいステージング領域を使います。例：
+
+```sh
+mkdir -p build/my-root/WORK build/my-root/TMP
+printf 'Example text\r\n' > build/my-root/WORK/HELLO.TXT
+make image TREE=build/my-root OUTPUT=build/custom.xdf
+```
+
+必須のLS・CAT・Vimを消すのではなく、**最小構成に追加して**ファイルを格納します。
+ステージングの名前はASCII 8.3形式とします。異なる内容の同名衝突・予約名・通知不足・容量不足では停止します。
+Fuman・Vim・SDKの原通知は自動で入ります。追加コマンドと起動設定は[XDFガイド](XDF-GUIDE.ja.md)を参照してください。
+GCCやゲストmakeは別途必要で、[C開発環境の参考構成](DEVTOOLS.ja.md)に入手範囲と容量制限を記載しています。
+UbuntuのクロスコンパイラーはFuman上のコマンドではありません。
+
+## Vimのオフライン入力
+
+`tools/optional/vim.py`に記載された原アーカイブを用意して指定します。
+
+```sh
+make VIM_ARCHIVE=/absolute/path/vim-3.0.tar.gz VIM_PORT_ARCHIVE=/absolute/path/vim3x687.lzh
+```
+
+展開前にチェックサムを検証します。対応するソースとビルド情報は、パッケージとともに
+`build/optional/vim/`へ保持します。Vimの原通知をFumanのMITへ置き換えるものではありません。
+
+## 困った場合
+
+- コンパイラーがない：同じ端末でSDKのPATHを設定してください。
+- Exec format error：選定SDKはx86_64 Linux向けです。
+- 共有ライブラリ不足：libarchiveを含む必要パッケージを導入してください。
+- 通信失敗：固定版のオフライン入力を使い、別の版へ無断で置き換えないでください。
+
+SDKの詳細は[公式プロジェクト](https://github.com/yunkya2/elf2x68k)を参照してください。

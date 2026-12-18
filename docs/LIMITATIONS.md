@@ -10,21 +10,29 @@ application interfaces. Full Human68k application compatibility is not guarantee
   process model or POSIX shell compatibility.
 - SHELL 0.7.0 supports the scripting subset described in the [shell reference](shell.md).
   Command history is not available in this version.
-- The resident Canna FEP is experimental. SHELL and native Vim3 input/saving have
-  been tested for short text on MC68000 with 2 MiB and 12 MiB. Larger sessions need
-  additional free memory. Its Vim compatibility
-  target is the current native Vim3 build (277,386 bytes). It requires PROCESS
-  scheduling and a writable dictionary copy. Ctrl+Space is the provisional primary ON/OFF key; HELP and Ctrl+backslash
-  (Ctrl+¥ on JIS) remain alternatives. Switching foreground DOS input ownership resets it to off, and
-  removal with `A:\BIN\CANNA.X --remove` discards pending input. Direct IOCS input, Human68k-standard KNJCTRL/FEP
-  control, FX-WINDOW integration and learning are not implemented. See [Canna](canna.md).
+- Canna is optional; the default image excludes it. `WITH_CANNA=1` adds
+  CANNA.X on A and creates a required B dictionary disk; `WITH_FEP=1` also
+  configures automatic resident console input. The FEP is experimental and
+  requires PROCESS scheduling and writable dictionaries. Its selected native
+  Vim3 port and SHELL have short-text input/saving coverage; Vim Japanese input
+  with 2 MiB is not certified. Larger sessions need more free memory. Ctrl+Space
+  is the provisional main toggle, with HELP and Ctrl+backslash alternatives.
+  Foreground input changes reset preedit/off; removal discards pending input.
+  Direct IOCS routing, Human68k KNJCTRL/FEP control and learning are absent.
+  FX-WINDOW uses a separate optional local backend, not the console resident
+  service. See [Canna](canna.md) for configuration, controls and limits.
 - File DOS paths accept `/` and `\` separators. EXEC retains attached DOS
   `/option` syntax: use `A:/BIN/APP`, `BIN/APP.X`, or `BIN\APP` for unambiguous
   program paths. An extensionless relative `BIN/APP` can be interpreted as a
   program plus attached options. Missing explicit paths are not retried as a
   different program.
 - General HDD filesystem write/create support is incomplete.
-- GCC, make, Vim, Python and tar/zip/lha application packages are not bundled.
+- The standard interactive image includes external LS.X, CAT.X and Vim; SHELL
+  has no built-in `ls`. Its default command path is `A:\BIN` when unset. LS.X is
+  a bounded DOS utility, not all of GNU ls; see [options](shell.md).
+- GCC, make, Python and tar/zip/lha packages are not included in the minimum
+  image. The full guest compiler kit remains a reference configuration with
+  availability/capacity limits; see [development tools](DEVTOOLS.md).
 - Firmware/ROM, Human68k and third-party GUI/driver packages require separate
   acquisition under their own terms. The MIT license does not cover them.
 

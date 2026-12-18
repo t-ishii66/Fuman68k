@@ -93,7 +93,8 @@ static void help(void)
     puts("CANNA [-d dictionary-home] [-o new-file] [romaji]");
     puts("With romaji: output the first candidate for each clause as Shift-JIS.");
     puts("Without romaji: interactive candidate selection; :q ends input.");
-    puts("Default dictionary home: A:\\SHARE\\IME. Output files must not exist.");
+    puts("Dictionary home: CANNA_HOME or B:\\SHARE\\IME; -d overrides it.");
+    puts("Output files must not exist.");
     puts("CANNA --install | --status | --remove: console FEP (CONFIG.SYS PROCESS required).");
     puts("FEP: Ctrl+Space, HELP or Ctrl+backslash on/off, Space candidates, Enter confirm, Esc cancel.");
     puts("No learning updates.");
@@ -102,7 +103,7 @@ int main(int argc,char **argv)
 {
     int service_status=fcan_service_command(argc,argv);
     if(service_status>=0)return service_status;
-    char *home="A:\\SHARE\\IME";const char *output=NULL,*latin=NULL;
+    char *home=fcan_dictionary_home();const char *output=NULL,*latin=NULL;
     char line[LINE_MAXIMUM];FILE *destination=NULL;int context,status=0,interactive;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--help")||!strcmp(argv[i],"-h")){help();return 0;}

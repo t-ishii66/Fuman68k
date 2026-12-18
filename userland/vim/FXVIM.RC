@@ -1,0 +1,5 @@
+" SPDX-License-Identifier: MIT
+" FX-WINDOW uses the DOS output route and ANSI arrow sequences.
+set fc=0 kt=1 nobackup nowritebackup
+set helpfile=A:/BIN/VIM.HLP
+set t_ku=[A t_kd=[B t_kl=[D t_kr=[C

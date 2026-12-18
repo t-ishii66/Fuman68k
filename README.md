@@ -26,7 +26,7 @@ of disk images. The software is provided without warranty; see [LICENSE](LICENSE
 
 ![Fuman68k 0.01 startup screen](docs/images/boot.png)
 
-Fuman68k 0.01 booting in MAME (MC68000, 10 MHz, 12 MiB RAM).
+Fuman68k 0.01 booting in MAME (MC68000, 10 MHz, 2 MiB RAM).
 
 This documentation describes the current development version. Future versions may change the implementation, specifications, controls or build procedures described here.
 
@@ -41,6 +41,7 @@ in one English document. Use its language link for the Japanese edition.
 | [Tool XDFs](docs/XDF-GUIDE.md) | Add commands, arrange disks and configure startup |
 | [SHELL](docs/shell.md) | Commands, environment, AUTOEXEC.SH and scripts |
 | [Background tasks](docs/tasks.md) | PROCESS settings, task interfaces and limits |
+| [FX-WINDOW](docs/fx-window.md) | Experimental 16-level grayscale desktop, two terminals, clipboard and Files browser |
 | [Canna and Japanese input](docs/canna.md) | Installation, FEP, Vim, diagnostics and distribution terms |
 | [C development (reference)](docs/DEVTOOLS.md) | Not publicly reproducible; the complete reference tool set currently does not fit two XDFs with its notices. Layout, Hello World and licenses |
 | [Compatibility and limits](docs/LIMITATIONS.md) | Supported scope and restrictions |
@@ -57,16 +58,21 @@ and generate the disk image.
 The guide uses elf2x68k SDK **20260602** (GCC 13.4.0, binutils 2.44,
 Newlib 4.5.0.20241231). Host tests are optional and require additional packages.
 
-The output is `build/fuman68k.xdf`, an original 2HD floppy image containing
-Fuman68k, SHELL 0.7.0, `BIN/CANNA.X`, standard Japanese conversion dictionaries
-and their license notices. These fit on one 1,261,568-byte XDF.
-No Human68k system disk, ROM, emulator, or parent
-repository is required to compile/package it. An emulator needs separately
-obtained firmware to run it. See [BUILD.md](docs/BUILD.md).
+The default output is `build/fuman68k.xdf`: one A-drive XDF containing
+Fuman68k, SHELL, external `BIN/LS.X`, `BIN/CAT.X`, `BIN/VIM.X`, Vim help and
+configuration, file-management commands `CP.X`, `MV.X`, `RM.X`, `MKDIR.X`,
+`RMDIR.X`, and license notices. Canna is optional and disabled by default.
 
-The SDK and pinned Canna source are external build dependencies. The standard
-build downloads Canna from its official release and verifies its checksum. Build instructions for other operating systems
-and CPU architectures are not provided in this version.
+The SDK and pinned public Vim sources are external build dependencies. The
+build downloads and verifies the Vim sources and rebuilds the editor; no
+Human68k system disk, ROM, emulator or parent repository is needed. Running
+an emulator requires separately obtained firmware. Other build operating
+systems and CPU architectures are not covered by this version.
+
+To add Japanese input, use `make WITH_CANNA=1 OUTPUT=build/canna.xdf`.
+This generates the boot disk `build/canna.xdf` for drive A and the dictionary
+disk `build/canna-ime.xdf` for drive B. Keep B inserted while using Canna.
+See [BUILD.md](docs/BUILD.md) for prerequisites and complete commands.
 
 ## Build a bootable disk for your application
 
@@ -83,11 +89,19 @@ which is separate from SHELL.X. See its [commands and execution limits](docs/she
 
 ## Build a usable command-line disk
 
-See [command/tool XDF recipes](docs/XDF-GUIDE.md) for adding Human68k `.X` tools
-such as LS.X, CAT.X and VIM.X under BIN, choosing Canna or no Canna, setting
-AUTOEXEC.SH, and splitting a development environment across A/B floppies.
-External tools are separately supplied; standard `make` does not install them.
-Including CANNA.X does not automatically install its resident FEP.
+The default disk already provides file listing, file display and editing:
+
+```sh
+ls BIN
+ls -lF BIN
+cat LICENSES/FUMAN.TXT
+vim NOTES.TXT
+```
+
+See [command/tool XDF recipes](docs/XDF-GUIDE.md) for the minimum disk layout,
+optional Canna A/B disks, additional tools and AUTOEXEC.SH configuration.
+GCC and make are separate guest-development tools; they are not installed by
+the default build.
 
 ## Startup configuration
 
@@ -116,11 +130,20 @@ see [background-task setup and limits](docs/tasks.md).
 
 ## Japanese text input
 
-The standard disk includes Canna's converter and dictionaries. Its experimental
-resident FEP supports Japanese input in SHELL and compatible Vim builds;
+The optional Canna configuration puts the converter on A and dictionaries on B.
+Its experimental resident FEP supports Japanese input in SHELL and Vim;
 **Ctrl+Space** is the primary toggle. Installation, automatic startup, controls,
 Vim settings, diagnostics, limits and licensing are covered together in the
 [Canna guide](docs/canna.md).
+
+## Experimental FX-WINDOW
+
+An optional [FX-WINDOW desktop build](docs/fx-window.md) provides
+16-level grayscale graphical windows, two independent SHELL sessions, text copy/paste,
+a Files browser and optional Canna
+Japanese input. Its boot disk includes LS, CAT and Vim; run `vim NOTES.TXT`
+inside a terminal without a separate Vim disk. The guide describes setup, controls,
+tested configurations and current limits. It does not replace the default console.
 
 ## Scope
 
@@ -129,12 +152,13 @@ and selected host tests. The shell supports basic commands and a finite script
 subset including variables, arguments, if/for, and exit status.
 See the [shell reference](docs/shell.md) and [known limitations](docs/LIMITATIONS.md).
 
-GCC, make, Vim, MicroPython, SX-WINDOW, Human68k and firmware are **not bundled**.
+GCC, make, MicroPython, SX-WINDOW, Human68k and firmware are **not bundled**.
+Vim3 is rebuilt from public sources when generating the standard command disk.
 
 ## License
 
 The original OS, SHELL and tools are MIT licensed; see [LICENSE](LICENSE).
-Canna, dictionaries, SDK components and separately supplied tools retain their
+Vim3, Canna, dictionaries, SDK components and separately supplied tools retain their
 own terms. [External components and licenses](THIRD_PARTY.md) links to each
 topic's guidance and original notices. This project is not affiliated with or
 endorsed by Sharp or the Human68k rights holders.
