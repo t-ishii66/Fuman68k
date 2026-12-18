@@ -89,7 +89,11 @@ between floppy drives A and B. HDD browsing is not certified.
 The graphical toolbar provides **Open, Up, A:, B:, Copy, Rename, Mkdir and
 Reload**. The small up/down buttons move the selection. Click a row to select
 it (the row is highlighted); double-click the same row within 600 ms, or press
-Open, to open it. Up returns from preview or goes to the parent directory.
+Open, to open it. A directory opens in the Files window; an `.X` or `.R`
+launches in a free application worker. Selection changes redraw only the old
+and new rows. A dedicated mouse task records button transitions and their
+timestamps while the desktop draws, retaining short double-clicks.
+Up returns from preview or goes to the parent directory.
 Open accepts a destination prompt and Up cancels it.
 
 Enter on `.X`/`.R` starts it directly in a **free** application worker, leaving

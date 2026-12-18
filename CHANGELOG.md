@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Retain mouse button edges and timestamps in an independent FX input task, and repaint only changed Files selection rows so short double-clicks can open folders and applications during drawing.
+
+
 - Include external CP, MV, RM, MKDIR and RMDIR in minimum command disks.
 
 

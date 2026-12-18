@@ -73,7 +73,7 @@ endif
 
 .PHONY: FORCE_FX
 FORCE_FX:
-$(OUTPUT)/FXSRV.X: FORCE_FX main.c files_ui.c files_ui.h clipboard.c clipboard.h grayscale.h drag.c drag.h client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h layout.h display.h $(GRAPHICS_SOURCE) graphics.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
+$(OUTPUT)/FXSRV.X: FORCE_FX main.c mouse_queue.h files_ui.c files_ui.h clipboard.c clipboard.h grayscale.h drag.c drag.h client.c client.h ime.h $(IME_SOURCES) $(IME_LIBS) terminal.c terminal.h window.c window.h layout.h display.h $(GRAPHICS_SOURCE) graphics.h platform.c platform.h draw.c draw.h ../../src/terminal_bridge.h
 	mkdir -p $(OUTPUT)
 	$(CC) $(DISPLAY_FLAGS) -m68000 -Os -std=c99 -funsigned-char -Wall -Wextra -Werror $(FX_FLAGS) $(FX_LTO) $(IME_FLAGS) main.c files_ui.c clipboard.c drag.c client.c terminal.c window.c platform.c $(GRAPHICS_SOURCE) draw.c $(IME_SOURCES) $(IME_LIBS) -Wl,-Map=$(OUTPUT)/FXSRV.map -o $@
 $(OUTPUT)/FXWIN.X: launcher.c

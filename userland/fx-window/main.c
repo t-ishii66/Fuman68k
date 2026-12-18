@@ -9,6 +9,7 @@
 #include "ime.h"
 #include "clipboard.h"
 #include "files_ui.h"
+#include "mouse_queue.h"
 #include "../../src/fep_bridge.h"
 #include "../shell-v7-script-v1/environment_copy.h"
 #include <stdint.h>
@@ -40,6 +41,25 @@ struct worker {
 static struct worker workers[WORKERS] __attribute__((aligned(4)));
 static unsigned char gui_usp[STACK_BYTES] __attribute__((aligned(4)));
 static unsigned char gui_ssp[STACK_BYTES] __attribute__((aligned(4)));
+static unsigned char mouse_usp[8192] __attribute__((aligned(4)));
+static unsigned char mouse_ssp[8192] __attribute__((aligned(4)));
+static struct dos_prcctrl mouse_mailbox;
+static unsigned char mouse_message[4];
+static struct fxm_queue mouse_events;
+static volatile unsigned mouse_ready;
+static int mouse_id;
+static void mouse_worker(void) __attribute__((noreturn));
+static void mouse_worker(void)
+{
+ for(;;){
+  if(mouse_ready){
+   struct fxp_mouse sample;struct iocs_time ticks;
+   fxp_mouse(&sample);ticks=_iocs_ontime();
+   fxm_sample(&mouse_events,sample,(uint32_t)ticks.sec);
+  }
+  (void)_dos_sleep_pr(10);
+ }
+}
 static unsigned char environment[4096] __attribute__((aligned(4)));
 static struct dos_prcctrl gui_mailbox;
 static unsigned char gui_message[4];
@@ -249,6 +269,7 @@ static void controller(void)
   (void)fxc_detach();_dos_print("FX-WINDOW: graphics setup or screen-save memory unavailable\r\n");goto finish;
  }
  fx_initialize(&terminals);(void)fxw_initialize(&windows,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT);
+ mouse_ready=1;wake(mouse_id);
  fxd_initialize(&display);open_terminal();
  if(ime_open_result<0)status_result("IME init; ASCII fallback",ime_open_result);
  for(;;){
@@ -328,7 +349,12 @@ static void controller(void)
    }
   }
   }
-  FXP_MARK(1120);FXP_MARK(130);fxp_mouse(&mouse);
+  FXP_MARK(1120);FXP_MARK(130);
+  struct fxm_event mouse_event;
+  int mouse_result=fxm_next(&mouse_events,&mouse_event);
+  mouse=mouse_event.mouse;
+
+  if(mouse_result<0){previous=mouse;files.click_valid=0;}
   if((mouse.buttons&FXP_MOUSE_LEFT) && !(previous.buttons&FXP_MOUSE_LEFT)){
    fxw_handle hit=fxw_hit(&windows,mouse.x,mouse.y);
    const struct fxw_window *v=fxw_view(&windows,hit);
@@ -349,7 +375,7 @@ static void controller(void)
       if(action>=0)result=fxfiles_action(&files,(unsigned)action,path,sizeof path);
       else{
        int row=(mouse.y-parts.client.y)/16-FXL_FILES_FIRST_ROW;
-       if(row>=0){struct iocs_time ticks=_iocs_ontime();result=fxfiles_click(&files,(unsigned)row,(uint32_t)ticks.sec,path,sizeof path);}
+       if(row>=0)result=fxfiles_click(&files,(unsigned)row,mouse_event.tick,path,sizeof path);
       }
       if(result)open_terminal_program(path);
      }
@@ -423,11 +449,11 @@ static void controller(void)
   (void)dirty;if(!drag.active&&!selection_window)(void)fxd_render(&display,&windows,&terminals);FXP_MARK(1140);
   FXP_MARK(1100);
   if(quitting && !active())break;
-  FXP_MARK(160);(void)_dos_sleep_pr(10);FXP_MARK(1160);
+  FXP_MARK(160);if(mouse_events.read==mouse_events.write)(void)_dos_sleep_pr(10);FXP_MARK(1160);
  }
  /* Never free shared channel while a task/process route remains. */
  while(fxc_detach()==FXT_BUSY)(void)_dos_sleep_pr(10);
- outline_update(NULL);fxp_close(&platform);
+ mouse_ready=0;outline_update(NULL);fxp_close(&platform);
 finish:
  fxime_close(&ime);
  /* Daemon has KEEPPR'ed, so this owner differs from live main task zero. */
@@ -478,6 +504,10 @@ static int daemon(void)
                       (int)(i?shell_one:shell_zero),&w->mailbox,0);
   if(w->id<1)setup_error=1;
  }
+ mailbox_init(&mouse_mailbox,mouse_message);
+ mouse_id=_dos_open_pr("FX-MOUSE",2,(int)(mouse_usp+sizeof mouse_usp),
+     (int)(mouse_ssp+sizeof mouse_ssp),0x2000,(int)mouse_worker,&mouse_mailbox,0);
+ if(mouse_id<1)setup_error=1;
  /* Keep the entire allocation: static stacks, shared queues and GUI heap. */
  fflush(NULL);
  _dos_keeppr((int)(*(const uint32_t *)((uintptr_t)psp-8)-((uintptr_t)psp+240)),0);

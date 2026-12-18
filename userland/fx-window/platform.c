@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * The single physical-display/input owner. All font rendering stays in IOCS. */
+ * Physical display and IOCS input access for the FX owner task group. */
 #include "platform.h"
 #include "grayscale.h"
 #include "graphics.h"

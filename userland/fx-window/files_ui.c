@@ -19,7 +19,7 @@ static void message(struct fxfiles *f,const char *s,int error)
   char code[12];decimal(code,0U-(uint32_t)error);
   append(f->message,sizeof f->message,&used," (-");append(f->message,sizeof f->message,&used,code);append(f->message,sizeof f->message,&used,")");
  }
- f->dirty=1;
+ f->selection_only=0;f->dirty=1;
 }
 static void reload(struct fxfiles *f)
 {++f->revision;f->click_valid=0;f->count=f->selected=f->offset=f->started=f->truncated=0;f->scanning=f->dirty=1;message(f,"Reading directory...",0);}
@@ -75,7 +75,7 @@ void fxfiles_step(struct fxfiles *f)
  if(f->count==FXFILES_ENTRIES){f->scanning=0;f->truncated=1;message(f,"Directory truncated: first 128 entries",0);return;}
  struct fxfiles_entry *e=f->entries+f->count++;
  memcpy(e->name,f->search.name,sizeof e->name);e->directory=(f->search.atr&16)!=0;e->size=f->search.filelen;
- if(f->count<=FXFILES_LINES)f->dirty=1;
+ if(f->count<=FXFILES_LINES){f->selection_only=0;f->dirty=1;}
 }
 static void parent(struct fxfiles *f)
 {
@@ -123,7 +123,7 @@ static void prompt_finish(struct fxfiles *f)
 int fxfiles_key(struct fxfiles *f,unsigned raw,char *open_path,unsigned capacity)
 {
  unsigned c=raw&255U,scan=(raw>>8)&255U;
- f->click_valid=0;
+ f->click_valid=0;f->selection_only=0;
  if(f->viewing){
   if(c==8||c==27){if(f->input>=0)(void)_dos_close(f->input);f->input=-1;f->viewing=0;reload(f);}
   return 0;
@@ -191,7 +191,16 @@ int fxfiles_click(struct fxfiles *f,unsigned row,uint32_t ticks,char *open_path,
  f->click_valid=1;f->click_index=at;f->click_revision=f->revision;f->click_tick=ticks;return 0;
 }
 void fxfiles_select(struct fxfiles *f,unsigned row)
-{if(row<FXFILES_LINES&&f->offset+row<f->count){f->selected=f->offset+row;f->dirty=1;}}
+{
+ if(row<FXFILES_LINES&&f->offset+row<f->count){
+  unsigned next=f->offset+row;
+  if(next==f->selected)return;
+  /* Keep a click responsive: changing selection must not erase/repaint the
+   * entire file surface before the next physical button press is polled. */
+  if(!f->dirty){f->selection_only=1;f->selection_before=f->selected;}
+  f->selected=next;f->dirty=1;
+ }
+}
 static void output(struct fx_system *s,fx_handle h,const char *text)
 {(void)fx_write(s,h,(const unsigned char *)text,(unsigned)strlen(text));}
 static void short_line(struct fx_system *s,fx_handle h,const char *text,unsigned cap)
@@ -204,9 +213,39 @@ static void short_line(struct fx_system *s,fx_handle h,const char *text,unsigned
  }
  (void)fx_write(s,h,(const unsigned char *)text,at);
 }
+static void render_entry(struct fxfiles *f,struct fx_system *s,fx_handle h,unsigned at)
+{
+ char line[128],number[12];unsigned used=0;
+ if(at>=f->count)return;
+ const struct fxfiles_entry *e=f->entries+at;
+ line[used++]=at==f->selected?'>':' ';line[used++]=' ';
+ append(line,sizeof line,&used,e->name);
+ while(used<25)line[used++]=' ';
+ line[used]=0;append(line,sizeof line,&used,e->directory?"<DIR> ":"");
+ decimal(number,(uint32_t)e->size);append(line,sizeof line,&used,number);
+ if(at==f->selected)output(s,h,"\033[0;37;1;41m");
+ else output(s,h,"\033[0;37;1m\033[7m");
+ unsigned n=(unsigned)strlen(line);while(n<58)line[n++]=' ';line[n]=0;
+ output(s,h,line);output(s,h,"\033[0;37;1m\033[7m");
+}
+static void render_selection(struct fxfiles *f,struct fx_system *s,fx_handle h,unsigned at)
+{
+ char position[24],number[12];unsigned used=0;
+ if(at<f->offset||at>=f->offset+FXFILES_LINES)return;
+ append(position,sizeof position,&used,"\033[");
+ decimal(number,FXL_FILES_FIRST_ROW+at-f->offset+1);
+ append(position,sizeof position,&used,number);append(position,sizeof position,&used,";1H");
+ output(s,h,position);render_entry(f,s,h,at);
+}
 void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
 {
  char line[128];if(!f->dirty)return;f->dirty=0;
+ if(f->selection_only){
+  f->selection_only=0;
+  render_selection(f,s,h,f->selection_before);
+  render_selection(f,s,h,f->selected);
+  return;
+ }
  output(s,h,"\033[0;37;1m\033[7m\033[2J\033[H\033[?25l");
  /* Clip paths by renderer, not by truncating a Shift-JIS byte pair. */
  short_line(s,h,f->viewing?f->source:f->path,58);output(s,h,"\r\n\r\n\r\n  Name                    Kind / Bytes\r\n");
@@ -229,14 +268,7 @@ void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
  }else for(unsigned row=0;row<FXFILES_LINES;++row){
   unsigned at=f->offset+row;
   if(at<f->count){
-   const struct fxfiles_entry *e=f->entries+at;
-   unsigned used=0;char number[12];line[used++]=at==f->selected?'>':' ';line[used++]=' ';
-   append(line,sizeof line,&used,e->name);
-   while(used<25)line[used++]=' ';
-   line[used]=0;append(line,sizeof line,&used,e->directory?"<DIR> ":"");decimal(number,(uint32_t)e->size);append(line,sizeof line,&used,number);
-   if(at==f->selected)output(s,h,"\033[0;37;1;41m");
-   unsigned n=(unsigned)strlen(line);while(n<58)line[n++]=' ';line[n]=0;
-   output(s,h,line);output(s,h,"\033[0;37;1m\033[7m");
+   render_entry(f,s,h,at);
   }
   output(s,h,"\r\n");
  }

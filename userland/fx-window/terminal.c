@@ -223,9 +223,10 @@ int fx_write(struct fx_system *s,fx_handle h,const uint8_t *data,unsigned length
 {
  struct fx_slot *p=lookup(s,h);struct fx_terminal *t;unsigned i;
  if(!p||(!data&&length))return FX_INVALID;
- t=&p->terminal;damage(t,t->x,t->y,1,1);
+ t=&p->terminal;if(t->cursor)damage(t,t->x,t->y,1,1);
  for(i=0;i<length;++i)feed(t,data[i]);
- damage(t,t->x,t->y,1,1);return FX_OK;
+ if(t->cursor)damage(t,t->x,t->y,1,1);
+ return FX_OK;
 }
 int fx_input(struct fx_system *s,fx_handle h,const uint8_t *data,unsigned length)
 {
