@@ -409,6 +409,35 @@ int fxd_move_window(struct fxd_display *d,struct fxw_manager *m,const struct fx_
  for(row=0;row<count;++row)fxd_damage(d,exposed+row);
  snapshot_cache(d,m,s);return FXW_OK;
 }
+#if !defined(__m68k__)
+/* Host pixel tests compare visibility culling with the original painter. */
+static int cull_hidden=1;
+void fxd_test_cull_hidden(int enabled){cull_hidden=enabled;}
+#else
+#define cull_hidden 1
+#endif
+static void paint_visible(struct fxd_display *d,struct fxw_rect clip,
+    const struct fxw_manager *m,const struct fx_system *s,const fxw_handle *order,unsigned n,unsigned layer)
+{
+ struct fxw_rect visible[FXD_DAMAGE_LIMIT],next[FXD_DAMAGE_LIMIT];unsigned count=1;
+ const struct fxw_rect workspace={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT};
+ visible[0]=clip;
+ for(unsigned i=layer;i<n&&count;++i){
+  const struct fxw_window *upper=fxw_view(m,order[i]);struct fxw_rect cover;struct fxl_parts parts;unsigned next_count=0;
+  if(!upper||!fxl_layout(upper->rect,&parts)||!intersect(&parts.outer,&workspace,&cover))continue;
+  for(unsigned j=0;j<count;++j)if(!subtract_rect(visible[j],cover,next,&next_count)){
+   /* Bound fragmentation without dropping any pixels. The old painter is
+    * always a correct fallback, including partially covered frames. */
+   count=1;visible[0]=clip;goto paint;
+  }
+  count=next_count;for(unsigned j=0;j<count;++j)visible[j]=next[j];
+ }
+paint:
+ for(unsigned i=0;i<count;++i){
+  struct fxw_rect *r=visible+i;fxp_clip(r->x,r->y,r->w,r->h);
+  if(layer)paint_window(d,r,m,s,order[layer-1],0);else desktop(d,r);
+ }
+}
 unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
 {
  struct fxw_rect clip;fxw_handle order[FXW_MAX_WINDOWS];unsigned i,j,n;
@@ -438,7 +467,9 @@ unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const stru
      clip.y+clip.h<=top_parts.client.y+top_parts.client.h&&
      clip.y+clip.h<=FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT)
    paint_window(d,&clip,m,s,order[n-1],1);
-  else{
+  else if(cull_hidden){
+   for(i=0;i<=n;++i)paint_visible(d,clip,m,s,order,n,i);
+  }else{
    desktop(d,&clip);
    for(i=0;i<n;++i)paint_window(d,&clip,m,s,order[i],0);
   }

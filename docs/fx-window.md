@@ -86,7 +86,8 @@ scrollback selection and copying from the Files window are not implemented.
 
 Directory entries are read in bounded batches and the completed list is drawn
 once, rather than repainting it for every entry. Browser rows update the cell
-surface directly; they do not pass through the ANSI terminal parser. Files maintains its own absolute path and search record without changing any
+surface directly and only changed cells request repainting; an identical listing
+does not clear the surface. They do not pass through the ANSI terminal parser. Files maintains its own absolute path and search record without changing any
 terminal's working directory. The first 128 entries are shown; larger lists
 are explicitly marked as truncated. Up/Down select and scroll; clicking a row
 selects it. Enter opens a directory; Backspace goes to its parent. F9 switches
@@ -154,7 +155,9 @@ applications are not restored. The legacy `FX_TVRAM=0` backend clears GVRAM;
 do not combine it with a RAM-disk driver using that memory.
 
 Dirty cells, occlusion, retained scrolling and clean top-window image reuse
-reduce repainting. Large repaints remain synchronous and visibly progressive
+reduce repainting. Opaque windows hide lower windows and desktop areas from
+drawing; highly fragmented regions use a bounded fallback to preserve all pixels.
+Large repaints remain synchronous and visibly progressive
 on a 10 MHz MC68000. The terminal supports selected ANSI/CSI and Human68k/Vim
 controls, not complete VT100 behavior. Arbitrary Vim ports are not certified.
 

@@ -224,7 +224,7 @@ static void render_entry(struct fxfiles *f,struct fx_system *s,fx_handle h,unsig
  line[used]=0;append(line,sizeof line,&used,e->directory?"<DIR> ":"");
  decimal(number,(uint32_t)e->size);append(line,sizeof line,&used,number);
  (void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+at-f->offset,
-     (const uint8_t *)line,(unsigned)strlen(line),58,at==f->selected?0x1f:0xf0);
+     (const uint8_t *)line,(unsigned)strlen(line),60,at==f->selected?0x1f:0xf0);
 }
 static void render_selection(struct fxfiles *f,struct fx_system *s,fx_handle h,unsigned at)
 {
@@ -241,12 +241,15 @@ void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
   render_selection(f,s,h,f->selected);
   return;
  }
- (void)fx_surface_clear(s,h,0xf0);
+ (void)fx_surface_begin(s,h,0xf0);
+ /* Keep unchanged cells intact, including the toolbar's empty backing rows. */
+ for(unsigned row=1;row<20;++row)if(row==1||row==2||row==18||row==19)
+  (void)fx_surface_row(s,h,row,NULL,0,60,0xf0);
  /* Clip paths by renderer, not by truncating a Shift-JIS byte pair. */
  const char *path=f->viewing?f->source:f->path;
- (void)fx_surface_row(s,h,0,(const uint8_t *)path,(unsigned)strlen(path),58,0xf0);
+ (void)fx_surface_row(s,h,0,(const uint8_t *)path,(unsigned)strlen(path),60,0xf0);
  static const uint8_t heading[]="  Name                    Kind / Bytes";
- (void)fx_surface_row(s,h,3,heading,sizeof heading-1,58,0xf0);
+ (void)fx_surface_row(s,h,3,heading,sizeof heading-1,60,0xf0);
  if(f->viewing){
   unsigned at=0;
   for(unsigned row=0;row<FXFILES_LINES;++row){
@@ -261,14 +264,14 @@ void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
     }else if(n<58)line[n++]=(char)(c>=32&&c!=127?c:'.');
    }
    if(at<f->preview_bytes)++at;
-   line[n]=0;(void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+row,(const uint8_t *)line,n,58,0xf0);
+   line[n]=0;(void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+row,(const uint8_t *)line,n,60,0xf0);
   }
  }else for(unsigned row=0;row<FXFILES_LINES;++row){
   unsigned at=f->offset+row;
   if(at<f->count){
    render_entry(f,s,h,at);
-  }
+  }else (void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+row,NULL,0,60,0xf0);
  }
- (void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+FXFILES_LINES,(const uint8_t *)f->message,(unsigned)strlen(f->message),58,0xf0);
+ (void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+FXFILES_LINES,(const uint8_t *)f->message,(unsigned)strlen(f->message),60,0xf0);
  if(f->prompt_mode){output(s,h,"\033[19;1H");output(s,h,f->prompt_mode==1?"Copy to: ":f->prompt_mode==2?"Rename to: ":"Mkdir: ");short_line(s,h,f->prompt,48);output(s,h,"\033[?25h");}
 }

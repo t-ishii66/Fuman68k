@@ -106,7 +106,8 @@ int main(void)
  assert(fx_take_damage(&terminals,h,&pending_damage)>0);
  /* Selection updates must not invalidate the full browser between clicks. */
  struct fx_damage damage;while(fx_take_damage(&terminals,h,&damage)>0){}
- f.dirty=0;f.selected=1;f.offset=0;
+ f.dirty=1;f.selected=1;f.offset=0;fxfiles_render(&f,&terminals,h);
+ while(fx_take_damage(&terminals,h,&damage)>0){}
  assert(!fxfiles_click(&f,2,1000,out,sizeof out)&&f.selection_only);
  fxfiles_render(&f,&terminals,h);
  assert(fx_take_damage(&terminals,h,&damage)>0);
@@ -118,6 +119,13 @@ int main(void)
  assert(!fxfiles_click(&f,1,1100,out,sizeof out));
  assert(!fxfiles_action(&f,7,out,sizeof out));scan(&f);
  fxfiles_render(&f,&terminals,h);assert(!f.selection_only);
+ while(fx_take_damage(&terminals,h,&damage)>0){}
+ f.dirty=1;fxfiles_render(&f,&terminals,h);
+ assert(!fx_take_damage(&terminals,h,&damage));
+ f.viewing=1;strcpy(f.source,"A:\\PREVIEW.TXT");
+ memset(f.preview,'Z',sizeof f.preview);f.preview_bytes=sizeof f.preview;f.dirty=1;
+ fxfiles_render(&f,&terminals,h);f.viewing=0;f.dirty=1;fxfiles_render(&f,&terminals,h);
+ assert(screen->cells[(FXL_FILES_FIRST_ROW+FXFILES_LINES-1)*FX_MAX_COLS].glyph==' ');
  /* Direct GUI rows preserve input and never execute text as ANSI control. */
  assert(!fx_input(&terminals,h,(const uint8_t *)"K",1));
  assert(!fx_surface_clear(&terminals,h,0xf0));
@@ -129,6 +137,13 @@ int main(void)
  assert(!fx_surface_row(&terminals,h,1,(const uint8_t *)"\033[2J",4,4,0xf0));
  assert(screen->cells[FX_MAX_COLS].glyph=='.'&&screen->cells[0].glyph=='B');
  assert(fx_surface_row(&terminals,h,20,wide,sizeof wide,3,0)==FX_INVALID);
+ while(fx_take_damage(&terminals,h,&damage)>0){}
+ assert(!fx_surface_begin(&terminals,h,0xf0)&&screen->cells[0].glyph=='B');
+ assert(!fx_take_damage(&terminals,h,&damage));
+ assert(!fx_surface_row(&terminals,h,0,(const uint8_t *)"C",1,2,0xf0));
+ assert(fx_take_damage(&terminals,h,&damage)>0&&damage.x==0&&damage.y==0&&damage.w==1&&damage.h==1);
+ assert(!fx_surface_row(&terminals,h,0,(const uint8_t *)"C",1,2,0xf0));
+ assert(!fx_take_damage(&terminals,h,&damage));
  uint8_t input;assert(fx_read_input(&terminals,h,&input,1)==1&&input=='K');
  puts("PASS mouse toolbar, double-click timing/wrap/reload, preview and selected row colors");
  puts("PASS Files: bounded scans, private absolute paths, SJIS parent/edit, preview, launch path, exclusive copy, partial failures, rename/mkdir, close");

@@ -5,6 +5,11 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+void fxd_test_cull_hidden(int enabled);
+static unsigned reference_render(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
+{
+ unsigned result;fxd_test_cull_hidden(0);result=fxd_render(d,m,s);fxd_test_cull_hidden(1);return result;
+}
 static unsigned char pixels[FXL_SCREEN_WIDTH*FXL_SCREEN_HEIGHT];
 static int cx,cy,cw,ch;
 static unsigned fills,glyphs,wide_glyphs,begins,ends,scrolls,scroll_up,scroll_down,scroll_failed;
@@ -74,7 +79,7 @@ static void cache_comparison(int browser)
  for(row=0;row<20;++row){int n=snprintf(text,sizeof text,"\x1b[%u;1HRow%02u \x1b[44m\x82\xa0\x1b[0m",row+1,row);assert(!fx_write(&sys,term,(const uint8_t *)text,(unsigned)n));}
  assert(!fx_write(&sys,term,(const uint8_t *)"\x1b[10;60H",8));
  assert(fxd_render(&fast,&manager,&sys));memcpy(actual,pixels,sizeof actual);
- memset(pixels,0,sizeof pixels);assert(fxd_render(&reference,&manager,&sys));memcpy(expected,pixels,sizeof expected);
+ memset(pixels,0,sizeof pixels);assert(reference_render(&reference,&manager,&sys));memcpy(expected,pixels,sizeof expected);
  assert(!memcmp(actual,expected,sizeof actual));before_scroll=scrolls;
  for(round=0;round<23;++round){
   const char *change;
@@ -112,7 +117,7 @@ static void cache_comparison(int browser)
   if(round==2){fxd_status(&fast,"separate",(const unsigned char *)"",-1);fxd_status(&reference,"separate",(const unsigned char *)"",-1);}
   scroll_fail=round==4;
   (void)fxd_render(&fast,&manager,&sys);scroll_fail=0;memcpy(actual,pixels,sizeof actual);
-  memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);assert(fxd_render(&reference,&manager,&sys));
+  memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);assert(reference_render(&reference,&manager,&sys));
   memcpy(expected,pixels,sizeof expected);assert(!memcmp(actual,expected,sizeof actual));
   if(round==13){unsigned idle;for(idle=0;idle<20;++idle)assert(!fxd_render(&fast,&manager,&sys));}
  }
@@ -172,7 +177,7 @@ static void move_comparison(int small)
   assert(copy_attempts-before_attempts==(unsigned)(expect_copy||mode==8));
   if(expect_copy)assert(!manager.damage.w); /* successful copy acknowledged self damage */
   window_damage(&fast,&manager);(void)fxd_render(&fast,&manager,&sys);memcpy(actual,pixels,sizeof actual);
-  memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);assert(fxd_render(&reference,&manager,&sys));
+  memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);assert(reference_render(&reference,&manager,&sys));
   assert(!memcmp(actual,pixels,sizeof actual));
  }
  assert(copy_failed);
@@ -198,15 +203,15 @@ static void screen_edge_comparison(void)
  assert(!fxd_move_window(&fast,&manager,&sys,win,FXL_SCREEN_WIDTH-84,74));
  assert(copies==before+1);window_damage(&fast,&manager);assert(fxd_render(&fast,&manager,&sys));
  memcpy(actual,pixels,sizeof actual);memset(pixels,0,sizeof pixels);
- assert(fxd_render(&reference,&manager,&sys));assert(!memcmp(actual,pixels,sizeof actual));
+ assert(reference_render(&reference,&manager,&sys));assert(!memcmp(actual,pixels,sizeof actual));
  memcpy(pixels,actual,sizeof actual);
  assert(!fx_write(&sys,term,wide,sizeof wide-1));assert(fx_take_damage(&sys,term,&dirty)>0);
  fxd_terminal_damage(&fast,&manager,term,&dirty);assert(fxd_render(&fast,&manager,&sys));
  memcpy(actual,pixels,sizeof actual);memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);
- assert(fxd_render(&reference,&manager,&sys));assert(!memcmp(actual,pixels,sizeof actual));
+ assert(reference_render(&reference,&manager,&sys));assert(!memcmp(actual,pixels,sizeof actual));
  memcpy(pixels,actual,sizeof actual);fxd_damage(&fast,&edge);assert(fxd_render(&fast,&manager,&sys));
  memcpy(actual,pixels,sizeof actual);memset(pixels,0,sizeof pixels);fxd_invalidate(&reference);
- assert(fxd_render(&reference,&manager,&sys));assert(!memcmp(actual,pixels,sizeof actual));
+ assert(reference_render(&reference,&manager,&sys));assert(!memcmp(actual,pixels,sizeof actual));
 }
 /* Independent endpoint-based oracle for the public arbitrary-int32 damage
  * boundary; production uses unsigned distances instead of int64 arithmetic. */
@@ -232,9 +237,41 @@ static void extreme_damage_comparison(void)
      }
     }
 }
+static void hidden_window_comparison(void)
+{
+ static struct fxd_display fast,reference;static struct fx_system sys;
+ static unsigned char expected[FXL_SCREEN_WIDTH*FXL_SCREEN_HEIGHT];
+ struct fxw_manager manager;fx_handle lower,upper;unsigned before,after;
+ fx_initialize(&sys);fxw_initialize(&manager,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT);
+ lower=fx_open(&sys,60,20);upper=fx_open(&sys,60,20);assert(lower&&upper);
+ for(unsigned row=0;row<20;++row)
+  assert(!fx_surface_row(&sys,lower,row,(const uint8_t *)"HIDDEN TEXT \x82\xa0",14,60,7));
+ assert(fxw_open(&manager,(struct fxw_rect){14,96,484,344},"hidden",lower));
+ assert(fxw_open(&manager,(struct fxw_rect){14,96,484,344},"opaque",upper));
+ fxd_initialize(&fast);fxd_initialize(&reference);memset(pixels,0,sizeof pixels);
+ before=reference_render(&reference,&manager,&sys);memcpy(expected,pixels,sizeof pixels);
+ memset(pixels,0,sizeof pixels);after=fxd_render(&fast,&manager,&sys);
+ assert(!memcmp(expected,pixels,sizeof pixels)&&after*2<before);
+ printf("PASS opaque window culling: primitives %u -> %u, identical pixels\n",before,after);
+ for(unsigned scene=0;scene<3;++scene){
+  fxw_initialize(&manager,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT);
+  for(unsigned i=0;i<8;++i){
+   struct fxw_rect r=scene==0?(struct fxw_rect){20+(int)i*80,100,44,300}:
+       scene==1?(struct fxw_rect){10+(int)i*60,100,20,20}:
+       (struct fxw_rect){10+(int)i*70,470,84,42};
+   assert(fxw_open(&manager,r,"clip",lower));
+  }
+  fxd_initialize(&fast);fxd_initialize(&reference);memset(pixels,0,sizeof pixels);
+  reference_render(&reference,&manager,&sys);memcpy(expected,pixels,sizeof pixels);
+  memset(pixels,0,sizeof pixels);fxd_render(&fast,&manager,&sys);
+  assert(!memcmp(expected,pixels,sizeof pixels));
+ }
+ fills=glyphs=wide_glyphs=begins=ends=filled_pixels=0;
+}
 int main(void)
 {
  static struct fxd_display d;static struct fx_system s;
+ hidden_window_comparison();
  struct fxw_manager m;fx_handle terminal;fxw_handle a,b;
  struct fx_damage td;struct fxl_parts p;unsigned count,before;unsigned char outside;
  const struct fxw_rect extreme={INT_MIN,INT_MIN,INT_MAX,INT_MAX};
