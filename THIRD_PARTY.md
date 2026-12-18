@@ -2,10 +2,10 @@
 
 [日本語](THIRD_PARTY.ja.md)
 
-The original OS, standalone SHELL, LS/CAT commands, Vim integration adapters, FX-WINDOW, disk packager and tests in this repository
+The original OS, standalone SHELL, LS/CAT and file-management commands, Vim integration adapters, FX-WINDOW, disk packager and tests in this repository
 are licensed under MIT. MIT does not replace another author's license.
 
-The kernel uses `-nostdlib` and its own linker specifications. The normal SHELL, LS/CAT and rebuilt Vim
+The kernel uses `-nostdlib` and its own linker specifications. The normal SHELL, base commands and rebuilt Vim
 builds and the optional FX-WINDOW launcher/server use the external elf2x68k
 SDK's startup code, DOS/IOCS wrappers, Newlib
 and compiler support. The original notices are retained in LICENSES/:

@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Include external CP, MV, RM, MKDIR and RMDIR in minimum command disks.
+
+
 - Make the standard command disk a single A image with external LS, CAT and source-rebuilt Vim3, help and notices. Resolve all `ls` forms through external LS.X.
 - Make Canna opt-in: keep its executable on A and generate a separate dictionary B image. Apply the same layout to FX-WINDOW.
 

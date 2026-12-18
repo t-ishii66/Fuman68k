@@ -2,7 +2,7 @@
 
 [English](THIRD_PARTY.md)
 
-このリポジトリ独自のOS、単体SHELL、LS/CATコマンド、Vim接続コード、FX-WINDOW、ディスク作成ツールと試験コードはMITです。
+このリポジトリ独自のOS、単体SHELL、LS/CAT・ファイル操作コマンド、Vim接続コード、FX-WINDOW、ディスク作成ツールと試験コードはMITです。
 MITによって、別の著作者のライセンスが置き換わるわけではありません。
 
 カーネルは`-nostdlib`と独自のリンカ仕様を使います。通常のSHELL・LS/CAT・再ビルドするVimと、任意ビルドのFX-WINDOWは外部の

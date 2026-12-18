@@ -10,4 +10,9 @@ int _dos_open(const char *,int);
 int _dos_close(int);
 int _dos_read(int,char *,int);
 int _dos_write(int,const char *,int);
+int _dos_newfile(const char *,int);
+int _dos_delete(const char *);
+int _dos_rename(const char *,const char *);
+int _dos_mkdir(const char *);
+int _dos_rmdir(const char *);
 #endif

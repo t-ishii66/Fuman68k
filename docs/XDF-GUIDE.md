@@ -30,6 +30,9 @@ Boot `build/fuman68k.xdf` as drive A. For Japanese input, follow the
 `WITH_CANNA=1` automatically also creates `build/fuman68k-ime.xdf` for drive B.
 Do not swap out the dictionary disk while Japanese input is in use.
 
+The minimum also includes `cp`, `mv`, `rm`, `mkdir` and `rmdir`. See the
+[shell reference](shell.md#file-management-commands) for their syntax and limits.
+
 ## 1. Prepare optional files
 
 The minimum tools need no staging tree. To add working files or startup settings,

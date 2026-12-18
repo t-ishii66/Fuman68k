@@ -60,7 +60,8 @@ Newlib 4.5.0.20241231). Host tests are optional and require additional packages.
 
 The default output is `build/fuman68k.xdf`: one A-drive XDF containing
 Fuman68k, SHELL, external `BIN/LS.X`, `BIN/CAT.X`, `BIN/VIM.X`, Vim help and
-configuration, and license notices. Canna is optional and disabled by default.
+configuration, file-management commands `CP.X`, `MV.X`, `RM.X`, `MKDIR.X`,
+`RMDIR.X`, and license notices. Canna is optional and disabled by default.
 
 The SDK and pinned public Vim sources are external build dependencies. The
 build downloads and verifies the Vim sources and rebuilds the editor; no

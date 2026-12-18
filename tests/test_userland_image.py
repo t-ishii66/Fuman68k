@@ -37,7 +37,7 @@ class UserlandImageTests(unittest.TestCase):
             (folder / 'BIN').mkdir(parents=True)
             (folder / 'LICENSES').mkdir()
             (folder / 'MANIFEST.TXT').write_text('different package marker: ' + folder.name)
-        for name in ('LS.X', 'CAT.X'):
+        for name in ('LS.X', 'CAT.X', 'CP.X', 'MV.X', 'RM.X', 'MKDIR.X', 'RMDIR.X'):
             (self.base / 'BIN' / name).write_bytes(executable(name.encode()))
         (self.vim / 'BIN/VIM.X').write_bytes(executable(b'Vim fixture'))
         (self.vim / 'BIN/VIM.HLP').write_bytes(b'original help fixture')
@@ -81,7 +81,7 @@ class UserlandImageTests(unittest.TestCase):
     def test_minimum_one_disk_has_real_commands_help_and_notices(self):
         self.update()
         image = self.output.read_bytes()
-        for name, package in (('LS.X', self.base), ('CAT.X', self.base), ('VIM.X', self.vim)):
+        for name, package in (('LS.X', self.base), ('CAT.X', self.base), ('CP.X', self.base), ('MV.X', self.base), ('RM.X', self.base), ('MKDIR.X', self.base), ('RMDIR.X', self.base), ('VIM.X', self.vim)):
             self.assertEqual(self.contents(image, 'BIN/' + name), (package / 'BIN' / name).read_bytes())
         self.assertEqual(self.contents(image, 'BIN/SHELL.X'), self.program.read_bytes())
         self.assertEqual(self.contents(image, 'BIN/VIM.HLP'), b'original help fixture')

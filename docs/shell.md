@@ -235,3 +235,25 @@ Monitor command words are case-insensitive; environment variable names used by
 shell-style quoting, variable expansion or script syntax. `SET` operates on the
 monitor's environment for subsequent root-program launches, separately from a
 running SHELL process's copied environment.
+
+## File-management commands
+
+The minimum disk also includes external `cp`, `mv`, `rm`, `mkdir` and `rmdir`.
+
+```text
+mkdir WORK
+cp BIN/VIM.RC WORK/CONFIG.RC
+mv WORK/CONFIG.RC WORK/SAVED.RC
+rm WORK/SAVED.RC
+rmdir WORK
+```
+
+`cp SOURCE DESTINATION` copies one regular file; `mv SOURCE DESTINATION` renames
+one file or directory on the same drive. Give an explicit destination name,
+not an existing directory. Existing destinations are never overwritten. A copy
+failure attempts to remove the incomplete new file and reports cleanup errors.
+Cross-drive moves, recursive copying and timestamp preservation are unsupported.
+`rm`, `mkdir` and `rmdir` accept multiple paths; `rm` deletes files only and
+`rmdir` removes empty directories only. Wildcards and recursive deletion are not
+supported. `--help` shows usage; `--` allows a path beginning with `-`.
+All commands report errors in English and return a nonzero status on failure.

@@ -165,6 +165,8 @@ def update(boot, loader, program, output, base_package, vim_package,
     stage = protected_paths(boot, loader, program, output, roots, bool(canna_package))
     require_program(base_package, 'BIN/LS.X')
     require_program(base_package, 'BIN/CAT.X')
+    for command in ('CP', 'MV', 'RM', 'MKDIR', 'RMDIR'):
+        require_program(base_package, 'BIN/' + command + '.X')
     require_program(vim_package, 'BIN/VIM.X')
     helpfile = vim_package / 'BIN/VIM.HLP'
     if helpfile.is_symlink() or not helpfile.is_file() or not helpfile.stat().st_size:
@@ -197,10 +199,10 @@ def update(boot, loader, program, output, base_package, vim_package,
                 os.replace(candidate, target)
             os.replace(state, target_state)
         record = {'boot': str(output), 'dictionary': str(companion_path(output)) if canna_package else None,
-                  'required_commands': ['A:\\BIN\\LS.X', 'A:\\BIN\\CAT.X', 'A:\\BIN\\VIM.X'],
+                  'required_commands': ['A:\\BIN\\LS.X', 'A:\\BIN\\CAT.X', 'A:\\BIN\\VIM.X'] + ['A:\\BIN\\' + command + '.X' for command in ('CP', 'MV', 'RM', 'MKDIR', 'RMDIR')],
                   'dictionary_home': 'B:\\SHARE\\IME' if canna_package else None}
         output.with_name(output.name + '.set.json').write_text(json.dumps(record, indent=2) + '\n')
-        print(f'{output}: minimum commands LS.X, CAT.X and VIM.X installed')
+        print(f'{output}: minimum commands and file-management tools installed')
         if canna_package:
             print(f'Insert {companion_path(output)} in drive B for Canna dictionaries.')
 

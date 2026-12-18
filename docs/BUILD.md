@@ -64,6 +64,8 @@ The minimum/default result is **one bootable XDF**, `build/fuman68k.xdf`
 | `BIN/LS.X` | File and directory listings, including `ls BIN` |
 | `BIN/CAT.X` | Display or concatenate files |
 | `BIN/VIM.X`, `BIN/VIM.HLP` | Editing and Vim help |
+| `BIN/CP.X`, `BIN/MV.X`, `BIN/RM.X` | Copy, rename/move and delete files |
+| `BIN/MKDIR.X`, `BIN/RMDIR.X` | Create and remove directories |
 | `BIN/SHELL.X` | Script execution from any working directory |
 
 Vim 3.0/x68.7 is rebuilt with the SDK from pinned public source archives,
