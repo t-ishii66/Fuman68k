@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Add an experimental monochrome FX-WINDOW desktop with two application
+  workers, terminal text selection/paste and a bounded Files browser with
+  preview, exclusive file copies, rename and directory creation.
+
 - Add `Free and Open Source | MIT License | 2026` below the boot banner.
 - Reject resident Canna installation before dictionary loading when PROCESS
   scheduling is unavailable.

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * The single physical-display/input owner. All font rendering stays in IOCS. */
 #include "platform.h"
+#include "monochrome.h"
 #include "graphics.h"
 #include <stdlib.h>
 #include <string.h>
@@ -47,8 +48,10 @@ static void console_bounds(struct fxp_platform *p)
 int fxp_open(struct fxp_platform *p)
 {
  int mode;unsigned i;struct fxp_bitmap *bitmap;
- static const unsigned short palette[16]={0,0x003e,0x07c0,0x07fe,0xf800,0xf83e,0xffc0,0x8420,
-  0x4200,0x423e,0x47c0,0x47fe,0xfc00,0xfc3e,0xffe0,0xfffe};
+ /* White/black GUI. Color indices remain an internal drawing convention;
+  * this alone does not reduce the number of TVRAM planes being copied. */
+ static const unsigned short palette[16]={0,0,0xfffe,0xfffe,0,0xfffe,0xfffe,0xfffe,
+  0xfffe,0xfffe,0xfffe,0xfffe,0xfffe,0xfffe,0xfffe,0xfffe};
  if(!p)return -1;
  memset(p,0,sizeof(*p));mode=_iocs_crtmod(-1);
  if(mode!=16&&mode!=20&&mode!=24)return -1;
@@ -163,6 +166,7 @@ void fxp_glyph(int x,int y,uint16_t glyph,unsigned fg,unsigned bg,int wide)
   }
   bits=wide_cache[i].bits;
  }
+ fxmono_glyph(&fg,&bg);
  fxg_bitmap(x,y,bits,wide?16U:8U,16,fg,bg);
 }
 void fxp_putrun(unsigned x,unsigned y,unsigned width,unsigned attr,const char *text)

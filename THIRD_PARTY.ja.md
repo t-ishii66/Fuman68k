@@ -2,10 +2,10 @@
 
 [English](THIRD_PARTY.md)
 
-このリポジトリ独自のOS、単体SHELL、ディスク作成ツールと試験コードはMITです。
+このリポジトリ独自のOS、単体SHELL、FX-WINDOW、ディスク作成ツールと試験コードはMITです。
 MITによって、別の著作者のライセンスが置き換わるわけではありません。
 
-カーネルは`-nostdlib`と独自のリンカ仕様を使います。通常のSHELLは外部の
+カーネルは`-nostdlib`と独自のリンカ仕様を使います。通常のSHELLと任意ビルドのFX-WINDOWは外部の
 elf2x68k SDKの起動コード、DOS/IOCSラッパー、Newlib、コンパイラ補助コードを
 使用します。原文は`LICENSES/`に保持しています。
 

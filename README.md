@@ -26,7 +26,7 @@ of disk images. The software is provided without warranty; see [LICENSE](LICENSE
 
 ![Fuman68k 0.01 startup screen](docs/images/boot.png)
 
-Fuman68k 0.01 booting in MAME (MC68000, 10 MHz, 12 MiB RAM).
+Fuman68k 0.01 booting in MAME (MC68000, 10 MHz, 2 MiB RAM).
 
 This documentation describes the current development version. Future versions may change the implementation, specifications, controls or build procedures described here.
 
@@ -41,6 +41,7 @@ in one English document. Use its language link for the Japanese edition.
 | [Tool XDFs](docs/XDF-GUIDE.md) | Add commands, arrange disks and configure startup |
 | [SHELL](docs/shell.md) | Commands, environment, AUTOEXEC.SH and scripts |
 | [Background tasks](docs/tasks.md) | PROCESS settings, task interfaces and limits |
+| [FX-WINDOW](docs/fx-window.md) | Experimental monochrome desktop, two terminals, clipboard and Files browser |
 | [Canna and Japanese input](docs/canna.md) | Installation, FEP, Vim, diagnostics and distribution terms |
 | [C development (reference)](docs/DEVTOOLS.md) | Not publicly reproducible; the complete reference tool set currently does not fit two XDFs with its notices. Layout, Hello World and licenses |
 | [Compatibility and limits](docs/LIMITATIONS.md) | Supported scope and restrictions |
@@ -125,7 +126,8 @@ Vim settings, diagnostics, limits and licensing are covered together in the
 ## Experimental FX-WINDOW
 
 An optional [FX-WINDOW desktop build](docs/fx-window.md) provides
-graphical windows with two independent SHELL sessions and optional Canna
+monochrome graphical windows, two independent SHELL sessions, text copy/paste,
+a Files browser and optional Canna
 Japanese input. A separate Vim disk and the supplied adapter allow the selected
 native Vim3 build to run inside a terminal. The guide describes setup, controls,
 tested configurations and current limits. It does not replace the default console.

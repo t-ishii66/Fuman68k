@@ -160,6 +160,12 @@ static void desktop(struct fxd_display *d,const struct fxw_rect *clip)
  fill(d,clip,icon.x+20,icon.y+35,8,6,7);
  fill(d,clip,icon.x+12,icon.y+41,24,3,15);
  text(d,clip,icon.x-8,icon.y+50,8,"Terminal",15,4);
+ { struct fxw_rect folder=fxl_files_icon();
+  fill(d,clip,folder.x+2,folder.y+12,44,28,15);
+  fill(d,clip,folder.x+2,folder.y+6,20,6,15);
+  fill(d,clip,folder.x+5,folder.y+16,38,2,0);
+  text(d,clip,folder.x+4,folder.y+50,5,"Files",15,4);
+ }
  fill(d,clip,status.x,status.y,status.w,status.h,7);
  fill(d,clip,status.x,status.y,status.w,1,15);
  text(d,clip,status.x,status.y+2,FXD_STATUS_CELLS,d->status,0,7);
@@ -183,7 +189,7 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
   bevel(d,&clip,&p.outer,7);
   title_color=m->focus==handle?1U:8U;
   fill(d,&clip,p.title.x,p.title.y,p.title.w,p.title.h,title_color);
-  text(d,&clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,15,title_color);
+  text(d,&clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,m->focus==handle?15U:0U,title_color);
   button(d,&clip,&p.minimize,0);button(d,&clip,&p.close,1);
  }
  fill(d,&clip,p.client.x,p.client.y,p.client.w,p.client.h,0);

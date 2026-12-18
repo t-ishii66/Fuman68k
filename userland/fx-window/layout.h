@@ -59,6 +59,8 @@ static inline enum fxl_hit fxl_hit(struct fxw_rect outer,int32_t x,int32_t y)
 }
 static inline struct fxw_rect fxl_icon(void)
 {return (struct fxw_rect){16,32,48,48};}
+static inline struct fxw_rect fxl_files_icon(void)
+{return (struct fxw_rect){104,32,48,48};}
 static inline struct fxw_rect fxl_status(void)
 {return (struct fxw_rect){0,FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT,FXL_SCREEN_WIDTH,FXL_STATUS_HEIGHT};}
 #endif

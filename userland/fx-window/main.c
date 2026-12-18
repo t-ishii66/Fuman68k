@@ -7,6 +7,8 @@
 #include "platform.h"
 #include "layout.h"
 #include "ime.h"
+#include "clipboard.h"
+#include "files_ui.h"
 #include "../../src/fep_bridge.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -32,6 +34,7 @@ struct worker {
  unsigned session,generation;
  fx_handle terminal;
  fxw_handle window;
+ char program[FXFILES_PATH];
 };
 static struct worker workers[WORKERS] __attribute__((aligned(4)));
 static unsigned char gui_usp[STACK_BYTES] __attribute__((aligned(4)));
@@ -41,6 +44,14 @@ static struct dos_prcctrl gui_mailbox;
 static unsigned char gui_message[4];
 static struct terminal_shared channel;
 static struct fx_system terminals;
+static struct fxclip clipboard;
+static struct fxfiles files;
+static fxw_handle files_window;
+static fx_handle files_terminal;
+static struct fx_terminal selection_snapshot;
+static fxw_handle selection_window;
+static struct fxw_rect selection_client;
+static unsigned selection_x,selection_y;
 static struct fxw_manager windows;
 static struct fxd_display display;
 static struct fxp_platform platform;
@@ -75,7 +86,8 @@ static void shell_worker(unsigned index)
  struct worker *w=&workers[index];
  for(;;){
   if(w->job){
-   char path[128]="A:\\BIN\\SHELL.X";
+   char path[FXFILES_PATH];
+   strcpy(path,w->program);
    unsigned char command[258]={0};
    int status=_dos_exec2(2,path,(const char *)command,(const char *)environment);
    w->lookup_result=status;
@@ -112,20 +124,22 @@ static void closing(struct worker *w)
  (void)fxw_restore(&windows,w->window);
  (void)fxw_title(&windows,w->window,CLOSING_TITLE);
 }
-static void open_terminal(void)
+static void open_terminal_program(const char *program)
 {
  unsigned i;struct worker *w=NULL;int result;
- for(i=0;i<WORKERS;++i){
+ for(i=0;!program&&i<WORKERS;++i){
   const struct fxw_window *v=fxw_view(&windows,workers[i].window);
   if(v && v->minimized){(void)fxw_restore(&windows,workers[i].window);return;}
  }
  for(i=0;i<WORKERS;++i)if(!workers[i].terminal && workers[i].id>0){w=&workers[i];break;}
- if(!w){status_result("no free shell worker",-1);return;}
+ if(!w){status_result("no free application worker",-1);return;}
+ if(program&&strlen(program)>=sizeof w->program){status_text("Application path too long");return;}
+ strcpy(w->program,program?program:"A:\\BIN\\SHELL.X");
  result=fxc_create(&w->session,&w->generation);
  if(result<0){status_result("CREATE",result);return;}
  w->terminal=fx_open(&terminals,FXL_TERMINAL_COLS,20);
  if(!w->terminal){status_result("fx_open",0);(void)fxc_close(w->session,w->generation);return;}
- w->window=fxw_open(&windows,(struct fxw_rect){14+(int)i*8,96+(int)i*24,FXL_TERMINAL_WIDTH,20*FXL_CELL_HEIGHT+FXL_TITLE_HEIGHT+2*FXL_BORDER},"Terminal - SHELL.X",w->terminal);
+ w->window=fxw_open(&windows,(struct fxw_rect){14+(int)i*8,96+(int)i*24,FXL_TERMINAL_WIDTH,20*FXL_CELL_HEIGHT+FXL_TITLE_HEIGHT+2*FXL_BORDER},program?"Application":"Terminal - SHELL.X",w->terminal);
  result=w->window?fxc_bind(w->session,w->generation,(unsigned)w->id):FXT_INVALID;
  if(!w->window || result<0){
   status_result(w->window?"BIND_TASK":"fxw_open",w->window?result:0);
@@ -137,6 +151,22 @@ static void open_terminal(void)
  w->closing=0;w->done=0;
  __asm__ volatile("":::"memory");w->job=1;wake(w->id);
  status_text("F2 New F3 Next F4 Min F10 Quit");
+}
+static void open_terminal(void){open_terminal_program(NULL);}
+static void close_files(void)
+{
+ if(!files_window)return;
+ fxfiles_close(&files);(void)fxw_close(&windows,files_window);
+ (void)fx_close(&terminals,files_terminal);files_window=0;files_terminal=0;
+}
+static void open_files(void)
+{
+ if(files_window){(void)fxw_restore(&windows,files_window);(void)fxw_focus(&windows,files_window);return;}
+ files_terminal=fx_open(&terminals,60,20);
+ if(!files_terminal){status_text("No free file-browser surface");return;}
+ files_window=fxw_open(&windows,(struct fxw_rect){220,70,FXL_TERMINAL_WIDTH,344},"Files",files_terminal);
+ if(!files_window){(void)fx_close(&terminals,files_terminal);files_terminal=0;return;}
+ fxfiles_init(&files);status_text("Files | Enter open | Backspace parent | F5 Files");
 }
 static void service_workers(void)
 {
@@ -193,10 +223,21 @@ static void outline_update(const struct fxw_rect *next)
  if(next){outline_rect=*next;outline_visible=fxp_outline(next->x,next->y,next->w,next->h)>0;}
  fxp_end_draw();
 }
+/* Selection snapshots the visible terminal at mouse-down. Output can continue
+ * to drain without changing the text being selected or consuming app keys. */
+static void selection_point(int x,int y,unsigned *col,unsigned *row)
+{
+ int cx=(x-selection_client.x)/FXL_CELL_WIDTH,cy=(y-selection_client.y)/FXL_CELL_HEIGHT;
+ if(x<selection_client.x)cx=0;
+ if(y<selection_client.y)cy=0;
+ if(cx>=(int)selection_snapshot.cols)cx=(int)selection_snapshot.cols-1;
+ if(cy>=(int)selection_snapshot.rows)cy=(int)selection_snapshot.rows-1;
+ *col=(unsigned)cx;*row=(unsigned)cy;
+}
 static void controller(void) __attribute__((noreturn));
 static void controller(void)
 {
- unsigned i,pump,pending_count=0,pending_offset=0;unsigned char pending[FXIME_BYTES];
+ unsigned i,pump,pending_count=0,pending_offset=0;unsigned char pending[FXCLIP_BYTES];
  unsigned pending_session=0,pending_generation=0;
  int quitting=0;struct fxdrag_state drag={0};
  struct fxp_mouse mouse={0,0,0},previous={0,0,0};
@@ -212,7 +253,9 @@ static void controller(void)
  for(;;){
   struct fxw_rect damage;struct fx_damage td;int dirty=0;
   FXP_MARK(100);FXP_COUNT(0,1);
-  FXP_MARK(110);service_workers();FXP_MARK(1110);
+  FXP_MARK(110);service_workers();
+  if(files_window){fxfiles_step(&files);fxfiles_render(&files,&terminals,files_terminal);}
+  FXP_MARK(1110);
   FXP_MARK(120);
   /* Drain bounded input bursts before painting. A redraw must not limit
    * physical key consumption to one event per frame. */
@@ -229,6 +272,7 @@ static void controller(void)
    if(key<0)break;
    if(key>=0){
     FXP_COUNT(1,1);
+    if(selection_window){outline_update(NULL);selection_window=0;if((key&255)==27)continue;}
     if(drag.active){
      outline_update(NULL);(void)fxdrag_finish(&drag,&windows,0);
      if((key&255)==27)continue; /* Escape cancels the move, not the application. */
@@ -237,18 +281,36 @@ static void controller(void)
     status_result("raw key",key);
 #endif
     if((((unsigned)key>>8)&255U)==0x6c){
-     quitting=1;for(i=0;i<WORKERS;++i)closing(&workers[i]);
+     quitting=1;close_files();for(i=0;i<WORKERS;++i)closing(&workers[i]);
     }else if((((unsigned)key>>8)&255U)==0x64){
      if(!quitting)open_terminal();
     }else if((((unsigned)key>>8)&255U)==0x65){
      next_terminal();
     }else if((((unsigned)key>>8)&255U)==0x66){
-     struct worker *w=focused();if(w)(void)fxw_minimize(&windows,w->window);
+     if(windows.focus)(void)fxw_minimize(&windows,windows.focus);
+    }else if((((unsigned)key>>8)&255U)==0x67){
+     if(!quitting)open_files();
+    }else if(files_window&&windows.focus==files_window){
+     char path[FXFILES_PATH];
+     if(fxfiles_key(&files,(unsigned)key,path,sizeof path)){
+      /* Start a distinct EXEC job; never inject commands into a running
+       * shell, editor or other application in an existing terminal. */
+      open_terminal_program(path);
+     }
     }else{struct worker *w=focused();
      if(w){
       unsigned index=(unsigned)(w-workers);int consumed=0;
       unsigned raw=(unsigned)key&65535U;
       /* IOCS B_SFTSNS bit1 is Control; use raw scan so plain Space stays Space. */
+      unsigned modifiers=(unsigned)_iocs_b_sftsns();
+      unsigned scan=(raw>>8)&255U;
+      /* Ctrl+Shift+V uses the physical V scan, even when Control changes ASCII.
+       * Paste is raw terminal input; committed clipboard text bypasses IME. */
+      if((modifiers&3U)==3U && scan==0x2dU){
+       pending_count=clipboard.length;memcpy(pending,clipboard.bytes,pending_count);
+       pending_offset=0;pending_session=w->session;pending_generation=w->generation;
+       status_text(pending_count?"Pasting clipboard":"Clipboard is empty");continue;
+      }
       if(ime.engine){
        unsigned input=raw&255U;
        if(fep_toggle_key(raw,(unsigned)_iocs_b_sftsns()))input=0;
@@ -270,16 +332,50 @@ static void controller(void)
    fxw_handle hit=fxw_hit(&windows,mouse.x,mouse.y);
    const struct fxw_window *v=fxw_view(&windows,hit);
    if(v){
+    int was_focused=windows.focus==hit;
     enum fxl_hit part=fxl_hit(v->rect,mouse.x,mouse.y);
     (void)fxw_focus(&windows,hit);
     if(part==FXL_CLOSE){
+     if(hit==files_window)close_files();
      for(i=0;i<WORKERS;++i)if(workers[i].window==hit)closing(&workers[i]);
     }else if(part==FXL_MINIMIZE){
      (void)fxw_minimize(&windows,hit);
+    }else if(part==FXL_CLIENT&&hit==files_window){
+     struct fxl_parts parts;
+     if(fxl_layout(v->rect,&parts)){
+      int row=(mouse.y-parts.client.y)/16-3;
+      if(row>=0)fxfiles_select(&files,(unsigned)row);
+     }
+    }else if(part==FXL_CLIENT&&was_focused){
+     const struct fx_terminal *t=fx_view(&terminals,v->client);struct fxl_parts parts;
+     if(t&&fxl_layout(v->rect,&parts)){
+      selection_snapshot=*t;selection_window=hit;selection_client=parts.client;
+      selection_point(mouse.x,mouse.y,&selection_x,&selection_y);
+      status_text("Select text; release to copy | Ctrl+Shift+V paste");
+     }
     }else if(part==FXL_TITLE){
      (void)fxdrag_begin(&drag,&windows,hit,mouse.x,mouse.y);
     }
    }else if(!quitting && fxl_contains(fxl_icon(),mouse.x,mouse.y))open_terminal();
+   else if(!quitting && fxl_contains(fxl_files_icon(),mouse.x,mouse.y))open_files();
+  }
+  if(selection_window){
+   unsigned col,row;selection_point(mouse.x,mouse.y,&col,&row);
+   if(!fxw_view(&windows,selection_window)){
+    outline_update(NULL);selection_window=0;
+   }else if(!(mouse.buttons&FXP_MOUSE_LEFT)){
+    outline_update(NULL);
+    (void)fxclip_copy(&clipboard,&selection_snapshot,selection_x,selection_y,col,row);
+    selection_window=0;status_text("Copied selection | Ctrl+Shift+V paste");
+   }else{
+    unsigned first=selection_y*selection_snapshot.cols+selection_x,last=row*selection_snapshot.cols+col;
+    if(first>last){unsigned swap=first;first=last;last=swap;}
+    unsigned top=first/selection_snapshot.cols,bottom=last/selection_snapshot.cols;
+    unsigned left=top==bottom?first%selection_snapshot.cols:0;
+    unsigned right=top==bottom?last%selection_snapshot.cols+1:selection_snapshot.cols;
+    struct fxw_rect r={selection_client.x+(int)left*8,selection_client.y+(int)top*16,(int)(right-left)*8,(int)(bottom-top+1)*16};
+    outline_update(&r);
+   }
   }
   if(drag.active){
    if(!(mouse.buttons&FXP_MOUSE_LEFT)){
@@ -303,6 +399,7 @@ static void controller(void)
   for(i=0;i<WORKERS;++i)if(workers[i].terminal && fx_take_damage(&terminals,workers[i].terminal,&td)>0){
    fxd_terminal_damage(&display,&windows,workers[i].terminal,&td);dirty=1;
   }
+  if(files_terminal&&fx_take_damage(&terminals,files_terminal,&td)>0)fxd_terminal_damage(&display,&windows,files_terminal,&td);
   FXP_MARK(150);
   { struct worker *w=focused();int mode=-1;
    ime_preedit[0]=0;
@@ -316,7 +413,7 @@ static void controller(void)
   FXP_MARK(1150);FXP_MARK(140);
   /* Continue draining application output while dragging, but accumulate its
    * damage. Repaint the latest contents once, after outline removal/release. */
-  (void)dirty;if(!drag.active)(void)fxd_render(&display,&windows,&terminals);FXP_MARK(1140);
+  (void)dirty;if(!drag.active&&!selection_window)(void)fxd_render(&display,&windows,&terminals);FXP_MARK(1140);
   FXP_MARK(1100);
   if(quitting && !active())break;
   FXP_MARK(160);(void)_dos_sleep_pr(10);FXP_MARK(1160);
