@@ -4,7 +4,10 @@
 
 ## Unreleased
 
-- Add an experimental monochrome FX-WINDOW desktop with two application
+- Use a sixteen-level gray palette in FX-WINDOW; include desktop labels in icon
+  click targets and add graphical Files controls, row highlighting and double-click opening.
+
+- Add an experimental grayscale FX-WINDOW desktop with two application
   workers, terminal text selection/paste and a bounded Files browser with
   preview, exclusive file copies, rename and directory creation.
 

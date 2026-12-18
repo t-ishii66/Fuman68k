@@ -40,7 +40,7 @@ MAME上でのFuman68k 0.01の起動画面（MC68000、10MHz、RAM 2MiB）。
 | [ツール入りXDF](docs/XDF-GUIDE.ja.md) | コマンド追加、ディスク構成と起動設定 |
 | [SHELL](docs/shell.ja.md) | コマンド、環境変数、AUTOEXEC.SHとスクリプト |
 | [バックグラウンド処理](docs/tasks.ja.md) | PROCESS設定、タスクAPIと制限 |
-| [FX-WINDOW](docs/fx-window.ja.md) | 実験版モノトーンGUI、2端末、クリップボード、Filesブラウザー |
+| [FX-WINDOW](docs/fx-window.ja.md) | 実験版16階調グレーGUI、2端末、クリップボード、Filesブラウザー |
 | [Cannaと日本語入力](docs/canna.ja.md) | 導入、FEP、Vim、診断、配布条件 |
 | [C開発環境（参考）](docs/DEVTOOLS.ja.md) | 公開資材のみでは再現不可。現ツール一式は通知込みのXDF 2枚に収容不可。配置・Hello World・ライセンス |
 | [互換性と制限](docs/LIMITATIONS.ja.md) | 対応範囲と未対応事項 |
@@ -120,7 +120,7 @@ SHELLや対応するVimに日本語を入力でき、基本の切替キーは**C
 ## 実験版FX-WINDOW
 
 [FX-WINDOWのビルド手順](docs/fx-window.ja.md)を用意しています。
-モノトーンのピクセルGUIで、独立した2つのSHELL、テキストのコピー＆ペースト、
+16階調グレーのピクセルGUIで、独立した2つのSHELL、テキストのコピー＆ペースト、
 Filesブラウザーと、任意のCanna日本語入力を利用できます。
 別途Vim入りディスクを用意し、付属の起動スクリプトを使うと、確認済みのVim3を端末内で操作できます。
 導入・操作方法・確認済みの構成・現在の制限は手順書を参照してください。

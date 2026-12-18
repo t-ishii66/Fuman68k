@@ -53,6 +53,32 @@ int main(void)
  key(&f,0x6a00);key(&f,0x81);key(&f,0x5c);key(&f,8);assert(!f.prompt_bytes);key(&f,27);
  f.selected=1;key(&f,0x6800);enter_text(&f,"B:\\STOP.TXT");assert(f.copying);fxfiles_close(&f);assert(!f.copying&&f.input==-1&&f.output==-1&&closed>0);
  struct fx_system terminals;fx_initialize(&terminals);fx_handle h=fx_open(&terminals,60,20);assert(h);f.dirty=1;fxfiles_render(&f,&terminals,h);assert(!f.dirty);
+ fxfiles_init(&f);scan(&f);
+ assert(!fxfiles_click(&f,0,100,out,sizeof out));assert(!strcmp(f.path,"A:\\"));
+ assert(!fxfiles_click(&f,0,160,out,sizeof out));assert(!strcmp(f.path,"A:\\WORK\\"));scan(&f);
+ assert(!fxfiles_action(&f,1,out,sizeof out));scan(&f);assert(!strcmp(f.path,"A:\\"));
+ assert(!fxfiles_click(&f,2,UINT32_MAX-20U,out,sizeof out));
+ assert(fxfiles_click(&f,2,10,out,sizeof out)==1&&!strcmp(out,"A:\\DEMO.X"));
+ assert(!fxfiles_click(&f,0,200,out,sizeof out));
+ assert(!fxfiles_action(&f,7,out,sizeof out));scan(&f);
+ assert(!fxfiles_click(&f,0,220,out,sizeof out)&&!strcmp(f.path,"A:\\"));
+ assert(!fxfiles_click(&f,99,225,out,sizeof out)&&!f.click_valid);
+ assert(!fxfiles_action(&f,3,out,sizeof out));scan(&f);assert(!strcmp(f.path,"B:\\"));
+ assert(!fxfiles_action(&f,2,out,sizeof out));scan(&f);assert(!strcmp(f.path,"A:\\"));
+ f.selected=1;
+ for(unsigned action=4;action<=6;++action){
+  assert(!fxfiles_action(&f,action,out,sizeof out)&&f.prompt_mode==action-3);
+  assert(!fxfiles_click(&f,0,300,out,sizeof out)&&f.selected==1);
+  assert(!fxfiles_action(&f,1,out,sizeof out)&&!f.prompt_mode);
+ }
+ assert(!fxfiles_action(&f,9,out,sizeof out)&&f.selected==2);
+ assert(!fxfiles_action(&f,8,out,sizeof out)&&f.selected==1);
+ assert(!fxfiles_action(&f,99,out,sizeof out));
+ f.dirty=1;fxfiles_render(&f,&terminals,h);
+ const struct fx_terminal *screen=fx_view(&terminals,h);
+ assert(screen->cells[(FXL_FILES_FIRST_ROW+1)*FX_MAX_COLS].color==0x1f);
+ assert(screen->cells[0].color==0xf0);
+ puts("PASS mouse toolbar, double-click timing/wrap/reload, preview and selected row colors");
  puts("PASS Files: bounded scans, private absolute paths, SJIS parent/edit, preview, launch path, exclusive copy, partial failures, rename/mkdir, close");
  return 0;
 }

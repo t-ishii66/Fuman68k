@@ -56,7 +56,7 @@ int fxp_copy(int sx,int sy,int w,int h,int dx,int dy)
 }
 static void window_damage(struct fxd_display *d,struct fxw_manager *m)
 {struct fxw_rect r;if(fxw_take_damage(m,&r)>0)fxd_damage(d,&r);}
-static void cache_comparison(void)
+static void cache_comparison(int browser)
 {
  static struct fxd_display fast,reference;static struct fx_system sys;
  static unsigned char expected[FXL_SCREEN_WIDTH*FXL_SCREEN_HEIGHT],actual[FXL_SCREEN_WIDTH*FXL_SCREEN_HEIGHT];
@@ -66,7 +66,9 @@ static void cache_comparison(void)
  /* A lower window must never be repainted through the opaque top client. */
  assert(fxw_open(&manager,(struct fxw_rect){8,80,490,370},"underlying window",0));
  win=fxw_open(&manager,(struct fxw_rect){15,90,484,344},"cache",term);assert(win);
- fxd_initialize(&fast);fxd_initialize(&reference);memset(pixels,0,sizeof pixels);
+ fxd_initialize(&fast);fxd_initialize(&reference);
+ if(browser){fxd_browser(&fast,term);fxd_browser(&reference,term);}
+ memset(pixels,0,sizeof pixels);
  for(row=0;row<20;++row){int n=snprintf(text,sizeof text,"\x1b[%u;1HRow%02u \x1b[44m\x82\xa0\x1b[0m",row+1,row);assert(!fx_write(&sys,term,(const uint8_t *)text,(unsigned)n));}
  assert(!fx_write(&sys,term,(const uint8_t *)"\x1b[10;60H",8));
  assert(fxd_render(&fast,&manager,&sys));memcpy(actual,pixels,sizeof actual);
@@ -112,7 +114,8 @@ static void cache_comparison(void)
   memcpy(expected,pixels,sizeof expected);assert(!memcmp(actual,expected,sizeof actual));
   if(round==13){unsigned idle;for(idle=0;idle<20;++idle)assert(!fxd_render(&fast,&manager,&sys));}
  }
- assert(scrolls>before_scroll&&scroll_up&&scroll_down&&scroll_failed&&narrow_scrolls&&right_edge_scrolls);
+ if(browser)assert(scrolls==before_scroll);
+ else assert(scrolls>before_scroll&&scroll_up&&scroll_down&&scroll_failed&&narrow_scrolls&&right_edge_scrolls);
 }
 static void move_comparison(int small)
 {
@@ -317,6 +320,6 @@ int main(void)
   assert(fxd_render(&d,&m,&s));
   for(i=0;i<7;++i)assert(!fxw_close(&m,cover[i]));
  }
- extreme_damage_comparison();cache_comparison();move_comparison(0);move_comparison(1);screen_edge_comparison();
+ extreme_damage_comparison();cache_comparison(0);cache_comparison(1);move_comparison(0);move_comparison(1);screen_edge_comparison();
  puts("PASS pixel renderer dirty/occlusion/SJIS + cached scroll + copied window move/fallback full-image equivalence");return 0;
 }

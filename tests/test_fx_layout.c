@@ -19,6 +19,22 @@ int main(void)
  assert(fxl_hit(r,498,40)==FXL_NONE&&fxl_hit(r,14,448)==FXL_NONE);
  assert(fxl_contains(fxl_icon(),16,32)&&fxl_contains(fxl_icon(),63,79));
  assert(!fxl_contains(fxl_icon(),64,79));
+ {struct fxw_rect icon=fxl_files_icon(),hit=fxl_icon_target(icon);
+  assert(fxl_contains(hit,icon.x+4,icon.y+50));
+  assert(fxl_contains(hit,icon.x+43,icon.y+65));
+  assert(!fxl_contains(hit,hit.x+hit.w,hit.y));
+  assert(!fxl_contains(hit,hit.x,hit.y+hit.h));
+  struct fxw_rect client={222,92,480,320};
+  for(unsigned i=0;i<FXL_FILES_BUTTONS;++i){
+   struct fxw_rect b=fxl_files_button(client,i);
+   assert(b.x>=client.x&&b.y>=client.y&&b.x+b.w<=client.x+client.w);
+   assert(fxl_files_button_hit(client,b.x,b.y)==(int)i);
+   assert(fxl_files_button_hit(client,b.x+b.w-1,b.y+b.h-1)==(int)i);
+   assert(fxl_files_button_hit(client,b.x+b.w,b.y)!=(int)i);
+  }
+  assert(fxl_files_button_hit(client,client.x,client.y)==-1);
+  assert(!fxl_files_button(client,FXL_FILES_BUTTONS).w);
+ }
  {struct fxw_rect status=fxl_status();
   assert(status.x==0&&status.y==FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT);
   assert(status.w==FXL_SCREEN_WIDTH&&status.h==FXL_STATUS_HEIGHT);

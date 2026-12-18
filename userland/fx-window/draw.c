@@ -26,6 +26,8 @@ void fxd_initialize(struct fxd_display *d)
 {if(d)memset(d,0,sizeof(*d));}
 void fxd_invalidate(struct fxd_display *d)
 {if(d){d->valid=0;d->cache_valid=0;}}
+void fxd_browser(struct fxd_display *d,fx_handle h)
+{if(d&&d->browser_terminal!=h){d->browser_terminal=h;fxd_invalidate(d);}}
 void fxd_damage(struct fxd_display *d,const struct fxw_rect *rectangle)
 {
  struct fxw_rect r;unsigned i;
@@ -142,40 +144,48 @@ static void bevel(struct fxd_display *d,const struct fxw_rect *clip,const struct
 {
  fill(d,clip,r->x,r->y,r->w,r->h,face);
  fill(d,clip,r->x,r->y,r->w,2,15);fill(d,clip,r->x,r->y,2,r->h,15);
- fill(d,clip,r->x,r->y+r->h-2,r->w,2,8);fill(d,clip,r->x+r->w-2,r->y,2,r->h,8);
+ fill(d,clip,r->x,r->y+r->h-2,r->w,2,5);fill(d,clip,r->x+r->w-2,r->y,2,r->h,5);
 }
 static void desktop(struct fxd_display *d,const struct fxw_rect *clip)
 {
  struct fxw_rect icon=fxl_icon(),status=fxl_status();
- fill(d,clip,clip->x,clip->y,clip->w,clip->h,4);
- fill(d,clip,0,0,FXL_SCREEN_WIDTH,24,1);
- text(d,clip,12,4,62,"FX-WINDOW",15,1);
+ fill(d,clip,clip->x,clip->y,clip->w,clip->h,9);
+ fill(d,clip,0,0,FXL_SCREEN_WIDTH,24,3);
+ text(d,clip,12,4,62,"FX-WINDOW",15,3);
  /* Original geometric terminal icon: monitor, screen and stand. */
- bevel(d,clip,&(struct fxw_rect){icon.x+3,icon.y+3,42,32},7);
+ bevel(d,clip,&(struct fxw_rect){icon.x+3,icon.y+3,42,32},12);
  fill(d,clip,icon.x+7,icon.y+7,34,23,0);
  fill(d,clip,icon.x+11,icon.y+12,2,2,10);
  fill(d,clip,icon.x+13,icon.y+14,2,2,10);
  fill(d,clip,icon.x+11,icon.y+16,2,2,10);
  fill(d,clip,icon.x+20,icon.y+19,10,2,10);
- fill(d,clip,icon.x+20,icon.y+35,8,6,7);
+ fill(d,clip,icon.x+20,icon.y+35,8,6,12);
  fill(d,clip,icon.x+12,icon.y+41,24,3,15);
- text(d,clip,icon.x-8,icon.y+50,8,"Terminal",15,4);
+ text(d,clip,icon.x-8,icon.y+50,8,"Terminal",0,9);
  { struct fxw_rect folder=fxl_files_icon();
   fill(d,clip,folder.x+2,folder.y+12,44,28,15);
   fill(d,clip,folder.x+2,folder.y+6,20,6,15);
   fill(d,clip,folder.x+5,folder.y+16,38,2,0);
-  text(d,clip,folder.x+4,folder.y+50,5,"Files",15,4);
+  text(d,clip,folder.x+4,folder.y+50,5,"Files",0,9);
  }
- fill(d,clip,status.x,status.y,status.w,status.h,7);
+ fill(d,clip,status.x,status.y,status.w,status.h,12);
  fill(d,clip,status.x,status.y,status.w,1,15);
- text(d,clip,status.x,status.y+2,FXD_STATUS_CELLS,d->status,0,7);
+ text(d,clip,status.x,status.y+2,FXD_STATUS_CELLS,d->status,0,12);
 }
 static void button(struct fxd_display *d,const struct fxw_rect *clip,const struct fxw_rect *r,int close)
 {
- int i;bevel(d,clip,r,7);
+ int i;bevel(d,clip,r,12);
  if(close)for(i=4;i<12;++i){
   fill(d,clip,r->x+i,r->y+i,1,1,0);fill(d,clip,r->x+15-i,r->y+i,1,1,0);
  }else fill(d,clip,r->x+4,r->y+10,8,2,0);
+}
+static void browser_toolbar(struct fxd_display *d,const struct fxw_rect *clip,struct fxw_rect client)
+{
+ static const char *const labels[FXL_FILES_BUTTONS]={"Open","Up","A:","B:","Copy","Rename","Mkdir","Reload","^","v"};
+ for(unsigned i=0;i<FXL_FILES_BUTTONS;++i){
+  struct fxw_rect r=fxl_files_button(client,i);
+  bevel(d,clip,&r,12);text(d,clip,r.x+4,r.y+(r.h==16?0:2),(r.w-8)/8,labels[i],0,12);
+ }
 }
 static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,const struct fxw_manager *m,const struct fx_system *s,fxw_handle handle,int client_only)
 {
@@ -186,13 +196,14 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
  if(!w || !fxl_layout(w->rect,&p) || !intersect(&p.outer,damage,&clip) || !intersect(&clip,&workspace,&clip))return;
  fxp_clip(clip.x,clip.y,clip.w,clip.h);
  if(!client_only){
-  bevel(d,&clip,&p.outer,7);
-  title_color=m->focus==handle?1U:8U;
+  bevel(d,&clip,&p.outer,12);
+  title_color=m->focus==handle?3U:12U;
   fill(d,&clip,p.title.x,p.title.y,p.title.w,p.title.h,title_color);
   text(d,&clip,p.title.x+4,p.title.y+2,(p.minimize.x-p.title.x-8)/8,w->title,m->focus==handle?15U:0U,title_color);
   button(d,&clip,&p.minimize,0);button(d,&clip,&p.close,1);
  }
- fill(d,&clip,p.client.x,p.client.y,p.client.w,p.client.h,0);
+ unsigned base_bg=w->client==d->browser_terminal?15U:0U;
+ fill(d,&clip,p.client.x,p.client.y,p.client.w,p.client.h,base_bg);
  t=fx_view(s,w->client);
  if(!t || !intersect(&p.client,&clip,&client_clip))return;
  /* Only rows/cells intersecting damage are visited. One preceding lead cell
@@ -214,7 +225,7 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
    if(wide && (x+1>=cols || c[1].wide!=FX_WIDE_TAIL || c[1].glyph!=c->glyph)){wide=0;code='?';}
    /* The clipped client background was already cleared above. Most shell
     * cells are blank: do not clear their sixteen scanlines a second time. */
-   if(!wide&&code==' '&&!(c->color>>4))continue;
+   if(!wide&&code==' '&&(c->color>>4)==base_bg)continue;
    glyph(d,&client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
   }
  }
@@ -222,6 +233,7 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
   const struct fx_cell *c=&t->cells[t->y*FX_MAX_COLS+t->x];
   fill(d,&client_clip,p.client.x+t->x*8,p.client.y+t->y*16+14,c->wide==FX_WIDE_LEAD?16:8,2,15);
  }
+ if(w->client==d->browser_terminal)browser_toolbar(d,&client_clip,p.client);
 }
 static int same_rect(const struct fxw_rect *a,const struct fxw_rect *b)
 {return a->x==b->x&&a->y==b->y&&a->w==b->w&&a->h==b->h;}
@@ -256,9 +268,10 @@ static void prepare_cached_update(struct fxd_display *d,const struct fxw_manager
     !same_rect(&client,&d->cache_client)||t->cols!=d->cache_cols||t->rows!=d->cache_rows){fxd_damage(d,&d->pending_client);return;}
  rows=(int)t->rows;
  for(y=0;y<t->rows;++y)if(!memcmp(t->cells+y*FX_MAX_COLS,d->cache+y*FX_MAX_COLS,t->cols*sizeof(struct fx_cell)))++best;
- /* Prefer zero, then smaller shifts. A distance n can match at most
+ /* Browser toolbar pixels are not terminal cells and must never scroll.
+  * Prefer zero, then smaller shifts. A distance n can match at most
   * rows-n rows; stop once no remaining candidate can beat the best. */
- for(distance=1;distance<rows&&best<(unsigned)(rows-distance);++distance){
+ for(distance=1;t!=fx_view(s,d->browser_terminal)&&distance<rows&&best<(unsigned)(rows-distance);++distance){
   for(direction=-1;direction<=1;direction+=2){
    candidate=direction<0?-distance:distance;score=0;
    for(y=(unsigned)(candidate>0?candidate:0);y<t->rows&&((int)y-candidate)<rows;++y){

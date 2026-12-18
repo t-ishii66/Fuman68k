@@ -22,7 +22,7 @@ static void message(struct fxfiles *f,const char *s,int error)
  f->dirty=1;
 }
 static void reload(struct fxfiles *f)
-{f->count=f->selected=f->offset=f->started=f->truncated=0;f->scanning=f->dirty=1;message(f,"Reading directory...",0);}
+{++f->revision;f->click_valid=0;f->count=f->selected=f->offset=f->started=f->truncated=0;f->scanning=f->dirty=1;message(f,"Reading directory...",0);}
 void fxfiles_init(struct fxfiles *f)
 {memset(f,0,sizeof *f);strcpy(f->path,"A:\\");f->input=f->output=-1;reload(f);}
 static int join(char *out,unsigned cap,const char *base,const char *name)
@@ -69,7 +69,7 @@ void fxfiles_step(struct fxfiles *f)
   if(!join(pattern,sizeof pattern,f->path,"*.*")){f->scanning=0;message(f,"Path too long",-1);return;}
   memset(&f->search,0,sizeof f->search);result=_dos_files(&f->search,pattern,0x37);f->started=1;
  }else result=_dos_nfiles(&f->search);
- if(result<0){f->scanning=0;message(f,result==-2||result==-18?"Enter: open | Backspace: parent":"Cannot read directory",result==-2||result==-18?0:result);return;}
+ if(result<0){f->scanning=0;message(f,result==-2||result==-18?"Double-click or Open | Up: parent":"Cannot read directory",result==-2||result==-18?0:result);return;}
  if(!memchr(f->search.name,0,sizeof f->search.name)){f->scanning=0;message(f,"Invalid directory entry",-1);return;}
  if(!strcmp(f->search.name,".")||!strcmp(f->search.name,"..")||(f->search.atr&8))return;
  if(f->count==FXFILES_ENTRIES){f->scanning=0;f->truncated=1;message(f,"Directory truncated: first 128 entries",0);return;}
@@ -123,6 +123,7 @@ static void prompt_finish(struct fxfiles *f)
 int fxfiles_key(struct fxfiles *f,unsigned raw,char *open_path,unsigned capacity)
 {
  unsigned c=raw&255U,scan=(raw>>8)&255U;
+ f->click_valid=0;
  if(f->viewing){
   if(c==8||c==27){if(f->input>=0)(void)_dos_close(f->input);f->input=-1;f->viewing=0;reload(f);}
   return 0;
@@ -156,12 +157,38 @@ int fxfiles_key(struct fxfiles *f,unsigned raw,char *open_path,unsigned capacity
    if(ext&&(!strcmp(ext,".X")||!strcmp(ext,".x")||!strcmp(ext,".R")||!strcmp(ext,".r")))return 1;
    f->input=_dos_open(open_path,0);
    if(f->input<0)message(f,"Cannot preview file",f->input);
-   else{f->viewing=1;f->scanning=0;f->preview_bytes=0;message(f,"Reading preview...",0);}
+   else{strcpy(f->source,open_path);f->viewing=1;f->scanning=0;f->preview_bytes=0;message(f,"Reading preview...",0);}
   }
  }
  if(f->selected<f->offset)f->offset=f->selected;
  if(f->selected>=f->offset+FXFILES_LINES)f->offset=f->selected-FXFILES_LINES+1;
  f->dirty=1;return 0;
+}
+int fxfiles_action(struct fxfiles *f,unsigned action,char *open_path,unsigned capacity)
+{
+ f->click_valid=0;
+ if(action>=FXL_FILES_BUTTONS)return 0;
+ if(f->copying){message(f,"Copy in progress",0);return 0;}
+ if(f->prompt_mode){
+  if(action<2)return fxfiles_key(f,action?27U:13U,open_path,capacity);
+  message(f,"Enter destination; Open accepts, Up cancels",0);return 0;
+ }
+ if(action==2||action==3||action==7){
+  if(f->viewing)(void)fxfiles_key(f,8,open_path,capacity);
+  if(action!=7){f->path[0]=action==2?'A':'B';f->path[1]=':';f->path[2]='\\';f->path[3]=0;}
+  reload(f);return 0;
+ }
+ {static const unsigned keys[FXL_FILES_BUTTONS]={13,8,0,0,0x6800,0x6900,0x6a00,0,0x3c00,0x3e00};
+  return fxfiles_key(f,keys[action],open_path,capacity);}
+}
+int fxfiles_click(struct fxfiles *f,unsigned row,uint32_t ticks,char *open_path,unsigned capacity)
+{
+ if(f->copying||f->viewing||f->prompt_mode||row>=FXFILES_LINES||f->offset+row>=f->count){f->click_valid=0;return 0;}
+ unsigned at=f->offset+row;
+ int twice=f->click_valid&&f->click_index==at&&f->click_revision==f->revision&&(uint32_t)(ticks-f->click_tick)<=60U;
+ fxfiles_select(f,row);
+ if(twice){f->click_valid=0;return fxfiles_key(f,13,open_path,capacity);}
+ f->click_valid=1;f->click_index=at;f->click_revision=f->revision;f->click_tick=ticks;return 0;
 }
 void fxfiles_select(struct fxfiles *f,unsigned row)
 {if(row<FXFILES_LINES&&f->offset+row<f->count){f->selected=f->offset+row;f->dirty=1;}}
@@ -180,9 +207,9 @@ static void short_line(struct fx_system *s,fx_handle h,const char *text,unsigned
 void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
 {
  char line[128];if(!f->dirty)return;f->dirty=0;
- output(s,h,"\033[0m\033[2J\033[H\033[?25l");
+ output(s,h,"\033[0;37;1m\033[7m\033[2J\033[H\033[?25l");
  /* Clip paths by renderer, not by truncating a Shift-JIS byte pair. */
- short_line(s,h,f->path,58);output(s,h,"\r\nF6 Copy F7 Rename F8 Mkdir F9 A/B\r\n\r\n");
+ short_line(s,h,f->viewing?f->source:f->path,58);output(s,h,"\r\n\r\n\r\n  Name                    Kind / Bytes\r\n");
  if(f->viewing){
   unsigned at=0;
   for(unsigned row=0;row<FXFILES_LINES;++row){
@@ -207,10 +234,12 @@ void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
    append(line,sizeof line,&used,e->name);
    while(used<25)line[used++]=' ';
    line[used]=0;append(line,sizeof line,&used,e->directory?"<DIR> ":"");decimal(number,(uint32_t)e->size);append(line,sizeof line,&used,number);
-   output(s,h,line);
+   if(at==f->selected)output(s,h,"\033[0;37;1;41m");
+   unsigned n=(unsigned)strlen(line);while(n<58)line[n++]=' ';line[n]=0;
+   output(s,h,line);output(s,h,"\033[0;37;1m\033[7m");
   }
   output(s,h,"\r\n");
  }
  short_line(s,h,f->message,58);output(s,h,"\r\n");
- if(f->prompt_mode){output(s,h,f->prompt_mode==1?"Copy to: ":f->prompt_mode==2?"Rename to: ":"Mkdir: ");short_line(s,h,f->prompt,48);}
+ if(f->prompt_mode){output(s,h,f->prompt_mode==1?"Copy to: ":f->prompt_mode==2?"Rename to: ":"Mkdir: ");short_line(s,h,f->prompt,48);output(s,h,"\033[?25h");}
 }

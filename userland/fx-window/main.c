@@ -156,7 +156,7 @@ static void open_terminal(void){open_terminal_program(NULL);}
 static void close_files(void)
 {
  if(!files_window)return;
- fxfiles_close(&files);(void)fxw_close(&windows,files_window);
+ fxfiles_close(&files);fxd_browser(&display,0);(void)fxw_close(&windows,files_window);
  (void)fx_close(&terminals,files_terminal);files_window=0;files_terminal=0;
 }
 static void open_files(void)
@@ -166,7 +166,7 @@ static void open_files(void)
  if(!files_terminal){status_text("No free file-browser surface");return;}
  files_window=fxw_open(&windows,(struct fxw_rect){220,70,FXL_TERMINAL_WIDTH,344},"Files",files_terminal);
  if(!files_window){(void)fx_close(&terminals,files_terminal);files_terminal=0;return;}
- fxfiles_init(&files);status_text("Files | Enter open | Backspace parent | F5 Files");
+ fxd_browser(&display,files_terminal);fxfiles_init(&files);status_text("Files | Double-click / Open | Up parent | F5 Files");
 }
 static void service_workers(void)
 {
@@ -343,8 +343,14 @@ static void controller(void)
     }else if(part==FXL_CLIENT&&hit==files_window){
      struct fxl_parts parts;
      if(fxl_layout(v->rect,&parts)){
-      int row=(mouse.y-parts.client.y)/16-3;
-      if(row>=0)fxfiles_select(&files,(unsigned)row);
+      char path[FXFILES_PATH];int result=0;
+      int action=fxl_files_button_hit(parts.client,mouse.x,mouse.y);
+      if(action>=0)result=fxfiles_action(&files,(unsigned)action,path,sizeof path);
+      else{
+       int row=(mouse.y-parts.client.y)/16-FXL_FILES_FIRST_ROW;
+       if(row>=0){struct iocs_time ticks=_iocs_ontime();result=fxfiles_click(&files,(unsigned)row,(uint32_t)ticks.sec,path,sizeof path);}
+      }
+      if(result)open_terminal_program(path);
      }
     }else if(part==FXL_CLIENT&&was_focused){
      const struct fx_terminal *t=fx_view(&terminals,v->client);struct fxl_parts parts;
@@ -356,8 +362,8 @@ static void controller(void)
     }else if(part==FXL_TITLE){
      (void)fxdrag_begin(&drag,&windows,hit,mouse.x,mouse.y);
     }
-   }else if(!quitting && fxl_contains(fxl_icon(),mouse.x,mouse.y))open_terminal();
-   else if(!quitting && fxl_contains(fxl_files_icon(),mouse.x,mouse.y))open_files();
+   }else if(!quitting && fxl_contains(fxl_icon_target(fxl_icon()),mouse.x,mouse.y))open_terminal();
+   else if(!quitting && fxl_contains(fxl_icon_target(fxl_files_icon()),mouse.x,mouse.y))open_files();
   }
   if(selection_window){
    unsigned col,row;selection_point(mouse.x,mouse.y,&col,&row);

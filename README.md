@@ -41,7 +41,7 @@ in one English document. Use its language link for the Japanese edition.
 | [Tool XDFs](docs/XDF-GUIDE.md) | Add commands, arrange disks and configure startup |
 | [SHELL](docs/shell.md) | Commands, environment, AUTOEXEC.SH and scripts |
 | [Background tasks](docs/tasks.md) | PROCESS settings, task interfaces and limits |
-| [FX-WINDOW](docs/fx-window.md) | Experimental monochrome desktop, two terminals, clipboard and Files browser |
+| [FX-WINDOW](docs/fx-window.md) | Experimental 16-level grayscale desktop, two terminals, clipboard and Files browser |
 | [Canna and Japanese input](docs/canna.md) | Installation, FEP, Vim, diagnostics and distribution terms |
 | [C development (reference)](docs/DEVTOOLS.md) | Not publicly reproducible; the complete reference tool set currently does not fit two XDFs with its notices. Layout, Hello World and licenses |
 | [Compatibility and limits](docs/LIMITATIONS.md) | Supported scope and restrictions |
@@ -126,7 +126,7 @@ Vim settings, diagnostics, limits and licensing are covered together in the
 ## Experimental FX-WINDOW
 
 An optional [FX-WINDOW desktop build](docs/fx-window.md) provides
-monochrome graphical windows, two independent SHELL sessions, text copy/paste,
+16-level grayscale graphical windows, two independent SHELL sessions, text copy/paste,
 a Files browser and optional Canna
 Japanese input. A separate Vim disk and the supplied adapter allow the selected
 native Vim3 build to run inside a terminal. The guide describes setup, controls,

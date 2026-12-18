@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * The single physical-display/input owner. All font rendering stays in IOCS. */
 #include "platform.h"
-#include "monochrome.h"
+#include "grayscale.h"
 #include "graphics.h"
 #include <stdlib.h>
 #include <string.h>
@@ -48,10 +48,6 @@ static void console_bounds(struct fxp_platform *p)
 int fxp_open(struct fxp_platform *p)
 {
  int mode;unsigned i;struct fxp_bitmap *bitmap;
- /* White/black GUI. Color indices remain an internal drawing convention;
-  * this alone does not reduce the number of TVRAM planes being copied. */
- static const unsigned short palette[16]={0,0,0xfffe,0xfffe,0,0xfffe,0xfffe,0xfffe,
-  0xfffe,0xfffe,0xfffe,0xfffe,0xfffe,0xfffe,0xfffe,0xfffe};
  if(!p)return -1;
  memset(p,0,sizeof(*p));mode=_iocs_crtmod(-1);
  if(mode!=16&&mode!=20&&mode!=24)return -1;
@@ -82,12 +78,12 @@ int fxp_open(struct fxp_platform *p)
  _iocs_crtmod(4);_iocs_g_clr_on();_iocs_b_curoff();
  /* Mode4 has four 16-color pages: show only our C00000 page at origin. */
  (void)_iocs_apage(0);(void)_iocs_home(0,0,0);(void)_iocs_vpage(1);
- for(i=0;i<16;++i)(void)_iocs_gpalet((int)i,palette[i]);
+ for(i=0;i<16;++i)(void)_iocs_gpalet((int)i,fxgray_palette(i));
 #endif
  _iocs_ms_init();_iocs_ms_limit(0,0,FXP_WIDTH-1,FXP_HEIGHT-1);
  _iocs_ms_curst(FXP_WIDTH/2,FXP_HEIGHT/2);
 #if FX_TVRAM
- for(i=0;i<16;++i)(void)_iocs_tpalet2((int)i,palette[i]);
+ for(i=0;i<16;++i)(void)_iocs_tpalet2((int)i,fxgray_palette(i));
 #endif
  memset(ascii_valid,0,sizeof ascii_valid);memset(wide_cache,0,sizeof wide_cache);wide_next=0;
  p->opened=1;mouse_show();return 0;
@@ -166,7 +162,8 @@ void fxp_glyph(int x,int y,uint16_t glyph,unsigned fg,unsigned bg,int wide)
   }
   bits=wide_cache[i].bits;
  }
- fxmono_glyph(&fg,&bg);
+ /* ANSI normal white remains readable against a black terminal. */
+ if(fg==7U&&bg==0U)fg=15U;
  fxg_bitmap(x,y,bits,wide?16U:8U,16,fg,bg);
 }
 void fxp_putrun(unsigned x,unsigned y,unsigned width,unsigned attr,const char *text)

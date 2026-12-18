@@ -2,7 +2,7 @@
 
 [日本語](fx-window.ja.md)
 
-FX-WINDOW is a **768×512 monochrome pixel GUI** for Fuman68k. It provides two
+FX-WINDOW is a **768×512 16-level grayscale pixel GUI** for Fuman68k. It provides two
 independent DOS-console application workers, graphical windows, a shared text
 clipboard and a small Files browser. Terminal windows use 60×20 cells with
 8×16 ASCII and 16×16 Shift-JIS glyphs. It is under development; behavior and
@@ -33,7 +33,7 @@ Boot `build/fx-window-canna/fxwin.xdf`. This variant does not need a separate
 `CANNA.X --install` service. See [Canna setup and licenses](canna.md).
 The ASCII configuration targets 2 MiB; use at least 4 MiB for Canna and Vim.
 GCC, Vim and other external applications are supplied separately.
-The Canna desktop image is nearly full (2 KiB free in the selected build);
+The Canna desktop image is full (no free data clusters in the selected build);
 keep working files and larger applications on a separate writable B disk.
 
 ## Windows and terminals
@@ -42,7 +42,8 @@ keep working files and larger applications on a separate writable B disk.
 - F3: focus the next terminal. F4: minimize the focused window.
 - F5 or the Files icon: open or restore the Files browser.
 - F10: request shutdown. Close editors normally, then type `exit` in each SHELL.
-- Click to focus; drag the title bar's outline and release to move. Esc cancels.
+- Both desktop icon pictures and their labels are clickable.
+  Click to focus; drag the title bar's outline and release to move. Esc cancels.
   Horizontal dragging uses two-pixel steps. Minimize and close buttons are in
   the title bar. A terminal close requests cooperative exit, without killing it.
 
@@ -79,6 +80,12 @@ terminal's working directory. The first 128 entries are shown; larger lists
 are explicitly marked as truncated. Up/Down select and scroll; clicking a row
 selects it. Enter opens a directory; Backspace goes to its parent. F9 switches
 between floppy drives A and B. HDD browsing is not certified.
+
+The graphical toolbar provides **Open, Up, A:, B:, Copy, Rename, Mkdir and
+Reload**. The small up/down buttons move the selection. Click a row to select
+it (the row is highlighted); double-click the same row within 600 ms, or press
+Open, to open it. Up returns from preview or goes to the parent directory.
+Open accepts a destination prompt and Up cancels it.
 
 Enter on `.X`/`.R` starts it directly in a **free** application worker, leaving
 existing terminals alone. With both workers occupied, finish an application
@@ -123,9 +130,8 @@ Files remain Shift-JIS. This does not use the separately resident console FEP.
 ## Display, performance and restoration
 
 Start from the ordinary text console. The default renderer accesses bitmapped
-text VRAM directly; graphics and sprites are hidden. The current monochrome
-palette still uses the four-plane backend, so the palette change alone does
-**not** reduce copy traffic. Glyphs come from runtime IOCS calls; no ROM or
+text VRAM directly; graphics and sprites are hidden. Sixteen distinct gray palette values use the existing four-plane backend.
+Changing from the previous black/white palette does not reduce copy traffic. Glyphs come from runtime IOCS calls; no ROM or
 extracted fonts are included. The console-entry profile restores four visible
 text planes, palettes, screen mode, cursor, bounds/color and mouse position
 and visibility. Custom mouse patterns/bounds and arbitrary prior graphics
@@ -139,7 +145,7 @@ controls, not complete VT100 behavior. Arbitrary Vim ports are not certified.
 
 Earlier TVRAM checks covered two SHELLs, Vim editing/saving, Canna, dragging and
 normal console restoration (2 MiB ASCII / 4 MiB Canna; a compiler experiment used
-12 MiB). Selected monochrome MAME checks also confirmed terminal-to-terminal paste,
+12 MiB). Selected MAME checks on the earlier black/white build also confirmed terminal-to-terminal paste,
 Files copy/rename/preview without changing a shell directory, application launch,
 and Canna input saved by Vim. These checks do not certify all failure cases. Actual hardware,
 X68000Z and current MPX68K acceptance remain pending.

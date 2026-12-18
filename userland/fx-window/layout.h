@@ -59,6 +59,26 @@ static inline enum fxl_hit fxl_hit(struct fxw_rect outer,int32_t x,int32_t y)
 }
 static inline struct fxw_rect fxl_icon(void)
 {return (struct fxw_rect){16,32,48,48};}
+/* The label is part of a desktop icon's clickable target. */
+static inline struct fxw_rect fxl_icon_target(struct fxw_rect icon)
+{return (struct fxw_rect){icon.x-8,icon.y,icon.w+16,68};}
+#define FXL_FILES_FIRST_ROW 4
+#define FXL_FILES_LINES 13
+#define FXL_FILES_BUTTONS 10
+static inline struct fxw_rect fxl_files_button(struct fxw_rect client,unsigned index)
+{
+ static const unsigned char widths[8]={48,32,24,24,48,64,56,56};
+ int x=client.x+4;
+ if(index>=FXL_FILES_BUTTONS)return (struct fxw_rect){0,0,0,0};
+ if(index>=8)return (struct fxw_rect){client.x+440+(int)(index-8)*20,client.y+48,18,16};
+ for(unsigned i=0;i<index;++i)x+=widths[i]+2;
+ return (struct fxw_rect){x,client.y+18,widths[index],20};
+}
+static inline int fxl_files_button_hit(struct fxw_rect client,int x,int y)
+{
+ for(unsigned i=0;i<FXL_FILES_BUTTONS;++i)if(fxl_contains(fxl_files_button(client,i),x,y))return (int)i;
+ return -1;
+}
 static inline struct fxw_rect fxl_files_icon(void)
 {return (struct fxw_rect){104,32,48,48};}
 static inline struct fxw_rect fxl_status(void)
