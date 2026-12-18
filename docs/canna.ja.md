@@ -9,15 +9,50 @@
 
 標準のFuman起動ディスクには`BIN/CANNA.X`・辞書・ライセンス文書が入ります。
 上流Cannaのソースはビルド時に取得し、Gitには同梱していません。
+本書は開発中の現行版の説明であり、将来の版では実装・操作・ビルド手順が変わる可能性があります。
+
+## この文書の案内
+
+| 内容 | このファイル内の節 |
+| --- | --- |
+| ソースと生成物の配置 | [実装の配置](#integration) |
+| Ubuntu・構成選択・オフライン取得 | [ビルド](#build) |
+| パッケージの格納・CONFIG.SYS・AUTOEXEC.SH | [カスタムツリー](#custom-tree) |
+| 常駐・キー操作・Vim・制限 | [コンソールFEP](#resident) |
+| 単体変換・文章の保存 | [単体コマンド](#standalone) |
+| Canna＋VimのA/B構成 | [編集用2枚](#editing-disks) |
+| CANCHKと診断用Bディスク | [診断](#diagnostic) |
+| 採用条件・再配布・原文 | [ライセンス](#licenses) |
+
+<a id="integration"></a>
+
+## 実装の配置
+
+`userland/canna/`は、Fuman独自の接続部分のソースと、コンポーネント別ビルドの入口です。
+ローマ字・Shift-JIS変換、候補の表示・操作、常駐コンソールFEP、対象機の設定、
+DOSファイル操作への接続を含み、独自部分にはMITライセンスを適用します。
+取得・ビルド・ホスト側の辞書作成・パッケージ化の補助ツールは`tools/optional/`にあります。
+上流ソース、生成した辞書と実行ファイルは、Git管理対象外の`build/optional/canna/`に置きます。
+別途Cannaのソースをチェックアウトする必要はありません。
+
+<a id="build"></a>
 
 ## Ubuntuでのビルド
 
 [ビルドガイド](BUILD.ja.md)のUbuntu環境とSDKを使います。
+別の作業ディレクトリを指定した場合を除き、ホスト側コマンドはFumanのソースルートで実行します。
 標準の`make`は固定版Cannaの構成要素を自動で用意します。
 Ubuntuの前提パッケージに含まれる`build-essential`は、ホスト側の辞書作成ツールに必要です。
 
-コンポーネント別に作成する場合は、`userland/canna/`で`make fetch`、
-`make build SDK_BIN=/absolute/path/to/m68k-xelf/bin`、`make dictionaries`、`make package`を使えます。
+コンポーネントを新規に一つずつ作成する場合は、次を使えます。
+
+```sh
+make -C userland/canna fetch
+make -C userland/canna build SDK_BIN=/absolute/path/to/m68k-xelf/bin
+make -C userland/canna dictionaries
+make -C userland/canna package
+```
+
 `tools/optional/canna.py`にも同名の操作があります。
 `ensure`は完成済みの構成要素を検証して再利用し、変更された部分を再ビルドします。
 
@@ -37,15 +72,110 @@ Ubuntuの前提パッケージに含まれる`build-essential`は、ホスト側
 作成ツールが残りの空き容量を表示します。辞書データは約715KiBです。
 常駐サービスのコードの大きさによって残容量は変わります。
 
+標準ビルドはMC68000用コマンドとホスト側で生成する辞書を作ります。
+初回のCanna取得にはネット接続が必要で、pipによる追加パッケージは不要です。
+検証済みの生成物は次回のビルドで再利用します。
+
+Cannaなしの対話用ディスクや、独自アプリへCannaを追加する場合の指定は次のとおりです。
+独自`PROGRAM=`の媒体は既定でCannaを含まず、`WITH_CANNA=1`で容量が足りる場合に追加します。
+
+```sh
+make WITH_CANNA=0 OUTPUT=build/minimal.xdf
+make PROGRAM=/absolute/path/DEMO.X WITH_CANNA=1 OUTPUT=build/demo-canna.xdf
+```
+
+部品としてCannaパッケージだけを用意するターゲットは`make canna-package`です。
+
+| 作成方法 | 起動プログラム | Canna・辞書 | その他のツール |
+| --- | --- | --- | --- |
+| `make` | SHELL.X | 入る。FEPは自動常駐しない | 入らない |
+| `make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf` | SHELL.X | 入り、起動時に常駐 | 入らない |
+| `make WITH_CANNA=0 OUTPUT=build/minimal.xdf` | SHELL.X | 入らない | 入らない |
+| `make PROGRAM=/path/DEMO.X OUTPUT=build/demo.xdf` | 指定したDEMO.X | 既定では入らない | 自分で追加したもの |
+| 下のカスタムツリー | SHELL.X | コピーした場合か`WITH_CANNA=1`の場合 | 自分で追加したもの |
+
+<a id="custom-tree"></a>
+
+## カスタムツリーへの格納と起動設定
+
+以下のホスト側手順は、Cannaを格納するか、常駐させるかを自分で選ぶ場合のものです。
+構成ごとに新しいツリーを使います。ASCIIの8.3形式の名前だけを使い、
+SHELL.X・FUMAN.SYS・FUMANJNL.SYSは作成ツールが入れるので重複して置きません。
+
+```sh
+make parts
+mkdir -p build/cli-root/BIN build/cli-root/LICENSES build/cli-root/WORK build/cli-root/TMP
+```
+
+**Cannaあり**の場合は、完全なパッケージをツリーへコピーします。
+
+```sh
+make canna-package
+cp -a build/optional/canna/package/. build/cli-root/
+```
+
+BIN/CANNA.X・SHARE/IME・LICENSESを一緒に入れます。CANNA.Xだけでは動きません。
+基本通知の自動追加と同じ名前の原通知は、内容が同じなら重複して格納しません。
+辞書データは約715KiBです。**Cannaなし**なら上のパッケージ作成・コピーを省き、
+後述のPROCESS指定と常駐コマンドも追加しません。
+
+最初のPATHを指定するAUTOEXEC.SHを用意します。
+
+```sh
+cat > build/cli-root/AUTOEXEC.SH <<'EOF'
+path A:\BIN
+EOF
+```
+
+**日本語コンソール入力を自動常駐させる場合**だけ、さらに次を実行します。
+
+```sh
+printf 'PROCESS=8 2 1\n' > build/cli-root/CONFIG.SYS
+printf 'A:\\BIN\\CANNA.X --install\n' >> build/cli-root/AUTOEXEC.SH
+```
+
+自分のCONFIG.SYSやAUTOEXEC.SHを使う場合は、`WITH_FEP=0`のまま格納します。
+`WITH_FEP=1`とツリー内のCONFIG.SYS／AUTOEXEC.SHは競合エラーになります。
+**Cannaを入れるが常駐しない場合**はPROCESS指定と常駐コマンドを省略します。
+単体変換は使えますが、SHELLやVimの入力には介入しません。
+後から手動で常駐させる場合は、CONFIG.SYSのPROCESS指定を有効にした媒体で再起動してから、
+`A:\BIN\CANNA.X --install`を実行します。Cannaはコマンド／常駐サービスで、
+`DEVICE=CANNA.X`とは書きません。
+
+```sh
+make image WITH_CANNA=0 TREE=build/cli-root OUTPUT=build/cli.xdf
+```
+
+この例ではCannaを既にツリーへコピーしたので、`WITH_CANNA=0`で暗黙の追加を止めます。
+手動コピーをせず、同じTREEへ標準パッケージを追加したい場合は`WITH_CANNA=1`を使えます。
+同名・同内容は一つへまとめ、異なる内容は衝突として拒否します。
+作成時には空き容量を確認し、既存出力を置換する前に容量不足を検出します。
+編集ファイルや一時ファイルの空きを残し、マウント中の媒体を作り直さないでください。
+
+試験対象のnative Vim3は実行ファイルだけで277,386バイトあり、標準Canna一式と
+同じXDFには収まりません。この組合せには[編集用の2枚構成](#editing-disks)を使います。
+Vim3向けのVIMINIT設定と、日本語入力の操作・文字コードは次の節を参照してください。
+
+<a id="resident"></a>
+
 ## 常駐コンソールFEP
 
 書込み可能なディスクのコピーを使ってください。
-MC68000の2MiB・12MiB環境で、SHELLとnative Vim3による短い日本語の入力・保存を試験しています。
-Vimの互換対象は277,386バイトのnative Vim3ビルドで、任意のVim版ではありません。
+コンソールFEPの動作はMC68000の2MiB・12MiB環境で試験しています。
+Vimの入力・保存は277,386バイトのnative Vim3ビルドを対象に選定試験を行ったもので、
+任意のVim版や、すべてのアプリ・メモリ容量の組合せを確認したものではありません。
+この版では2MiB環境のVimによる日本語入力は未検証です。
 大きな文書の編集や他の常駐プログラムとの併用には、追加の空きメモリが必要です。
 
-標準ディスクには設定ファイルを作るエディターやSHELLリダイレクトがありません。
-Ubuntu側で[起動設定入りイメージを作成](XDF-GUIDE.ja.md#startup)し、
+標準のCanna入りディスクを起動時から常駐させる場合は、次のように作成します。
+
+```sh
+make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf
+```
+
+起動設定を自分で指定する場合、標準ディスクには設定ファイルを作るエディターや
+SHELLリダイレクトがありません。
+Ubuntu側で[起動設定入りイメージを作成](#custom-tree)し、
 `A:\CONFIG.SYS`へ次のバックグラウンド処理設定を格納して再起動します。
 
 ```text
@@ -110,7 +240,10 @@ SHELLで`A:\BIN\CANNA.X --remove`を実行すると、常駐処理を停止し�
 
 導入時には、後から起動するエディターが隣接メモリを使う前に、変換用ヒープの余裕128KiBを確保します。
 この確保や辞書の初期化に失敗した場合は、入力を捕捉せず導入を中止します。
-エンジンの辞書キャッシュは512エントリです。これらは初期の固定予算であり、
+エンジンの辞書キャッシュは512エントリです。ビルド時には、検証した一時コピーの
+`lib/RK/context.c`で上流の5120エントリを512へ変更します。取得ソース自体は変更せず、
+マニフェストへ原ソースと実際にコンパイルしたソースのハッシュを記録します。
+これらは初期の固定予算であり、
 任意の文書や変換が2MiBで動くという保証ではありません。
 接続されていない`CANNA-FEP`タスクがある旨を報告された場合は、再起動してから導入してください。
 同名タスクの所有者を推測したり、強制的にメモリを解放したりはしません。
@@ -118,6 +251,8 @@ SHELLで`A:\BIN\CANNA.X --remove`を実行すると、常駐処理を停止し�
 これはDOSコンソールへの接続であり、CONFIG.SYSのデバイスドライバではありません。
 IOCS直接入力、Human68k標準のKNJCTRL/FEP互換、FX-WINDOW連携は未実装で、学習も無効です。
 対応するコンソール入力を使わないアプリには、単体変換コマンドを利用してください。
+
+<a id="standalone"></a>
 
 ## 単体コマンドでの変換・文章入力
 
@@ -160,6 +295,48 @@ A:\BIN\CANNA.X -d B:\SHARE\IME -o NEW.TXT
 ディレクトリを作成したりするため、書込み可能なコピーを使ってください。
 Human68kのFEP制御コールやFX-WINDOW連携は提供せず、ネットワーク変換サーバーも不要です。
 
+<a id="editing-disks"></a>
+
+## Canna＋Vimの編集用2枚構成
+
+このA/B構成は、AにCannaと辞書、BにVim・必要ならLS.XやCAT.Xを置く**編集用**です。
+DEVTOOLSのコンパイラー・ヘッダー・ライブラリ一式をBへ加える構成ではありません。
+その一式はBの容量を超え、Canna入りAにも分散する空きがありません。
+C開発は[Cannaなしの参考構成と現在の容量制約](DEVTOOLS.ja.md)を参照してください。
+Ubuntu用のクロスSDKはFuman上で実行できません。
+
+新しい編集用ツリーへ、別途用意した対応Vimと通知を入れる例です。
+LS.XやCAT.Xを使う場合は、それらの原通知も一緒に追加してください。
+
+```sh
+mkdir -p build/editor-root/BIN build/editor-root/WORK build/editor-root/LICENSES
+cp "$HOME/fuman-tools/VIM.X" build/editor-root/BIN/VIM.X
+cp -a "$HOME/fuman-tools/vim-notices/." build/editor-root/LICENSES/
+make image WITH_CANNA=0 TREE=build/editor-root OUTPUT=build/editor-b.xdf
+```
+
+`vim-notices`は自分で用意するVim・リンクruntimeの原通知で、Fumanの配布物ではありません。
+作成ツールはFuman・選定SDKの基本通知を別途自動追加します。
+Bにも起動ファイルは入りますが、Aをdrive 0、Bをdrive 1へ入れてAから起動します。
+上のカスタムツリーの手順でCannaを入れた`build/cli-root`を使います。
+Aの起動設定を次の内容へ更新して、A用XDFを作成します。
+
+```sh
+cat > build/cli-root/AUTOEXEC.SH <<'EOF'
+path 'B:\BIN;A:\BIN'
+export VIMINIT='set kt=1 nobackup nowritebackup'
+A:\BIN\CANNA.X --install
+EOF
+printf 'PROCESS=8 2 1\n' > build/cli-root/CONFIG.SYS
+make image WITH_CANNA=0 TREE=build/cli-root OUTPUT=build/canna-edit-a.xdf
+```
+
+スクリプトではセミコロンを引用符で囲みます。Fuman上で
+`vim -n -T builtin_x68k B:\WORK\JAPAN.TXT`を使い、日本語入力・保存を確認します。
+この手順は任意のVim版の互換性や追加ツールを収容できることを保証しません。
+
+<a id="diagnostic"></a>
+
 ## 診断
 
 `CANCHK.X`はローカル変換エンジン用の別の診断プログラムです。
@@ -192,16 +369,46 @@ B:\BIN\CANCHK.X A:\SHARE\IME
 成功すると`CANNA PASS local conversion`を表示します。
 「かんじ」の候補に「漢字」が含まれることを、正確なEUC-JPのコード単位で確認します。
 
-## ライセンス
+<a id="licenses"></a>
 
-採用したCannaのエンジンはCanna Project／NECの許諾文、Pubdic+辞書は独自の許諾文を維持します。
-FumanのMITライセンスへ変更するものではありません。
-生成パッケージには両方の原通知とSDKランタイムの通知が入るため、生成物を配布するときも保持してください。
-GPLのcanuumフロントエンドとzipcode生成ツールは、この手順ではビルドしません。
+## ライセンスと再配布
+
+Fumanが採用するCanna 3.8p1のローカル変換エンジンと標準Pubdic+辞書は、
+Fuman本体とは別の著作物です。CANNA.X全体を「FumanのMITライセンスだけ」として扱わないでください。
+
+| 対象 | 著作権者・条件 | 生成パッケージ／XDF内の原文 |
+| --- | --- | --- |
+| Cannaエンジン | Canna ProjectおよびNEC Corporationによる許諾条項 | `LICENSES/CANNA.TXT` |
+| Pubdic+標準辞書 | Pubdic+ Projectによる独自の許諾条項 | `LICENSES/PUBDIC.TXT` |
+| Fuman独自の接続コード・FEP | Fuman68kのMITライセンス | `LICENSES/FUMAN.TXT` |
+| リンクされるSDKランタイム | elf2x68k・Newlib・GCC runtimeそれぞれの条件 | `LICENSES/`内の対応文書 |
+
+Cannaの許諾は利用・複製・改変・配布・販売を認めますが、著作権表示と許諾文の保持、
+付随文書への記載、著作者・貢献者・NECの名称を事前の書面許可なく宣伝に使わないこと等の条件があります。
+無保証・免責の条項も原文に含まれます。Canna ProjectとNECの両方の条項を確認してください。
+Canna・NEC・貢献者の名称を使うことは、それらによる推奨を示しません。
+
+Pubdic+は目的を問わず利用・複製・改変・配布を許諾する独立した条件と無保証・免責を持ちます。
+一般的なMITテンプレートへの置換はせず、原文を残します。Pubdic+の和文と英文に差がある場合は和文が優先します。
+
+標準ビルドは上流から取得した原文を`build/optional/canna/package/LICENSES/`と生成XDFに格納します。
+Cannaを含むXDFやパッケージを配布するときは、CANNA.Xと辞書だけを取り出さず、
+`LICENSES/`・README・MANIFESTを含むパッケージ全体を保持してください。独自のツール入りXDFでも同じです。
 自分で取得・ビルドする方式でも、配布時の条件はなくなりません。
 
-原文は[Canna 3.8p1](https://github.com/canna-input/canna/releases/tag/release-3.8p1)、
-[Canna本体の条件](https://github.com/canna-input/canna/blob/release-3.8p1/COPYRIGHT)、
-[Pubdic+の条件](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT)を参照してください。
+この手順でビルドするのは採用したエンジン・辞書・Fuman独自の接続コードです。
+GPLのcanuumフロントエンドとzipcode生成ツールはビルドしません。
+Cannaや辞書を追加・変更する場合は、その追加部分の条件も確認します。
+Cannaなし構成でも、Fumanおよび使用するSDKランタイムの条件は残ります。
 
-採用コンポーネント、保持する原文、配布条件の概要は[Canna・辞書のライセンス](../LICENSES/CANNA.md)にまとめています。
+原文と出自は次を参照してください。
+
+- [Canna 3.8p1リリース](https://github.com/canna-input/canna/releases/tag/release-3.8p1)
+- [Canna ProjectとNECの許諾条項](https://github.com/canna-input/canna/blob/release-3.8p1/COPYRIGHT)
+- [Pubdic+の原通知](https://github.com/canna-input/canna/blob/release-3.8p1/dic/ideo/pubdic/COPYRIGHT)
+- [FumanのMITライセンス](../LICENSE)
+- [SDKランタイムの通知](../LICENSES/index.ja.md)
+
+上記の`CANNA.TXT`と`PUBDIC.TXT`は**生成パッケージ／XDF内**のファイル名であり、
+このリポジトリへ登録したファイルではありません。上流ソースと原通知はビルド時に取得します。
+本節は採用コンポーネントの案内です。適用条件は、この要約ではなく完全な原文を参照してください。

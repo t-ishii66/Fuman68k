@@ -32,33 +32,26 @@ This documentation describes the current development version. Future versions ma
 
 ## Documentation
 
-Start with **Build** to boot Fuman, **Command/tool disks** to add commands,
-or **C development** to compile programs inside Fuman. External tools such as
-GCC, make and Vim are supplied separately. The guest-development recipe is a
-reference configuration whose modified tool builds are not yet publicly
-reproducible; it explains required inputs and license notices. A dash means no separate Japanese edition is available.
+Each topic's procedures, specifications, limits and license guidance are kept
+in one English document. Use its language link for the Japanese edition.
 
-| Topic and contents | English | 日本語 |
-| --- | --- | --- |
-| **Build** — Ubuntu setup, SDK, source checkout, XDF generation and booting | [Build guide](docs/BUILD.md) | [ビルドガイド](docs/BUILD.ja.md) |
-| **Command/tool disks** — add LS.X/VIM.X, choose Canna or no Canna, use A/B disks | [XDF recipes](docs/XDF-GUIDE.md) | [ツール入りXDF](docs/XDF-GUIDE.ja.md) |
-| **C development** — GCC.X/MAKE.X toolchain, headers/libraries, Hello World and Makefile | [Development tools](docs/DEVTOOLS.md) | [開発ツールとHello World](docs/DEVTOOLS.ja.md) |
-| **SHELL** — commands, environment, scripts and AUTOEXEC.SH | [Shell reference](docs/shell.md) | — |
-| **Background tasks** — CONFIG.SYS PROCESS settings, task interfaces and limits | [Task reference](docs/tasks.md) | — |
-| **Japanese input** — Canna, Ctrl+Space, resident FEP, Vim settings and Shift-JIS | [Canna guide](docs/canna.md) | [Cannaガイド](docs/canna.ja.md) |
-| **Compatibility and limits** — current supported scope and restrictions | [Known limitations](docs/LIMITATIONS.md) | — |
-| **Release changes** — changes recorded for published versions | [Changelog](CHANGELOG.md) | — |
-| **License boundaries** — original code, external dependencies and redistribution | [Third-party components](THIRD_PARTY.md) | — |
-| **License notices** — SDK/runtime notices and links to original terms | [Notice index](LICENSES/index.md) | — |
-| **Canna/dictionary licenses** — terms and notices to retain when distributing | [Canna terms](LICENSES/CANNA.md) | [日本語併記](LICENSES/CANNA.md) |
-| **Development-tool licenses** — GCC, make, Vim and supporting components | [Tool terms](LICENSES/DEVTOOLS.md) | [日本語併記](LICENSES/DEVTOOLS.md) |
-| **Fuman license** — MIT terms for original OS, SHELL and tools | [MIT license](LICENSE) | — |
+| Document | Contents |
+| --- | --- |
+| [Build and boot](docs/BUILD.md) | Ubuntu, SDK setup and XDF generation |
+| [Tool XDFs](docs/XDF-GUIDE.md) | Add commands, arrange disks and configure startup |
+| [SHELL](docs/shell.md) | Commands, environment, AUTOEXEC.SH and scripts |
+| [Background tasks](docs/tasks.md) | PROCESS settings, task interfaces and limits |
+| [Canna and Japanese input](docs/canna.md) | Installation, FEP, Vim, diagnostics and distribution terms |
+| [C development](docs/DEVTOOLS.md) | Reference tools, Hello World, capacity and licenses |
+| [Compatibility and limits](docs/LIMITATIONS.md) | Supported scope and restrictions |
+| [Changelog](CHANGELOG.md) | Changes by version |
+| [External components and licenses](THIRD_PARTY.md) | Fuman/SDK terms and original notices |
 
 ## Build
 
 The supported build environment is **Ubuntu 24.04 LTS, x86_64 (amd64)**.
 Docker is not required. Follow the complete [setup and build guide](docs/BUILD.md)
-([日本語](docs/BUILD.ja.md)) to install the prerequisites and SDK, obtain the source,
+to install the prerequisites and SDK, obtain the source,
 and generate the disk image.
 
 The guide uses elf2x68k SDK **20260602** (GCC 13.4.0, binutils 2.44,
@@ -125,28 +118,11 @@ see [background-task setup and limits](docs/tasks.md).
 
 ## Japanese text input
 
-The standard disk includes Canna's conversion command and dictionaries.
-Its experimental resident FEP enables Japanese input in SHELL and compatible Vim.
-The provisional primary ON/OFF key is **Ctrl+Space**; committed text is Shift-JIS.
-Inclusion alone does not install the FEP: CONFIG.SYS must enable PROCESS, followed
-by `A:\BIN\CANNA.X --install` (also usable from AUTOEXEC.SH).
-
-To build the standard Canna disk with resident FEP startup on Ubuntu:
-
-```sh
-make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf
-```
-
-For custom settings, prepare CONFIG.SYS and AUTOEXEC.SH on Ubuntu, then package
-a new image using
-[the startup-image recipe](docs/XDF-GUIDE.md#startup). The standard disk has no
-editor or shell redirection with which to create these files inside Fuman.
-Use a new output image to preserve any guest-edited disk.
-
-For installation, controls, Vim settings, standalone conversion and limits, see
-the [Canna guide](docs/canna.md). For images with or without Canna, see the
-[tool-disk recipes](docs/XDF-GUIDE.md). Licensing is described in
-[Canna and dictionary terms](LICENSES/CANNA.md).
+The standard disk includes Canna's converter and dictionaries. Its experimental
+resident FEP supports Japanese input in SHELL and compatible Vim builds;
+**Ctrl+Space** is the primary toggle. Installation, automatic startup, controls,
+Vim settings, diagnostics, limits and licensing are covered together in the
+[Canna guide](docs/canna.md).
 
 ## Scope
 
@@ -159,16 +135,8 @@ GCC, make, Vim, MicroPython, SX-WINDOW, Human68k and firmware are **not bundled*
 
 ## License
 
-Original Fuman68k OS, SHELL and tools: **MIT**, see [LICENSE](LICENSE).
-Canna, Pubdic+ dictionaries and external SDK runtime code retain their original
-licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [license notices](LICENSES/index.md).
-The project is not affiliated with or endorsed by Sharp or the Human68k rights holders.
-
-Canna uses the Canna Project/NEC permission terms; Pubdic+ dictionaries have
-their own terms. They are not relicensed under Fuman MIT. See the
-[Canna license summary and original terms](LICENSES/CANNA.md), including notices
-to retain when distributing a Canna-enabled XDF.
-
-For a guest C-development image with GCC.X, MAKE.X and Vim, see
-[the development recipe and Hello World](docs/DEVTOOLS.md), including
-[component licensing](LICENSES/DEVTOOLS.md). Tools are separately supplied.
+The original OS, SHELL and tools are MIT licensed; see [LICENSE](LICENSE).
+Canna, dictionaries, SDK components and separately supplied tools retain their
+own terms. [External components and licenses](THIRD_PARTY.md) links to each
+topic's guidance and original notices. This project is not affiliated with or
+endorsed by Sharp or the Human68k rights holders.

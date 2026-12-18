@@ -1,5 +1,7 @@
 # Known limitations: 0.01
 
+[日本語](LIMITATIONS.ja.md)
+
 This is a development version targeting MC68000 and Human68k DOS/IOCS
 application interfaces. Full Human68k application compatibility is not guaranteed.
 

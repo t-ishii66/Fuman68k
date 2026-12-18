@@ -1,5 +1,7 @@
 # SHELL 0.7.0
 
+[日本語](shell.ja.md)
+
 The default disk includes SHELL.X. Run a script with `SHELL DEMO.SH [args]`,
 or a single command with `SHELL -c "echo sub"` (also `/c`). The command must be a single argument:
 quote the complete command string when it contains spaces, for example

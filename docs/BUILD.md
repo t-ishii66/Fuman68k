@@ -59,10 +59,8 @@ If you downloaded a GitHub source archive instead, extract it and run `make`
 in the directory containing its Makefile.
 
 The output is `build/fuman68k.xdf` (1,261,568 bytes), containing Fuman68k, SHELL,
-`BIN/CANNA.X`, standard Canna dictionaries and license notices. The standard
-build fetches pinned Canna 3.8p1 source and checks its SHA-256 before building
-the MC68000 command and host-generated dictionaries. Network access is needed
-for the initial Canna download. No Python packages from pip are required.
+`BIN/CANNA.X`, standard Canna dictionaries and license notices. Canna acquisition,
+configuration and Japanese input are documented in the [Canna guide](canna.md).
 No emulator or firmware is needed to produce it. To boot it, mount the XDF as
 floppy drive 0 in an X68000 emulator; obtain any required firmware separately
 under its own terms. Building an image does not establish application compatibility.
@@ -96,16 +94,9 @@ guest edits in those images. Neither target removes an externally specified OUTP
 
 ## Canna integration
 
-The standard interactive image includes Canna. Its upstream source and generated
-files stay in ignored `build/optional/canna/`; they are not vendored in Git.
-Verified outputs are reused on subsequent builds. Superseded component builds
-are retained under `build/optional/canna/previous/`. See the [Canna guide](canna.md)
-for component builds and [README](../README.md) for use.
-
-`make WITH_CANNA=0 OUTPUT=build/minimal.xdf` builds a separate smaller interactive
-image. Custom `PROGRAM=` images
-omit Canna by default; `WITH_CANNA=1` includes it if the complete tree fits.
-The packager checks capacity before replacing an existing output image.
+The standard disk includes Canna. Its configurations, offline builds, resident
+startup, custom trees, Vim editing disks and terms are documented in the
+[Canna guide](canna.md).
 
 ## Troubleshooting
 
@@ -118,17 +109,16 @@ For SDK information, see the [upstream project](https://github.com/yunkya2/elf2x
 ## Add commands, Vim or a development environment
 
 Follow [the tool-disk guide](XDF-GUIDE.md) for BIN/INCLUDE/LIB layout,
-Canna inclusion versus resident installation, no-Canna builds, and A/B recipes.
+external command placement and general startup configuration.
 A plain build does not include external LS.X, CAT.X, VIM.X, GCC or make.
 
 For concrete guest GCC/make/Vim placement, startup environment and the supplied
 HELLO.C/MAKEFILE example, follow [the development-tool recipe](DEVTOOLS.md).
-Read [the separate tool licenses](../LICENSES/DEVTOOLS.md) before redistribution.
+Read [the separate tool licenses](DEVTOOLS.md#licenses) before redistribution.
 
 ## Build parts and preserve existing images
 
 `make parts` builds only boot.bin, loader.bin and SHELL.X without updating an XDF.
-`make canna-package` prepares only the Canna package.
 Ordinary `make` reuses an existing XDF when its inputs and settings are unchanged,
 preserving guest edits. When inputs changed and the existing image was also
 modified in the guest, replacement is refused. Choose another `OUTPUT`, or back
@@ -140,15 +130,9 @@ Generated images automatically include Fuman's MIT notice and the selected SDK's
 basic notices. Check the terms of additional applications and libraries and add
 their required documents to the input tree separately.
 
-## FEP startup and custom trees
-
-`make WITH_FEP=1 OUTPUT=build/fuman-fep.xdf` adds CONFIG.SYS with PROCESS and
-AUTOEXEC.SH that installs Canna to the standard SHELL/Canna disk. For custom
-startup files use `WITH_FEP=0` and place them in your tree. Combining
-`WITH_FEP=1` with CONFIG.SYS or AUTOEXEC.SH in the tree is a conflict error.
+## Custom trees
 
 `make image WITH_CANNA=0 TREE=build/my-root OUTPUT=build/custom.xdf` builds
-components and packages that tree plus basic notices. Use `WITH_CANNA=1` to
-add the standard Canna package if it was not copied manually. Identical files
-are deduplicated; conflicting contents are rejected. To supply the offline
-archive, add `CANNA_ARCHIVE=/absolute/path/Canna38p1.tar.xz`.
+components and packages that tree plus basic notices. Identical files are
+deduplicated; conflicting contents are rejected. For Canna configuration and
+startup files, see the [Canna guide](canna.md#custom-tree).

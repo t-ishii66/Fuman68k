@@ -1,7 +1,11 @@
 # Changelog
 
+[日本語](CHANGELOG.ja.md)
+
 ## Unreleased
 
+- Separate English and Japanese guides and consolidate each topic's setup,
+  usage and licensing in its own guide.
 - Include the pinned Canna engine, standard dictionaries and original notices
   when building the default disk; add an experimental resident DOS-console FEP
   with Ctrl+Space input switching.
