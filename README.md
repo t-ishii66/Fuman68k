@@ -32,32 +32,26 @@ This documentation describes the current development version. Future versions ma
 
 ## Documentation
 
-Start with **Build** to boot Fuman, **Command/tool disks** to add commands,
-or **C development** to compile programs inside Fuman. External tools such as
-GCC, make and Vim are supplied separately; the recipes explain the required
-inputs and license notices. A dash means no separate Japanese edition is available.
+Each topic's procedures, specifications, limits and license guidance are kept
+in one English document. Use its language link for the Japanese edition.
 
-| Topic and contents | English | 日本語 |
-| --- | --- | --- |
-| **Build** — Ubuntu setup, SDK, source checkout, XDF generation and booting | [Build guide](docs/BUILD.md) | [ビルドガイド](docs/BUILD.ja.md) |
-| **Command/tool disks** — add LS.X/VIM.X, choose Canna or no Canna, use A/B disks | [XDF recipes](docs/XDF-GUIDE.md) | [ツール入りXDF](docs/XDF-GUIDE.ja.md) |
-| **C development** — GCC.X/MAKE.X toolchain, headers/libraries, Hello World and Makefile | [Development tools](docs/DEVTOOLS.md) | [開発ツールとHello World](docs/DEVTOOLS.ja.md) |
-| **SHELL** — commands, environment, scripts and AUTOEXEC.SH | [Shell reference](docs/shell.md) | — |
-| **Background tasks** — CONFIG.SYS PROCESS settings, task interfaces and limits | [Task reference](docs/tasks.md) | — |
-| **Japanese input** — Canna, Ctrl+Space, resident FEP, Vim settings and Shift-JIS | [Canna guide](docs/canna.md) | [Cannaガイド](docs/canna.ja.md) |
-| **Compatibility and limits** — current supported scope and restrictions | [Known limitations](docs/LIMITATIONS.md) | — |
-| **Release changes** — changes recorded for published versions | [Changelog](CHANGELOG.md) | — |
-| **License boundaries** — original code, external dependencies and redistribution | [Third-party components](THIRD_PARTY.md) | — |
-| **License notices** — SDK/runtime notices and links to original terms | [Notice index](LICENSES/index.md) | — |
-| **Canna/dictionary licenses** — terms and notices to retain when distributing | [Canna terms](LICENSES/CANNA.md) | [日本語併記](LICENSES/CANNA.md) |
-| **Development-tool licenses** — GCC, make, Vim and supporting components | [Tool terms](LICENSES/DEVTOOLS.md) | [日本語併記](LICENSES/DEVTOOLS.md) |
-| **Fuman license** — MIT terms for original OS, SHELL and tools | [MIT license](LICENSE) | — |
+| Document | Contents |
+| --- | --- |
+| [Build and boot](docs/BUILD.md) | Ubuntu, SDK setup and XDF generation |
+| [Tool XDFs](docs/XDF-GUIDE.md) | Add commands, arrange disks and configure startup |
+| [SHELL](docs/shell.md) | Commands, environment, AUTOEXEC.SH and scripts |
+| [Background tasks](docs/tasks.md) | PROCESS settings, task interfaces and limits |
+| [Canna and Japanese input](docs/canna.md) | Installation, FEP, Vim, diagnostics and distribution terms |
+| [C development (reference)](docs/DEVTOOLS.md) | Not publicly reproducible; the complete reference tool set currently does not fit two XDFs with its notices. Layout, Hello World and licenses |
+| [Compatibility and limits](docs/LIMITATIONS.md) | Supported scope and restrictions |
+| [Changelog](CHANGELOG.md) | Changes by version |
+| [External components and licenses](THIRD_PARTY.md) | Fuman/SDK terms and original notices |
 
 ## Build
 
 The supported build environment is **Ubuntu 24.04 LTS, x86_64 (amd64)**.
 Docker is not required. Follow the complete [setup and build guide](docs/BUILD.md)
-([日本語](docs/BUILD.ja.md)) to install the prerequisites and SDK, obtain the source,
+to install the prerequisites and SDK, obtain the source,
 and generate the disk image.
 
 The guide uses elf2x68k SDK **20260602** (GCC 13.4.0, binutils 2.44,
@@ -83,6 +77,9 @@ make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
 Use an MC68000-compatible Human68k HU-format `.X` program with an ASCII 8.3 name.
 The original packager embeds the current Fuman kernel and your executable.
 Applications remain separate works; see [licensing](THIRD_PARTY.md).
+
+When the application exits, Fuman enters the `Fuman68k>` recovery monitor,
+which is separate from SHELL.X. See its [commands and execution limits](docs/shell.md#recovery-monitor).
 
 ## Build a usable command-line disk
 
@@ -111,74 +108,19 @@ no drivers need to be loaded.
 
 Interactive startup executes `A:\AUTOEXEC.SH` if present, using SHELL script
 syntax. PATH, environment and working-directory changes remain available at the
-prompt. See the [shell reference](docs/shell.md) for examples and disk packaging.
+prompt. Use `set` or `set NAME` to inspect the environment.
+See the [shell reference](docs/shell.md) for examples and disk packaging.
 CONFIG.SYS driver initialization runs before the shell's startup script.
 `PROCESS=8 2 1` enables background tasks through the public task DOS calls;
 see [background-task setup and limits](docs/tasks.md).
 
 ## Japanese text input
 
-The standard disk includes `A:\BIN\CANNA.X` and standard dictionaries.
-The standalone converter remains available:
-
-```text
-A:\BIN\CANNA.X
-A:\BIN\CANNA.X -o JAPAN.TXT
-```
-
-Enter romaji such as `nihongo`, select candidates by number, and use `:q` to
-exit. Output files must be new; confirmed text is saved as Shift-JIS.
-
-An **experimental DOS-console FEP** can instead remain active while SHELL or
-an application runs. Put this in `A:\CONFIG.SYS`, then reboot:
-
-```text
-PROCESS=8 2 1
-```
-
-Install from SHELL, or put the installation line in `A:\AUTOEXEC.SH`:
-
-```text
-A:\BIN\CANNA.X --install
-```
-
-Installation returns to SHELL. `A:\BIN\CANNA.X --status` reports installation.
-The provisional primary ON/OFF key is **Ctrl+Space**.
-`Ctrl+\` (`Ctrl+¥` on JIS) remains an alternative.
-Type romaji, press Space to convert or cycle candidates, then
-Enter to commit. Enter commits without a newline; a subsequent Enter submits
-the line. Esc returns candidates to reading, then cancels reading; with empty
-preedit it turns the FEP off and passes Esc to the application.
-
-HELP also toggles the resident console FEP. In MPX68K, set System → Key
-Remapping → F11 → Help and press F11 (Fn+F11 on keyboards with media keys).
-While the FEP is installed, HELP is reserved for this purpose. This provides a
-toggle on hosts that do not forward Control. After removal, HELP has its normal
-function-key behavior.
-
-
-For the current X68000 Vim3 build, run `:set kt=1` **before entering Japanese**
-to initialize Shift-JIS handling. On 8.3 disks, `:set nobackup nowritebackup`
-avoids unsupported backup filenames. These can be applied at boot with this
-optional line in `AUTOEXEC.SH`:
-
-```sh
-export VIMINIT='set kt=1 nobackup nowritebackup'
-```
-
-In Vim, enter Insert mode before enabling the FEP. Turn it off before returning
-to Normal mode; Esc with empty preedit also switches it off and reaches Normal.
-Switching DOS input to another foreground process resets composition and Japanese
-mode to off. Return to SHELL and run `A:\BIN\CANNA.X --remove` to stop the
-resident worker. Pending input is discarded; the FEP can then be installed again.
-
-This FEP supports the Fuman DOS console. Short Japanese input and saving with
-SHELL and the current native Vim3 have been tested on MC68000 with 2 MiB and
-12 MiB. Larger sessions need more free memory. Vim compatibility is limited to the current
-native Vim3 build (277,386 bytes), not arbitrary Vim versions. Direct IOCS input,
-Human68k-standard FEP control, FX-WINDOW integration and learning are not supported.
-The standard dictionaries occupy about 715 KiB; remaining XDF capacity depends
-on the build and is printed by the image builder. See the [Canna guide](docs/canna.md).
+The standard disk includes Canna's converter and dictionaries. Its experimental
+resident FEP supports Japanese input in SHELL and compatible Vim builds;
+**Ctrl+Space** is the primary toggle. Installation, automatic startup, controls,
+Vim settings, diagnostics, limits and licensing are covered together in the
+[Canna guide](docs/canna.md).
 
 ## Scope
 
@@ -191,16 +133,8 @@ GCC, make, Vim, MicroPython, SX-WINDOW, Human68k and firmware are **not bundled*
 
 ## License
 
-Original Fuman68k OS, SHELL and tools: **MIT**, see [LICENSE](LICENSE).
-Canna, Pubdic+ dictionaries and external SDK runtime code retain their original
-licenses; see [THIRD_PARTY.md](THIRD_PARTY.md) and [license notices](LICENSES/index.md).
-The project is not affiliated with or endorsed by Sharp or the Human68k rights holders.
-
-Canna uses the Canna Project/NEC permission terms; Pubdic+ dictionaries have
-their own terms. They are not relicensed under Fuman MIT. See the
-[Canna license summary and original terms](LICENSES/CANNA.md), including notices
-to retain when distributing a Canna-enabled XDF.
-
-For a guest C-development image with GCC.X, MAKE.X and Vim, see
-[the development recipe and Hello World](docs/DEVTOOLS.md), including
-[component licensing](LICENSES/DEVTOOLS.md). Tools are separately supplied.
+The original OS, SHELL and tools are MIT licensed; see [LICENSE](LICENSE).
+Canna, dictionaries, SDK components and separately supplied tools retain their
+own terms. [External components and licenses](THIRD_PARTY.md) links to each
+topic's guidance and original notices. This project is not affiliated with or
+endorsed by Sharp or the Human68k rights holders.

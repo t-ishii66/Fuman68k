@@ -65,9 +65,13 @@ static int hdd_path(const char *name)
 static const char *hdd_leaf(const char *name)
 {
  unsigned i;if(name[0] && name[1]==':')name+=2;
- if(*name=='\\')name++;
- if(name[0]=='.' && name[1]=='\\')name+=2;
- for(i=0;i<64;i++){if(!name[i])return name;if(name[i]=='\\'||name[i]=='/'||name[i]==':')return 0;}
+ if(human_path_separator((unsigned char)*name))name++;
+ if(name[0]=='.' && human_path_separator((unsigned char)name[1]))name+=2;
+ for(i=0;i<64;i++){
+  if(!name[i])return name;
+  if(human_name_lead((unsigned char)name[i])){if(i+1>=64||!name[i+1])return 0;++i;}
+  else if(human_path_separator((unsigned char)name[i])||name[i]==':')return 0;
+ }
  return 0;
 }
 static int hdd_open(const char *name,unsigned mode)

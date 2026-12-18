@@ -145,7 +145,7 @@ def build(sdk):
             archive_sha256=DIGEST,engine_sources=['lib/RK/'+n+'.c' for n in RK],
             source_hashes=source_hashes,source_modifications=modifications,
             adapter_hashes={name:sha(ROOT/'userland/canna'/name)
-                            for name in ('check.c','cannaconf.h','files.c','files.h','input.c','text.c','text.h','compose.c','compose.h','service.c','service.h')},
+                            for name in ('check.c','cannaconf.h','files.c','files.h','input.c','text.c','text.h','compose.c','compose.h','service.c','service.h','service_start.h')},
             executable_sha256=sha(stage/'CANCHK.X'),
             input_executable_sha256=sha(stage/'CANNA.X'),
             canuum_included=False,dictionaries_built=False),indent=2)+'\n')
@@ -203,7 +203,7 @@ def notices_match(target,manifest):
     return True
 
 
-def package_inventory_matches(folder,manifest):
+def package_inventory_matches(folder,manifest,with_diagnostic=False):
     if folder.is_symlink() or not folder.is_dir():
         return False
     files,dirs=set(),set()
@@ -212,7 +212,8 @@ def package_inventory_matches(folder,manifest):
             return False
         (files if path.is_file() else dirs).add(path.relative_to(folder).as_posix())
     expected=set(manifest.get('files',{}))|{'MANIFEST.TXT'}
-    return files==expected==STANDARD_FILES and dirs==STANDARD_DIRS
+    required=STANDARD_FILES | ({'BIN/CANCHK.X'} if with_diagnostic else set())
+    return files==expected==required and dirs==STANDARD_DIRS
 
 
 def distribution_licenses():
@@ -236,7 +237,7 @@ def package(with_diagnostic=False):
     for name,entry in generation['generated'].items():
         if sha(dictionaries/name) != entry['sha256']:
             raise ValueError('Generated dictionary changed: '+name)
-    dest=OUT/'package'
+    dest=OUT/('package-diagnostic' if with_diagnostic else 'package')
     if dest.exists():
         raise ValueError('Package exists; preserve it before rebuilding')
     with tempfile.TemporaryDirectory(dir=OUT) as work:
@@ -264,7 +265,7 @@ def package(with_diagnostic=False):
         (stage/'README.txt').write_text(
             'Canna 3.8p1 Japanese conversion and console FEP for Fuman68k.\n'
             'CANNA --install enables a console FEP; CONFIG.SYS PROCESS is required.\n'
-            'Ctrl+backslash toggles Japanese input. Space converts; Enter confirms.\n'
+            'Ctrl+Space toggles Japanese input. Space converts; Enter confirms.\n'
             'CANNA --status queries it; --remove stops it and discards pending input.\n'
             'Engine modification: dictionary cache 512 entries (upstream 5120).\n'
             'No canuum or network server is included.\n'
@@ -283,10 +284,17 @@ def package(with_diagnostic=False):
     print('Packaged optional Canna input command:',dest)
 
 
-def ensure(sdk,host_cc):
+def ensure(sdk,host_cc,archive=None,with_diagnostic=False):
     """Prepare the standard-image bundle, reusing verified successful output."""
+    if archive is not None:
+        if sha(archive) != DIGEST:
+            raise ValueError('Canna archive SHA-256 mismatch')
+        OUT.mkdir(parents=True,exist_ok=True)
+        cached=OUT/'Canna38p1.tar.xz'
+        if (OUT/'source').exists() and archive.resolve()!=cached.resolve():
+            shutil.copyfile(archive,cached)
     if not (OUT/'source').exists():
-        fetch()
+        fetch(archive)
     verify_source_tree()
 
     def read_json(path):
@@ -325,16 +333,16 @@ def ensure(sdk,host_cc):
         from canna_dictionary import build_dictionaries
         preserve(dictionaries)
         build_dictionaries(OUT/'source',dictionaries,host_cc)
-    bundle=OUT/'package'
+    bundle=OUT/('package-diagnostic' if with_diagnostic else 'package')
     bundled=read_json(bundle/'MANIFEST.TXT')
     if (bundled.get('engine')!=read_json(target/'manifest.json') or
         bundled.get('dictionaries')!=read_json(dictionaries/'generation.json') or
         bundled.get('distribution_licenses')!=distribution_licenses() or
-        not package_inventory_matches(bundle,bundled) or
+        not package_inventory_matches(bundle,bundled,with_diagnostic) or
         not valid_files(bundle,bundled.get('files',{}))):
         preserve(bundle)
-        package()
-    print('Ready standard Canna package:',bundle)
+        package(with_diagnostic)
+    print('Ready Canna package:',bundle)
 
 
 def main():
@@ -349,7 +357,7 @@ def main():
         if args.action=='fetch': fetch(args.archive)
         elif args.action=='build': build(args.sdk_bin)
         elif args.action=='package': package(args.with_diagnostic)
-        elif args.action=='ensure': ensure(args.sdk_bin,args.host_cc)
+        elif args.action=='ensure': ensure(args.sdk_bin,args.host_cc,args.archive,args.with_diagnostic)
         else:
             from canna_dictionary import build_dictionaries
             verify_source_tree()

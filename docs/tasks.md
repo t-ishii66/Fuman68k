@@ -1,5 +1,7 @@
 # Background task DOS services
 
+[日本語](tasks.ja.md)
+
 Fuman68k provides a bounded implementation of the Human68k background-task
 interface. It is a development feature, not a Unix process model or a guarantee
 that every Human68k resident program is compatible. Use disposable disk images.

@@ -101,7 +101,7 @@ def add_tree(image: bytes, folder: Path) -> tuple[bytes, dict]:
                 needed+=n;dircount+=1;node=[key,children,None,n]
             elif stat.S_ISREG(s.st_mode):
                 n=(s.st_size+clusterbytes-1)//clusterbytes;needed+=n;filecount+=1
-                if needed*clusterbytes>limit:raise ValueError('tree exceeds free capacity')
+                if needed*clusterbytes>limit:raise ValueError(f'tree capacity exceeded: need at least {needed*clusterbytes} bytes; available {limit} bytes')
                 # Refuse symlink races between enumeration and file open.
                 fd=os.open(entry.path,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
                 with os.fdopen(fd,'rb') as f:
@@ -112,7 +112,7 @@ def add_tree(image: bytes, folder: Path) -> tuple[bytes, dict]:
                 node=[key,None,data,n]
             else:raise ValueError('symlink or nonregular tree member: '+entry.name)
             nodes.append(node)
-            if needed*clusterbytes>limit:raise ValueError('tree exceeds free capacity')
+            if needed*clusterbytes>limit:raise ValueError(f'tree capacity exceeded: need at least {needed*clusterbytes} bytes; available {limit} bytes')
         return nodes
     nodes=scan(Path(folder));slots=[];ended=False
     for off in rootoff:
@@ -120,7 +120,7 @@ def add_tree(image: bytes, folder: Path) -> tuple[bytes, dict]:
         if ended or image[off]==0xe5:slots.append(off)
     if len(nodes)>len(slots):raise ValueError('root directory entries exhausted')
     if any(n[0] in names for n in nodes):raise ValueError('existing case-insensitive root name')
-    if needed>len(free):raise ValueError('tree exceeds free capacity')
+    if needed>len(free):raise ValueError(f'tree capacity exceeded: need at least {needed*clusterbytes} bytes; available {limit} bytes')
     disk=bytearray(image);cursor=0
     def setfat(c,value):
         p=c+c//2;v=int.from_bytes(fat[p:p+2],'little');v=((v&15)|(value<<4)) if c&1 else ((v&0xf000)|value);fat[p:p+2]=v.to_bytes(2,'little')

@@ -90,7 +90,7 @@ int dos_fep_control(const unsigned char *args)
             render_open=1;
         }
         console_hendsp_control(7,0,0,service_owner);
-        console_hendsp_control(1,0,(const unsigned char *)(mode==2?"Canna Kanji":"Canna Hiragana"),service_owner);
+        console_hendsp_control(1,0,(const unsigned char *)(mode==2?"Canna Kanji   ":"Canna Hiragana"),service_owner);
         console_hendsp_control(5,0,text,service_owner);
         return 0;
     }

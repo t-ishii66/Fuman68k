@@ -2,6 +2,8 @@
 from pathlib import Path
 import struct
 import argparse
+import shutil
+import tempfile
 from fatjournal import NAME as JOURNAL_NAME, record as journal_record
 
 SECTOR = 1024
@@ -15,6 +17,46 @@ ROOT_ENTRIES = 192
 ROOT_SECTORS = ROOT_ENTRIES * 32 // SECTOR
 DATA_LBA = RESERVED + FATS * FAT_SECTORS + ROOT_SECTORS
 KERNEL_LBA = DATA_LBA
+
+
+def notice_sources() -> dict[str, Path]:
+    """Notices for the kernel and SDK runtime; application notices remain extra."""
+    root = Path(__file__).resolve().parents[1]
+    return {
+        'FUMAN.TXT': root / 'LICENSE',
+        'SDK-BSD.TXT': root / 'LICENSES/elf2x68k-src-LICENSE.txt',
+        'NEWLIB.TXT': root / 'LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt',
+        'GCC-GPL.TXT': root / 'LICENSES/GCC-13.4.0-COPYING3.txt',
+        'GCC-RT.TXT': root / 'LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt',
+    }
+
+
+def add_noticed_tree(image: bytes, tree: Path | None):
+    from fattree import add_tree
+    with tempfile.TemporaryDirectory(prefix='fuman-notices-') as temporary:
+        merged = Path(temporary) / 'tree'
+        if tree is None:
+            merged.mkdir()
+        else:
+            # Preserve symlinks for fattree's explicit rejection, never follow them.
+            if tree.is_symlink():
+                raise ValueError('tree root must not be a symlink')
+            shutil.copytree(tree, merged, symlinks=True)
+        matches = [p for p in merged.iterdir() if p.name.upper() == 'LICENSES']
+        if len(matches) > 1:
+            raise ValueError('case-insensitive duplicate LICENSES directory')
+        notices = matches[0] if matches else merged / 'LICENSES'
+        if notices.is_symlink():
+            raise ValueError('LICENSES must not be a symlink')
+        notices.mkdir(exist_ok=True)
+        for name, source in notice_sources().items():
+            same = [p for p in notices.iterdir() if p.name.upper() == name]
+            if same:
+                if len(same) != 1 or same[0].is_symlink() or not same[0].is_file() or same[0].read_bytes() != source.read_bytes():
+                    raise ValueError('conflicting required license notice: ' + name)
+            else:
+                shutil.copyfile(source, notices / name)
+        return add_tree(image, merged)
 
 
 def fat_set(fat: bytearray, cluster: int, value: int) -> None:
@@ -46,7 +88,7 @@ def data_name83(name: str) -> bytes:
 
 def build(boot_path: Path, loader_path: Path, program_path: Path, out_path: Path,
           fragmented: bool = False, boot_name: str | None = None, extra_files: tuple[Path, ...] = (), user_entry: bool = False, tree: Path | None = None) -> None:
-    if out_path.resolve() in {p.resolve() for p in (boot_path, loader_path, program_path, *extra_files)}:
+    if out_path.resolve() in {p.resolve() for p in (boot_path, loader_path, program_path, *extra_files, *notice_sources().values())}:
         raise ValueError("output must not overwrite an input")
     if tree is not None and out_path.resolve().is_relative_to(tree.resolve()):
         raise ValueError("output must not be inside the input tree")
@@ -73,7 +115,7 @@ def build(boot_path: Path, loader_path: Path, program_path: Path, out_path: Path
         raise ValueError("duplicate filename or too many root entries")
     clusters = KERNEL_SECTORS + 1 + sum((len(data) + SECTOR - 1) // SECTOR for _, data in files)
     if DATA_LBA + clusters > DISK_SIZE // SECTOR:
-        raise ValueError("files do not fit the disk")
+        raise ValueError(f"files need {clusters * SECTOR} bytes; available {(DISK_SIZE // SECTOR - DATA_LBA) * SECTOR} bytes")
     disk = bytearray(DISK_SIZE)
     disk[:len(boot)] = boot
     available = DISK_SIZE // SECTOR - DATA_LBA
@@ -122,10 +164,8 @@ def build(boot_path: Path, loader_path: Path, program_path: Path, out_path: Path
     for copy in range(FATS):
         offset = (RESERVED + copy * FAT_SECTORS) * SECTOR
         disk[offset:offset + len(fat)] = fat
-    if tree is not None:
-        from fattree import add_tree
-        disk, stats = add_tree(bytes(disk), tree)
-        print(f"tree: {stats['addedfiles']} files, free={stats['free_bytes']} bytes")
+    disk, stats = add_noticed_tree(bytes(disk), tree)
+    print(f"tree: {stats['addedfiles']} files, free={stats['free_bytes']} bytes")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(disk)
     print(f"{out_path}: {len(disk)} bytes, stage1={len(boot)}, stage2={len(loader)}, {program_path.name}={len(program)}")
@@ -143,4 +183,7 @@ if __name__ == "__main__":
     parser.add_argument("--user-entry", action="store_true", help="enter root .X in Human-compatible USER mode")
     parser.add_argument("--tree", type=Path, help="merge an ASCII 8.3 directory tree")
     args = parser.parse_args()
-    build(args.boot, args.loader, args.program, args.output, args.fragmented, args.boot_name, tuple(args.file), args.user_entry, args.tree)
+    try:
+        build(args.boot, args.loader, args.program, args.output, args.fragmented, args.boot_name, tuple(args.file), args.user_entry, args.tree)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"image build: {error}\n")

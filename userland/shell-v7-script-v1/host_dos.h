@@ -3,6 +3,7 @@
 struct dos_psp {char *env;};
 struct dos_inpptr {unsigned char max,length;char buffer[256];};
 struct dos_filbuf {unsigned char reserved[21],atr;unsigned short time,date;unsigned int filelen;char name[23];};
+int _dos_chmod(const char *,int);
 int _dos_files(struct dos_filbuf *,const char *,int);
 int _dos_nfiles(struct dos_filbuf *);
 void _dos_print(const char *);

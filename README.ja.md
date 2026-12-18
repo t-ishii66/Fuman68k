@@ -31,32 +31,26 @@ MAME上でのFuman68k 0.01の起動画面（MC68000、10MHz、RAM 12MiB）。
 
 ## ドキュメント一覧
 
-まず起動するには**ビルドガイド**、コマンドを追加するには**ツール入りXDF**、
-Fuman上でC言語をコンパイルするには**開発ツールとHello World**を参照してください。
-GCC・make・Vimなどの外部ツールは別途用意する構成で、必要な資材とライセンス表示も各手順で説明します。
-「—」は独立した日本語版がない文書です。
+各話題の手順・仕様・制限・ライセンス説明は、次の日本語文書にまとめています。
+英語版はページ冒頭の言語切替リンクから参照できます。
 
-| 文書でわかること | English | 日本語 |
-| --- | --- | --- |
-| **ビルドと起動** — Ubuntu環境、SDK、ソース取得、XDF生成と起動 | [Build guide](docs/BUILD.md) | [ビルドガイド](docs/BUILD.ja.md) |
-| **コマンド入りディスク** — LS.X・VIM.Xの追加、Cannaあり／なし、A/Bディスク構成 | [XDF recipes](docs/XDF-GUIDE.md) | [ツール入りXDF](docs/XDF-GUIDE.ja.md) |
-| **C言語の開発環境** — GCC.X・MAKE.X、ヘッダ・ライブラリ、Hello WorldとMakefile | [Development tools](docs/DEVTOOLS.md) | [開発ツールとHello World](docs/DEVTOOLS.ja.md) |
-| **SHELLの操作** — コマンド、環境変数、スクリプト、AUTOEXEC.SH | [Shell reference](docs/shell.md) | — |
-| **バックグラウンド処理** — CONFIG.SYSのPROCESS指定、タスクAPIと制限 | [Task reference](docs/tasks.md) | — |
-| **日本語入力** — Canna、Ctrl+Space、常駐FEP、Vim設定、Shift-JIS | [Canna guide](docs/canna.md) | [Cannaガイド](docs/canna.ja.md) |
-| **互換性と制限** — 現在対応している範囲と未対応事項 | [Known limitations](docs/LIMITATIONS.md) | — |
-| **版ごとの変更** — 公開版の変更内容 | [Changelog](CHANGELOG.md) | — |
-| **ライセンスの区分** — 独自コードと外部依存、再配布時の扱い | [Third-party components](THIRD_PARTY.md) | — |
-| **ライセンス文書一覧** — SDK・runtimeの表示とライセンス原文 | [Notice index](LICENSES/index.md) | — |
-| **Canna・辞書の条件** — 配布時に保持する許諾条項と表示 | [Canna terms](LICENSES/CANNA.md) | [日本語併記](LICENSES/CANNA.md) |
-| **開発ツールの条件** — GCC・make・Vimと関連ツールのライセンス | [Tool terms](LICENSES/DEVTOOLS.md) | [日本語併記](LICENSES/DEVTOOLS.md) |
-| **Fumanのライセンス** — 独自のOS・SHELL・ツールに適用するMIT条項 | [MIT license](LICENSE) | — |
+| 文書 | 内容 |
+| --- | --- |
+| [ビルドと起動](docs/BUILD.ja.md) | Ubuntu・SDKの準備、XDF生成と起動 |
+| [ツール入りXDF](docs/XDF-GUIDE.ja.md) | コマンド追加、ディスク構成と起動設定 |
+| [SHELL](docs/shell.ja.md) | コマンド、環境変数、AUTOEXEC.SHとスクリプト |
+| [バックグラウンド処理](docs/tasks.ja.md) | PROCESS設定、タスクAPIと制限 |
+| [Cannaと日本語入力](docs/canna.ja.md) | 導入、FEP、Vim、診断、配布条件 |
+| [C開発環境（参考）](docs/DEVTOOLS.ja.md) | 公開資材のみでは再現不可。現ツール一式は通知込みのXDF 2枚に収容不可。配置・Hello World・ライセンス |
+| [互換性と制限](docs/LIMITATIONS.ja.md) | 対応範囲と未対応事項 |
+| [変更履歴](CHANGELOG.ja.md) | 版ごとの変更 |
+| [外部コンポーネントとライセンス](THIRD_PARTY.ja.md) | Fuman・SDK等の条件と原文への案内 |
 
 ## ビルド
 
 ビルド対象環境は **Ubuntu 24.04 LTS／x86_64（amd64）** です。Dockerは不要です。
 必要パッケージとSDKの導入、ソース取得、ディスク生成の全手順は
-[ビルドガイド](docs/BUILD.ja.md)（[English](docs/BUILD.md)）を参照してください。
+[ビルドガイド](docs/BUILD.ja.md)を参照してください。
 
 SDKはelf2x68k **20260602**（GCC 13.4.0、binutils 2.44、Newlib 4.5.0.20241231）を使います。
 ホスト側テストは任意で、追加パッケージが必要です。
@@ -79,7 +73,10 @@ make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
 
 MC68000対応のHuman68k HU形式`.X`を、ASCIIの8.3ファイル名で用意してください。
 独自のディスク作成ツールで、現在のFumanカーネルと実行ファイルを格納します。
-アプリ自体のライセンスは別です。[ライセンスの区分](THIRD_PARTY.md)を参照してください。
+アプリ自体のライセンスは別です。[ライセンスの区分](THIRD_PARTY.ja.md)を参照してください。
+
+アプリが終了すると、SHELL.Xとは別の復旧用モニター`Fuman68k>`へ入ります。
+[コマンドと実行範囲](docs/shell.ja.md#recovery-monitor)を参照してください。
 
 ## コマンドや開発ツールを使えるディスクを作る
 
@@ -106,42 +103,30 @@ DEVICE=MYDRV.SYS
 
 対話SHELLの起動時には、存在する場合に`A:\AUTOEXEC.SH`を実行します。
 SHELLスクリプトの文法を使い、PATH、環境変数、作業ディレクトリの変更はプロンプトへ引き継ぎます。
-具体例とディスクへの格納方法は[SHELLの使い方](docs/shell.md)を参照してください。
+引き継いだ環境変数は`set`または`set NAME`で確認できます。
+具体例とディスクへの格納方法は[SHELLの使い方](docs/shell.ja.md)を参照してください。
 CONFIG.SYSのドライバ初期化は、この起動スクリプトより前に行います。
 `PROCESS=8 2 1`で、公開タスクDOSコールを使うバックグラウンド処理を有効にできます。
-[設定方法と制限](docs/tasks.md)を参照してください。
+[設定方法と制限](docs/tasks.ja.md)を参照してください。
 
 ## 日本語入力
 
-標準ディスクにはCannaの変換コマンドと辞書が入ります。
-試験的な常駐FEPを有効にすると、SHELLや対応するVimで日本語入力を使えます。
-日本語ON/OFFの暫定的な基本操作は**Ctrl+Space**、確定文字の文字コードはShift-JISです。
-ディスクへの格納だけでは自動常駐せず、CONFIG.SYSのPROCESS指定と
-`CANNA.X --install`（AUTOEXEC.SHでの自動実行も可）が必要です。
-
-導入・操作・Vimの設定・単体変換・制限は[Cannaの日本語ガイド](docs/canna.ja.md)、
-Cannaあり／なしのXDF作成は[ツール入りXDFの手順](docs/XDF-GUIDE.ja.md)を参照してください。
-ライセンスは[Canna・辞書の条件](LICENSES/CANNA.md)にまとめています。
+標準ディスクにはCannaの変換コマンドと辞書が入ります。試験的な常駐FEPで
+SHELLや対応するVimに日本語を入力でき、基本の切替キーは**Ctrl+Space**です。
+導入、起動時の自動常駐、操作、Vim設定、診断、制限とライセンスは
+[Cannaと日本語入力](docs/canna.ja.md)にまとめています。
 
 ## 対象範囲
 
 ソースにはOS、単体SHELL、Canna接続部分、独自のディスク作成ツールとホスト側テストが含まれます。
 SHELLは基本コマンドと、変数・引数・if/for・終了状態を扱う限定的なスクリプトに対応します。
-[SHELLの使い方](docs/shell.md)と[現在の制約](docs/LIMITATIONS.md)を参照してください。
+[SHELLの使い方](docs/shell.ja.md)と[現在の制約](docs/LIMITATIONS.ja.md)を参照してください。
 
 GCC、make、Vim、MicroPython、SX-WINDOW、Human68k、firmwareは**同梱していません**。
 
 ## ライセンス
 
-独自のFuman68k OS、SHELL、ツールは**MIT**です。[LICENSE](LICENSE)を参照してください。
-Canna、Pubdic+辞書、外部SDKのruntimeは元のライセンスを維持します。
-[THIRD_PARTY.md](THIRD_PARTY.md)と[ライセンス文書一覧](LICENSES/index.md)を参照してください。
-本プロジェクトはシャープやHuman68kの権利者との提携・推奨を示すものではありません。
-
-CannaはCanna Project／NECの許諾条項、Pubdic+辞書は独自の許諾条項に従います。
-FumanのMITへの変更は行いません。配布時に保持する表示と原文は
-[Canna・辞書のライセンス](LICENSES/CANNA.md)を参照してください。
-
-GCC.X・MAKE.X・Vimを使う構成とHello WorldのCソース・Makefileは
-[開発ツール入りXDFの手順](docs/DEVTOOLS.ja.md)、各componentの条件は
-[開発ツールのライセンス](LICENSES/DEVTOOLS.md)を参照してください。ツールは別途用意します。
+独自のOS・SHELL・ツールはMITです。原文は[LICENSE](LICENSE)を参照してください。
+Canna・辞書・SDK・別途用意するツールには、それぞれの条件が適用されます。
+[外部コンポーネントとライセンス](THIRD_PARTY.ja.md)から、各話題の詳細と原文を参照できます。
+SharpおよびHuman68kの権利者による公式プロジェクトではありません。

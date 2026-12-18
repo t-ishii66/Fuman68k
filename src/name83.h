@@ -70,10 +70,11 @@ static inline int file_path_leaf(const char *path, unsigned drive, const char **
     start = path;
     for (i = 0; i < 256; ++i) {
         if (!path[i]) break;
-        if (path[i] == '/' || path[i] == ':') return -3;
+        if(human_name_lead((unsigned char)path[i])){if(i+1>=256||!path[i+1])return -3;++i;continue;}
+        if (path[i] == ':') return -3;
     }
     if (i == 256) return -3;
-    while (*path == '\\' || (path[0] == '.' && path[1] == '\\')) {
+    while (human_path_separator((unsigned char)*path) || (path[0] == '.' && human_path_separator((unsigned char)path[1]))) {
         path += *path == '.' ? 2 : 1;
         if (path - start >= 64) return -3;
     }

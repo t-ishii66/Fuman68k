@@ -1,7 +1,11 @@
 # SHELL 0.7.0
 
+[日本語](shell.ja.md)
+
 The default disk includes SHELL.X. Run a script with `SHELL DEMO.SH [args]`,
-or a single command with `SHELL -c command` (also `/c`).
+or a single command with `SHELL -c "echo sub"` (also `/c`). The command must be a single argument:
+quote the complete command string when it contains spaces, for example
+`SHELL -c "ls -l"`. `SHELL -c echo sub` is rejected with usage status 2.
 
 ## Startup script: AUTOEXEC.SH
 
@@ -27,11 +31,43 @@ The former `FUMAN.RC` startup file is no longer read. This is not Human68k
 AUTOEXEC.BAT syntax; CONFIG.SYS driver configuration is separate.
 
 To include only the startup file in a new disk (without Canna or extra tools),
-first run `make WITH_CANNA=0`, then use:
+first run `make parts` (components only; it does not rebuild an image), then use:
 
 ```sh
 python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/with-startup.xdf --user-entry --file /path/to/AUTOEXEC.SH
 ```
+
+## Environment inspection
+
+Use `set` at the interactive prompt to list the current process environment as
+`NAME=value` lines, or `set FLAG` to print that exact variable. Names are
+case-sensitive, as with the DOS environment API. An unset name returns status 1
+with a diagnostic. `set NAME=value` assigns it; an empty value removes it.
+This lets you inspect changes retained from AUTOEXEC.SH without variable
+expansion. `export` and `:` are script-only commands listed as such by `help`.
+
+## Conditions
+
+`test` and `[ ... ]` work in interactive, `-c` and script modes. They return 0
+for true, 1 for false and 2 for invalid syntax or unsupported operators. Supported
+forms are an empty argument list, one nonempty string, `!`, `-n`/`-z`, string
+`=`/`!=`, signed 32-bit integer `-eq`/`-ne`/`-lt`/`-le`/`-gt`/`-ge`, and DOS
+path tests `-e` (exists), `-f` (file) and `-d` (directory).
+`-a`, `-o`, grouping parentheses and other Unix file attributes are not supported.
+A valid `test` or `[ ... ]` does not print true/false or its status. In an
+interactive session its return value is not displayed, and `echo $?` does not
+expand there. To inspect a result in a script:
+
+```sh
+test a = b
+echo $?
+```
+
+This prints `1`. Alternatively, invoke `SHELL -c "test a = b"` from a calling
+process and inspect that child process's exit status; the ordinary interactive
+SHELL reports the external command's status. The `-c` instance itself does not
+print a syntactically valid condition's status. See the quoting and expansion
+distinction below before using shell variables.
 
 ## Script syntax
 
@@ -39,8 +75,8 @@ Script mode reads one file (maximum 16384 bytes), rejects NUL/read/close/size
 errors, and validates the entire syntax before running commands. It accepts LF
 and CRLF, an optional final newline, blank lines, `#` comments at word boundaries,
 and a first-line `#!/bin/sh` comment. Commands occupy separate physical lines;
-maximum line length is255 bytes,256 nonempty lines,32 words per command and255
-bytes per expanded word. Control nesting is limited to8, and4096 interpreter
+maximum line length is 255 bytes, 256 nonempty lines, 32 words per command and 255
+bytes per expanded word. Control nesting is limited to 8, and 4096 interpreter
 steps bound execution. A child process can still wait indefinitely; this is not
 an asynchronous child timeout or multitasking implementation.
 
@@ -66,16 +102,22 @@ exit 0
 `then`, `else`, `fi`, `do`, and `done` must be on separate lines. `then` / `do`
 must immediately follow their opening line, ignoring blank/comment lines.
 Blocks may nest. `if` accepts one simple builtin or external condition command;
-zero selects the then branch. `test` must exist on PATH. `[ ... ]` rewrites to
-`test ...` only when its final argument is `]`. The loop expands its word list
-once. Empty loops and false conditions with no else return0. No implicit stop
+zero selects the then branch. `test` and `[ ... ]` are builtins, so the example
+does not require an external TEST.X. The bracket form requires a final `]`. The loop expands its word list
+once. Empty loops and false conditions with no else return 0. No implicit stop
 occurs on a child's nonzero status: the next command runs and `$?` reports the
-last status. Final status is the last command, or `exit` / `exit N` (N0..255).
-Syntax errors return2 with the physical line number; bounded expansion/argument,
-environment-update, fatal IO-restore or step-limit failures return2 with a line
-number. Script open/read errors return127. Existing lookup/exec diagnostics and
+last status. An unknown condition command prints a lookup-error diagnostic and
+returns condition status 127. It selects the false branch without aborting the
+script; the diagnostic does not print the number 127. Final status is the last command, or `exit` / `exit N` (N 0..255).
+Syntax errors return 2 with the physical line number; bounded expansion/argument,
+environment-update, fatal IO-restore or step-limit failures return 2 with a line
+number. Script open/read errors return 127. Existing lookup/exec diagnostics and
 127/126 status mappings are retained. Single-command `-c` still rejects `exit N`;
 the new exit operand is script-specific.
+
+Variable and argument expansion is specific to script mode (including AUTOEXEC.SH).
+Interactive `echo $?` prints the literal `$?`; interactive and `-c` mode do not
+perform script variable expansion.
 
 Script quoting supports concatenated single/double/unquoted fragments, empty
 quoted arguments, `$0`, `$1`..`$9`, `$#`, `$?`, and `$NAME`. Single quotes prevent
@@ -94,17 +136,21 @@ are rejected. No command substitution, backticks, pipes, redirections, `&&`,
 `||`, semicolons, subshells, functions, while/until/case/elif, break/continue, or
 line continuation. Unsupported syntax is diagnosed before execution. Conditions
 using `exit` are rejected (it is a script statement, not a condition builtin). Unknown
-ordinary command names are still looked up externally, with ordinary127 errors.
+ordinary command names are still looked up externally; a lookup failure prints
+a diagnostic and returns status 127.
 
 Human paths are preserved: backslash before ordinary letters stays a backslash,
 including `B:\WORK\HELLO`. Backslash escapes quote/dollar/backslash, and outside
 quotes also whitespace/#/*/?. Forward slashes in `cd` paths are normalized to backslashes.
+File DOS calls also accept forward-slash paths, including editor save paths.
+For program lookup, prefer an explicit drive/root or executable extension when
+using `/`; see the [EXEC path limits](LIMITATIONS.md).
 There is no general POSIX escape language. External arguments are emitted using
 the existing SDK's double-quoted argument convention; literal double quotes in
 external argument values are rejected, not silently misencoded. `cd`, `path`,
 and `set` accept at most one decoded argument in script mode. Echo accepts its
-ordinary decoded arguments and optional-n, with no second expansion. No external
-argv/path changes occur in interactive or-c mode.
+ordinary decoded arguments and optional `-n`, with no second expansion. No external
+argv/path changes occur in interactive or `-c` mode.
 
 Build and selected tests are provided by the root Makefile (`make`, `make test`).
 
@@ -123,4 +169,43 @@ it does not invent Unix owners or permissions. `-F` appends `/` to directories
 and `*` to `.X`/`.R` executable names. Bare `ls` retains its directory `/` suffix.
 Other options and path operands require an external `LS.X` on the command path.
 
-For BIN tools, Canna and full startup configuration, see [tool-disk recipes](XDF-GUIDE.md) ([日本語](XDF-GUIDE.ja.md)).
+For adding BIN tools and general startup files, see [tool-disk recipes](XDF-GUIDE.md).
+Japanese input and its configuration are covered in the [Canna guide](canna.md).
+
+
+<a id="recovery-monitor"></a>
+
+## Recovery monitor: Fuman68k>
+
+When SHELL.X or the startup application exits, Fuman enters the kernel's
+`Fuman68k>` recovery monitor. This is separate from SHELL.X and its script
+interpreter. It provides these commands:
+
+| Command | Action |
+| --- | --- |
+| `HELP` | Show the monitor's command list |
+| `VER` | Show the Fuman version |
+| `RUN [NAME]` (`R` is an alias) | With no name, rerun the disk's configured startup program; with a name, load a supported root-directory `.X` or `.R` program |
+| `NAME.X` or `NAME.R` | Load that root-directory program; omitting the extension selects `.X` |
+| `DIR [PATTERN]` | List the current directory or matching files, with sizes or directory markers |
+| `TYPE NAME` | Display a file's contents |
+| `CD [PATH]` (`CHDIR` is an alias) | Change the current directory, or display it when no path is given |
+| `SET [NAME[=VALUE]]` | List the monitor environment, inspect a variable, or assign it; an empty value removes it |
+
+Use short **8.3 program names** for recovery launches. `RUN` and bare executable
+names search only the root directory of the boot volume, even after `CD`.
+They do not perform PATH lookup, accept drive prefixes or subdirectory paths,
+or pass application arguments. For example, `BIN\CANNA.X` is not a monitor
+launch command. The broader DOS/SHELL pathname rules above do not apply to
+monitor launches. `DIR`, `TYPE` and `CD` do accept their supported file paths.
+
+Launching a program reinitializes the console and clears previous output;
+when it exits, its status is printed and the monitor prompt returns. This is
+not SHELL.X's ordinary child-process workflow. Use a SHELL-based disk for
+normal interactive commands and scripts.
+
+Monitor command words are case-insensitive; environment variable names used by
+`SET` remain case-sensitive. Input is limited to 63 bytes and does not provide
+shell-style quoting, variable expansion or script syntax. `SET` operates on the
+monitor's environment for subsequent root-program launches, separately from a
+running SHELL process's copied environment.

@@ -14,7 +14,7 @@ On Ubuntu, install these packages with an administrator account:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y git make build-essential python3 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
+sudo apt-get install -y git make build-essential python3 tar bzip2 wget ca-certificates libgmp10 libmpfr6 libmpc3 libzstd1 zlib1g
 ```
 
 Python 3.10 or later is required. No Python packages from pip are needed.
@@ -29,7 +29,7 @@ mkdir -p "$HOME/fuman-build"
 cd "$HOME/fuman-build"
 wget -O elf2x68k-Linux-20260602.tar.bz2 https://github.com/yunkya2/elf2x68k/releases/download/20260602/elf2x68k-Linux-20260602.tar.bz2
 printf '%s  %s\n' 625968297d140b5b5a47edbc67d69a0b505b0891adb152b45adeee5329fd9832 elf2x68k-Linux-20260602.tar.bz2 | sha256sum -c -
-python3 -m tarfile -e elf2x68k-Linux-20260602.tar.bz2 .
+tar -xjf elf2x68k-Linux-20260602.tar.bz2
 export PATH="$PWD/m68k-xelf/bin:$PATH"
 m68k-xelf-gcc --version
 ```
@@ -59,10 +59,8 @@ If you downloaded a GitHub source archive instead, extract it and run `make`
 in the directory containing its Makefile.
 
 The output is `build/fuman68k.xdf` (1,261,568 bytes), containing Fuman68k, SHELL,
-`BIN/CANNA.X`, standard Canna dictionaries and license notices. The standard
-build fetches pinned Canna 3.8p1 source and checks its SHA-256 before building
-the MC68000 command and host-generated dictionaries. Network access is needed
-for the initial Canna download. No Python packages from pip are required.
+`BIN/CANNA.X`, standard Canna dictionaries and license notices. Canna acquisition,
+configuration and Japanese input are documented in the [Canna guide](canna.md).
 No emulator or firmware is needed to produce it. To boot it, mount the XDF as
 floppy drive 0 in an X68000 emulator; obtain any required firmware separately
 under its own terms. Building an image does not establish application compatibility.
@@ -88,20 +86,17 @@ The application must be an MC68000-compatible Human68k HU-format executable
 with an ASCII 8.3 filename. The generated disk contains the current Fuman kernel
 and that executable. See [license boundaries](../THIRD_PARTY.md).
 
-`make clean` removes local intermediates, not an externally specified OUTPUT.
+`make clean` removes local objects, binaries and host-test executables. It keeps
+XDFs and optional downloaded/built components. `make distclean` additionally
+removes `build/optional/`, `build/*.xdf` and their build records, including any
+guest edits in those images. Neither target removes an externally specified OUTPUT.
 `TOOL` is an optional execution prefix and defaults to empty.
 
 ## Canna integration
 
-The standard interactive image includes Canna. Its upstream source and generated
-files stay in ignored `build/optional/canna/`; they are not vendored in Git.
-Verified outputs are reused on subsequent builds. Superseded component builds
-are retained under `build/optional/canna/previous/`. See the [Canna guide](canna.md)
-for component builds and [README](../README.md) for use.
-
-`make WITH_CANNA=0` builds a smaller interactive image. Custom `PROGRAM=` images
-omit Canna by default; `WITH_CANNA=1` includes it if the complete tree fits.
-The packager checks capacity before replacing an existing output image.
+The standard disk includes Canna. Its configurations, offline builds, resident
+startup, custom trees, Vim editing disks and terms are documented in the
+[Canna guide](canna.md).
 
 ## Troubleshooting
 
@@ -114,9 +109,34 @@ For SDK information, see the [upstream project](https://github.com/yunkya2/elf2x
 ## Add commands, Vim or a development environment
 
 Follow [the tool-disk guide](XDF-GUIDE.md) for BIN/INCLUDE/LIB layout,
-Canna inclusion versus resident installation, no-Canna builds, and A/B recipes.
+external command placement and general startup configuration.
 A plain build does not include external LS.X, CAT.X, VIM.X, GCC or make.
 
 For concrete guest GCC/make/Vim placement, startup environment and the supplied
 HELLO.C/MAKEFILE example, follow [the development-tool recipe](DEVTOOLS.md).
-Read [the separate tool licenses](../LICENSES/DEVTOOLS.md) before redistribution.
+Read [the separate tool licenses](DEVTOOLS.md#licenses) before redistribution.
+
+## Build parts and preserve existing images
+
+`make parts` builds only boot.bin, loader.bin and SHELL.X without updating an XDF.
+Ordinary `make` reuses an existing XDF when its inputs and settings are unchanged,
+preserving guest edits. If inputs or settings change, an existing image that
+has not been guest-modified is regenerated. All configurations share the default
+`build/fuman68k.xdf` output: for example, `make WITH_CANNA=0` without `OUTPUT=`
+can replace an unmodified standard image with the no-Canna configuration. Use
+different OUTPUT names to keep variants. When inputs changed and the existing image was also
+modified in the guest, replacement is refused. Choose another `OUTPUT`, or back
+up your edits before explicitly rebuilding with `REPLACE_MODIFIED_IMAGE=1`.
+Direct execution of `tools/mkxdf128.py` is an explicit image-generation operation
+and replaces an existing output.
+
+Generated images automatically include Fuman's MIT notice and the selected SDK's
+basic notices. Check the terms of additional applications and libraries and add
+their required documents to the input tree separately.
+
+## Custom trees
+
+`make image WITH_CANNA=0 TREE=build/my-root OUTPUT=build/custom.xdf` builds
+components and packages that tree plus basic notices. Identical files are
+deduplicated; conflicting contents are rejected. For Canna configuration and
+startup files, see the [Canna guide](canna.md#custom-tree).

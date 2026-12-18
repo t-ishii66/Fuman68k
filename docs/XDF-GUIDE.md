@@ -7,12 +7,13 @@ This documentation describes the current development version. Future versions ma
 
 ## Choose a configuration
 
-| Build | SHELL.X | CANNA.X and dictionaries | External LS.X / VIM.X / development tools |
-| --- | --- | --- | --- |
-| `make` | Yes | Included; FEP is not automatically installed | Not included |
-| `make WITH_CANNA=0 OUTPUT=build/minimal.xdf` | Yes | Not included | Not included |
-| `make PROGRAM=/path/DEMO.X OUTPUT=build/demo.xdf` | DEMO.X starts instead | Not included by default | Only what you add |
-| Custom `--tree` image below | Yes | Only if the Canna package is copied into the tree | Only the files you supply |
+| Build | Startup program | External commands |
+| --- | --- | --- |
+| `make` | Standard SHELL.X | Builtins are available; external tools are supplied separately |
+| `make PROGRAM=/path/DEMO.X OUTPUT=build/demo.xdf` | Supplied DEMO.X | Only what you add |
+| `make image TREE=...` below | SHELL.X | Files placed in the tree |
+
+For standard Japanese-input and no-Canna variants, see the [Canna build configurations](canna.md#build).
 
 `ls`, `pwd`, `cd`, `echo`, `path` and `help` are shell builtins. Current-directory
 `ls -l`, `ls -F` and `ls -lF` also work without LS.X. Other ls options/path operands
@@ -26,14 +27,18 @@ Use a fresh staging directory for each configuration; stale files can otherwise
 leave Canna or other tools in a supposedly minimal image.
 
 ```sh
-make WITH_CANNA=0 OUTPUT=build/minimal.xdf
+make parts
 mkdir -p build/cli-root/BIN build/cli-root/LICENSES build/cli-root/WORK build/cli-root/TMP
 cp LICENSE build/cli-root/LICENSES/FUMAN.TXT
-cp LICENSES/elf2x68k-src-LICENSE.txt build/cli-root/LICENSES/SDK.TXT
+cp LICENSES/elf2x68k-src-LICENSE.txt build/cli-root/LICENSES/SDK-BSD.TXT
 cp LICENSES/COPYING.NEWLIB-4.5.0.20241231.txt build/cli-root/LICENSES/NEWLIB.TXT
-cp LICENSES/GCC-13.4.0-COPYING3.txt build/cli-root/LICENSES/GCC3.TXT
-cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/cli-root/LICENSES/GCCRT.TXT
+cp LICENSES/GCC-13.4.0-COPYING3.txt build/cli-root/LICENSES/GCC-GPL.TXT
+cp LICENSES/GCC-13.4.0-COPYING.RUNTIME.txt build/cli-root/LICENSES/GCC-RT.TXT
 ```
+
+`make parts` builds components without creating or overwriting an XDF. The builder
+also adds the basic Fuman/SDK notices automatically; using the reserved names
+above keeps identical basic notices in one copy.
 
 The host tree becomes the disk root: `BIN/VIM.X` becomes `A:\BIN\VIM.X`.
 Use ASCII 8.3 filenames for **every** file and directory, including documents.
@@ -54,65 +59,38 @@ the package's installation/redistribution terms. Fuman's MIT license does not
 cover them. See [third-party boundaries](../THIRD_PARTY.md). This guide does not
 supply a universal download/install script for third-party tools.
 
-## 2. Choose whether to include Canna
+For Japanese input, follow the [Canna custom-tree configuration](canna.md#custom-tree).
 
-For **no Canna**, skip this step and do not add a CANNA installation command.
-For **Canna included**, first build its package, then copy the complete tree:
+<a id="startup"></a>
 
-```sh
-make WITH_CANNA=1 OUTPUT=build/canna-base.xdf
-cp -a build/optional/canna/package/. build/cli-root/
-```
+## 2. Set startup behavior
 
-Keep BIN/CANNA.X, SHARE/IME and LICENSES together. Copying CANNA.X alone is not
-sufficient. Dictionary data occupies about 715 KiB. Inclusion in the image and
-installation as a resident FEP are separate choices: without `--install`, the
-standalone converter remains usable but shell/Vim input is not intercepted.
-
-The tested native Vim3 executable alone is 277,386 bytes; it does not fit
-alongside the complete standard Canna package in the current image. For that
-combination, use the A/B recipe below instead of packing everything into cli.xdf.
-
-## 3. Set startup behavior
-
-For the example single-drive tool disk, write:
+For a general PATH and startup message, write:
 
 ```sh
 cat > build/cli-root/AUTOEXEC.SH <<'EOF'
 path A:\BIN
-export VIMINIT='set kt=1 nobackup nowritebackup'
+echo Fuman68k is ready
 EOF
 ```
 
-The VIMINIT line is for the tested native X68000 Vim3. Omit it if not using that
-port. If you want **automatic Japanese console input support**, additionally run:
+Interactive SHELL executes this file before its first prompt; see the
+[shell reference](shell.md) for syntax. Japanese-input startup and Vim settings
+are kept in the [Canna guide](canna.md#custom-tree).
+
+## 3. Generate and boot the image
 
 ```sh
-printf 'PROCESS=8 2 1\n' > build/cli-root/CONFIG.SYS
-printf 'A:\\BIN\\CANNA.X --install\n' >> build/cli-root/AUTOEXEC.SH
+make image WITH_CANNA=0 TREE=build/cli-root OUTPUT=build/cli.xdf
 ```
 
-For **Canna included but not resident**, omit those two commands. Start the
-standalone converter with `A:\BIN\CANNA.X`. To install the FEP manually later,
-first enable PROCESS in CONFIG.SYS and reboot, then run `CANNA --install`.
-Canna is a command/resident service; do not write `DEVICE=CANNA.X`.
-
-The provisional primary Japanese ON/OFF key is **Ctrl+Space**. Type `nihongo`,
-Space to convert, Enter to commit. In Vim use Insert mode first; turn Japanese
-input off before Normal mode. Ctrl+backslash and HELP remain alternatives.
-The emulator must forward Control+Space; an old MPX build may not forward Control.
-See [Canna usage and limits](canna.md). Text committed by this FEP is Shift-JIS.
-
-## 4. Generate and boot the image
-
-```sh
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/cli.xdf --user-entry --tree build/cli-root
-```
-
-This explicit command packages **only** the tree you prepared; it does not
-implicitly add Canna based on a previous `make`. `--file` places a file in the
-root; use `--tree` for BIN and other directories. Existing duplicate names and
-insufficient space are errors. The builder prints the remaining free bytes.
+This example selects `WITH_CANNA=0`, adding basic Fuman/SDK notices and
+**only** the prepared tree. Applications are included only if supplied in TREE,
+not implicitly from a previous build. The lower-level `tools/mkxdf128.py`
+also provides `--file` for root files and `--tree` for directories.
+Conflicting notice contents, other duplicate names and
+insufficient space are errors. Capacity errors report required and available
+bytes; successful builds report remaining free bytes.
 The image is a 1,261,568-byte 2HD XDF; leave space for saved files and temporary
 compiler output. Never rebuild an image that is mounted or contains your only
 copy of edited files. A fresh build does not preserve guest changes.
@@ -123,59 +101,17 @@ Mount `build/cli.xdf` as drive 0 and reset. Try these **guest** commands:
 help
 path
 ls -lF
-cat CONFIG.SYS
-vim -n -T builtin_x68k WORK/JAPAN.TXT
+cat AUTOEXEC.SH
+vim -n -T builtin_x68k WORK/NOTES.TXT
 ```
 
-`cat CONFIG.SYS` requires CAT.X and a CONFIG.SYS file; the Vim command requires
-the tested Vim port. If Canna is resident, `CANNA --status` reports its state.
+`cat AUTOEXEC.SH` requires CAT.X; the Vim command requires the tested Vim port.
 `SHELL: lookup error FFFFFFFE` means the external executable was not found:
 check BIN contents, PATH, and the mounted disk. Bare ls working does not prove
 that an external LS.X or other tool is installed.
 
-## Development tools and two floppy drives
+For Japanese editing on two disks, see the [Canna-plus-Vim recipe](canna.md#editing-disks).
+For Canna redistribution, see [its license section](canna.md#licenses).
 
-A compiler environment needs more than GCC.X: use a complete matching **guest**
-compiler package, including its preprocessor/compiler stages, assembler, linker,
-headers, libraries and notices. Put commands in BIN, headers in INCLUDE,
-libraries in LIB, examples in WORK, and temporary files in TMP. Follow that
-package's own environment settings; arbitrary compiler/library versions are not
-interchangeable. GNU make and Vim must likewise be guest builds. Fuman's Ubuntu
-SDK cannot be copied into BIN and executed on the MC68000.
-
-Canna, Vim, a compiler and its libraries can exceed one floppy. In that case
-keep Canna on A and prepare a separate `build/tools-root` containing BIN,
-INCLUDE, LIB, WORK, TMP and the tool notices. For example, copy your complete
-prearranged 8.3 tool tree with `cp -a "$HOME/fuman-tools/dev-root/." build/tools-root/`
-after creating that directory. Package B using:
-
-```sh
-python3 tools/mkxdf128.py build/boot.bin build/loader.bin build/SHELL.X build/tools-b.xdf --user-entry --tree build/tools-root
-```
-
-This recipe also puts the Fuman boot files on B; B is used as the tool/data disk
-while A remains drive 0. Mount both before boot. In A's AUTOEXEC.SH use:
-
-```sh
-path 'B:\BIN;A:\BIN'
-export VIMINIT='set kt=1 nobackup nowritebackup'
-# Add only when Canna is included and PROCESS is enabled:
-A:\BIN\CANNA.X --install
-```
-
-Quote the semicolon in script mode. Build a small program in B:\WORK using the
-compiler package's documented command, then run its .X output; only that proves
-the installed compiler/header/library chain works. This recipe explains disk
-assembly, not compatibility with every third-party tool. Distribution of tool
-binaries may also require corresponding source or intact original archives.
-
-## Canna licenses when sharing an XDF
-
-Keep the complete Canna package notices, including `LICENSES/CANNA.TXT`
-(Canna Project/NEC) and `LICENSES/PUBDIC.TXT` (dictionary terms). Original Fuman
-integration is MIT; the engine, dictionaries and linked runtimes keep their own
-terms. See [the license summary and originals](../LICENSES/CANNA.md).
-
-For concrete guest GCC/make/Vim placement, startup environment and the supplied
-HELLO.C/MAKEFILE example, follow [the development-tool recipe](DEVTOOLS.md).
-Read [the separate tool licenses](../LICENSES/DEVTOOLS.md) before redistribution.
+Guest GCC/make/Vim placement, startup environment and the supplied HELLO.C/MAKEFILE
+reference configuration are described in [development tools](DEVTOOLS.md).
