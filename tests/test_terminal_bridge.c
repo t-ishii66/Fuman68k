@@ -6,6 +6,8 @@
 #include "tasks.h"
 static struct terminal_shared channel;
 static struct terminal_request request;
+static unsigned signaled;
+void tasks_terminal_signal(unsigned id){signaled=id;}
 static unsigned current=0x1000,current_task,valid=1;
 static unsigned char in[FXT_OUTPUT_BYTES],out[FXT_OUTPUT_BYTES];
 unsigned tasks_current_process(void){return current;}
@@ -56,6 +58,8 @@ int main(void)
     request.session=0;request.target=0;assert(control(FXT_CREATE)==0&&request.session==2);
     g2=request.generation;assert(g2!=g1);
     request.target=1;assert(control(FXT_BIND_TASK)==0);
+    assert(control(FXT_SIGNAL_TASK)==0&&signaled==1);
+    request.target=2;assert(control(FXT_SIGNAL_TASK)==FXT_INVALID&&signaled==1);request.target=1;
     /* GUI main is not implicitly bound; worker and its EXEC child are bound. */
     assert(!terminal_bridge_bound(0x1000));current_task=1;
     assert(terminal_bridge_bound(0x1000));current=0xe000;

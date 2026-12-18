@@ -67,6 +67,7 @@ int dos_diskwrt(const unsigned char *source,unsigned drive,unsigned long sector,
 int dos_dskfre(unsigned drive, unsigned char *buffer);
 int files_session_create(unsigned task);
 int files_session_destroy(unsigned task);
+int files_session_is_current(unsigned task);
 int files_session_save(unsigned task);
 int files_session_load(unsigned task);
 #endif

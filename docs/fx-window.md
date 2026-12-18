@@ -22,7 +22,8 @@ Boot `build/fx-window/fxwin.xdf`. This includes `/FXWIN.X` (launcher),
 `CONFIG.SYS` with `PROCESS=8 2 10`. The default is one bootable A disk without Canna.
 The build automatically obtains and rebuilds the selected Vim port from pinned
 public sources; a separate Vim disk is not required.
-The launcher currently expects drive A. It manages applications and sessions;
+Build the kernel and FX components together; avoid mixing components from
+different development snapshots. The launcher currently expects drive A. It manages applications and sessions;
 Fuman supplies task scheduling, EXEC lifecycle and supported console routing.
 
 To build the optional local Canna engine and dictionaries instead:
@@ -52,7 +53,9 @@ output may require additional storage.
   Horizontal dragging uses two-pixel steps. Minimize and close buttons are in
   the title bar. A terminal close requests cooperative exit, without killing it.
 
-Workers run real DOS applications. Only supported console I/O is redirected.
+Idle terminal reads sleep until input readiness wakes them; output readiness
+wakes a blocked writer. These notifications do not cancel explicit DOS sleeps
+or task suspension. Workers run real DOS applications. Only supported console I/O is redirected.
 Applications accessing physical IOCS input, graphics or VRAM can disturb the
 whole desktop. This is not general Human68k GUI compatibility or a Unix process
 security boundary. Working directories are separate for the terminal sessions;
@@ -80,7 +83,9 @@ scrollback selection and copying from the Files window are not implemented.
 
 ## Files browser
 
-Files maintains its own absolute path and search record without changing any
+Directory entries are read in bounded batches and the completed list is drawn
+once, rather than repainting it for every entry. Browser rows update the cell
+surface directly; they do not pass through the ANSI terminal parser. Files maintains its own absolute path and search record without changing any
 terminal's working directory. The first 128 entries are shown; larger lists
 are explicitly marked as truncated. Up/Down select and scroll; clicking a row
 selects it. Enter opens a directory; Backspace goes to its parent. F9 switches

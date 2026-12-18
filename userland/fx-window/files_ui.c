@@ -223,32 +223,30 @@ static void render_entry(struct fxfiles *f,struct fx_system *s,fx_handle h,unsig
  while(used<25)line[used++]=' ';
  line[used]=0;append(line,sizeof line,&used,e->directory?"<DIR> ":"");
  decimal(number,(uint32_t)e->size);append(line,sizeof line,&used,number);
- if(at==f->selected)output(s,h,"\033[0;37;1;41m");
- else output(s,h,"\033[0;37;1m\033[7m");
- unsigned n=(unsigned)strlen(line);while(n<58)line[n++]=' ';line[n]=0;
- output(s,h,line);output(s,h,"\033[0;37;1m\033[7m");
+ (void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+at-f->offset,
+     (const uint8_t *)line,(unsigned)strlen(line),58,at==f->selected?0x1f:0xf0);
 }
 static void render_selection(struct fxfiles *f,struct fx_system *s,fx_handle h,unsigned at)
 {
- char position[24],number[12];unsigned used=0;
  if(at<f->offset||at>=f->offset+FXFILES_LINES)return;
- append(position,sizeof position,&used,"\033[");
- decimal(number,FXL_FILES_FIRST_ROW+at-f->offset+1);
- append(position,sizeof position,&used,number);append(position,sizeof position,&used,";1H");
- output(s,h,position);render_entry(f,s,h,at);
+ render_entry(f,s,h,at);
 }
 void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
 {
- char line[128];if(!f->dirty)return;f->dirty=0;
+ /* Publish one complete listing, not a full surface after every FILES entry. */
+ char line[128];if(!f->dirty||f->scanning)return;f->dirty=0;
  if(f->selection_only){
   f->selection_only=0;
   render_selection(f,s,h,f->selection_before);
   render_selection(f,s,h,f->selected);
   return;
  }
- output(s,h,"\033[0;37;1m\033[7m\033[2J\033[H\033[?25l");
+ (void)fx_surface_clear(s,h,0xf0);
  /* Clip paths by renderer, not by truncating a Shift-JIS byte pair. */
- short_line(s,h,f->viewing?f->source:f->path,58);output(s,h,"\r\n\r\n\r\n  Name                    Kind / Bytes\r\n");
+ const char *path=f->viewing?f->source:f->path;
+ (void)fx_surface_row(s,h,0,(const uint8_t *)path,(unsigned)strlen(path),58,0xf0);
+ static const uint8_t heading[]="  Name                    Kind / Bytes";
+ (void)fx_surface_row(s,h,3,heading,sizeof heading-1,58,0xf0);
  if(f->viewing){
   unsigned at=0;
   for(unsigned row=0;row<FXFILES_LINES;++row){
@@ -263,15 +261,14 @@ void fxfiles_render(struct fxfiles *f,struct fx_system *s,fx_handle h)
     }else if(n<58)line[n++]=(char)(c>=32&&c!=127?c:'.');
    }
    if(at<f->preview_bytes)++at;
-   line[n]=0;short_line(s,h,line,58);output(s,h,"\r\n");
+   line[n]=0;(void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+row,(const uint8_t *)line,n,58,0xf0);
   }
  }else for(unsigned row=0;row<FXFILES_LINES;++row){
   unsigned at=f->offset+row;
   if(at<f->count){
    render_entry(f,s,h,at);
   }
-  output(s,h,"\r\n");
  }
- short_line(s,h,f->message,58);output(s,h,"\r\n");
- if(f->prompt_mode){output(s,h,f->prompt_mode==1?"Copy to: ":f->prompt_mode==2?"Rename to: ":"Mkdir: ");short_line(s,h,f->prompt,48);output(s,h,"\033[?25h");}
+ (void)fx_surface_row(s,h,FXL_FILES_FIRST_ROW+FXFILES_LINES,(const uint8_t *)f->message,(unsigned)strlen(f->message),58,0xf0);
+ if(f->prompt_mode){output(s,h,"\033[19;1H");output(s,h,f->prompt_mode==1?"Copy to: ":f->prompt_mode==2?"Rename to: ":"Mkdir: ");short_line(s,h,f->prompt,48);output(s,h,"\033[?25h");}
 }

@@ -31,6 +31,9 @@ int fx_close(struct fx_system *,fx_handle);
 int fx_focus(struct fx_system *,fx_handle);
 const struct fx_terminal *fx_view(const struct fx_system *,fx_handle);
 int fx_write(struct fx_system *,fx_handle,const uint8_t *,unsigned length);
+/* GUI-owned surfaces: no ANSI parsing or per-padding-character damage. */
+int fx_surface_clear(struct fx_system *,fx_handle,unsigned color);
+int fx_surface_row(struct fx_system *,fx_handle,unsigned row,const uint8_t *,unsigned bytes,unsigned width,unsigned color);
 /* Input is all-or-nothing. FX_FULL leaves the queue unchanged. */
 int fx_input(struct fx_system *,fx_handle,const uint8_t *,unsigned length);
 int fx_key(struct fx_system *,uint8_t);

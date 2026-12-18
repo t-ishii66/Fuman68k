@@ -556,6 +556,8 @@ static int files_session_snapshot(struct file_session *s,int restore)
 #undef SESSION_COPY
     return 0;
 }
+int files_session_is_current(unsigned task)
+{return file_session_is_current(&file_sessions,task);}
 int files_session_save(unsigned task)
 {
     if(!file_sessions.count)return 0;

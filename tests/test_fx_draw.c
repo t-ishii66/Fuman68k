@@ -67,7 +67,7 @@ static void cache_comparison(int browser)
  assert(fxw_open(&manager,(struct fxw_rect){8,80,490,370},"underlying window",0));
  win=fxw_open(&manager,(struct fxw_rect){15,90,484,344},"cache",term);assert(win);
  fxd_initialize(&fast);fxd_initialize(&reference);
- if(browser){fxd_browser(&fast,term);fxd_browser(&reference,term);}
+ if(browser){fxd_browser_window(&fast,&manager,term);fxd_browser(&reference,term);}
  memset(pixels,0,sizeof pixels);
  for(row=0;row<20;++row){int n=snprintf(text,sizeof text,"\x1b[%u;1HRow%02u \x1b[44m\x82\xa0\x1b[0m",row+1,row);assert(!fx_write(&sys,term,(const uint8_t *)text,(unsigned)n));}
  assert(!fx_write(&sys,term,(const uint8_t *)"\x1b[10;60H",8));
@@ -320,6 +320,10 @@ int main(void)
   assert(fxd_render(&d,&m,&s));
   for(i=0;i<7;++i)assert(!fxw_close(&m,cover[i]));
  }
+ /* Marking a newly opened browser must preserve the already valid desktop. */
+ fxd_initialize(&d);d.valid=1;
+ fxd_browser_window(&d,&m,terminal);assert(d.valid);
+ for(unsigned i=0;i<d.damage_count;++i)assert(d.damage[i].w<FXL_SCREEN_WIDTH);
  extreme_damage_comparison();cache_comparison(0);cache_comparison(1);move_comparison(0);move_comparison(1);screen_edge_comparison();
  puts("PASS pixel renderer dirty/occlusion/SJIS + cached scroll + copied window move/fallback full-image equivalence");return 0;
 }

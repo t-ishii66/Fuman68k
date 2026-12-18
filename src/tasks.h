@@ -21,7 +21,8 @@ int task_kill_request(unsigned id);
 void tasks_process_exiting(unsigned process,int keep);
 void tasks_abort_current(void);
 void tasks_poll_idle(void);
-void tasks_terminal_wait(void);
+void tasks_terminal_wait(unsigned delay);
+void tasks_terminal_signal(unsigned id);
 /* Target glue; host tests supply a checked guest-memory model instead. */
 void *task_address(uint32_t address,uint32_t bytes,int write);
 uint32_t task_address_value(const void *pointer);
@@ -30,6 +31,7 @@ unsigned task_runtime_process(void);
 unsigned task_runtime_dos_level(void);
 void task_runtime_save(unsigned id);
 void task_runtime_load(unsigned id);
+void task_runtime_switch(unsigned from,unsigned to);
 void task_runtime_release(unsigned id);
 void task_runtime_free_process(unsigned owner);
 void task_runtime_idle(void);

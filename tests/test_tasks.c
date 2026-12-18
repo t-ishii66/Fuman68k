@@ -13,6 +13,7 @@
 static unsigned char ram[BYTES];
 static unsigned char *active;
 static unsigned runtime_owner,owners[TASK_LIMIT],released[TASK_LIMIT];
+extern unsigned tasks_waiter_scans(void);
 static unsigned saves,loads,new_count,freed,idles,timer_starts,timer_stops;
 static int timer_error;
 static unsigned runtime_dos_level;
@@ -46,6 +47,7 @@ unsigned task_runtime_process(void){return runtime_owner;}
 unsigned task_runtime_dos_level(void){return runtime_dos_level;}
 void task_runtime_save(unsigned id){assert(id<TASK_LIMIT);owners[id]=runtime_owner;++saves;inject_nested_timer();}
 void task_runtime_load(unsigned id){assert(id<TASK_LIMIT);runtime_owner=owners[id];++loads;inject_nested_timer();}
+void task_runtime_switch(unsigned from,unsigned to){task_runtime_save(from);task_runtime_load(to);}
 void task_runtime_release(unsigned id){assert(id<TASK_LIMIT);++released[id];}
 void task_runtime_free_process(unsigned owner){assert(owner!=MAIN_OWNER);++freed;}
 void task_runtime_new(unsigned id,unsigned owner){assert(id<TASK_LIMIT);owners[id]=owner;++new_count;}
@@ -213,7 +215,7 @@ static void test_terminal_wait_and_all_wait_wake(void)
     worker_frame=active;p32(worker_frame+4,0x12345678U);
     cooperate_switch=1;clock_before=call(0xfffe,NULL);
     /* A transport wait must block, rather than immediately ping-pong readers. */
-    p32(worker_frame+4,0x12345678U);tasks_terminal_wait();
+    p32(worker_frame+4,0x12345678U);tasks_terminal_wait(10);
     assert(task_current_id()==0 && idles==0);
     assert(get(worker,&p)==worker && p[4]==0xff && r32(p+112)==10);
     /* No runnable tasks: scheduler's STOP loop must still service deadlines. */
@@ -225,6 +227,36 @@ static void test_terminal_wait_and_all_wait_wake(void)
     for(unsigned i=0;i<10;++i)tasks_clock_tick();
     yield();assert(task_current_id()==0);
     cooperate_switch=0;
+}
+static void test_terminal_long_idle_is_wakeable(void)
+{
+ unsigned char *info;setup(1);unsigned worker=open_worker(1,"READWAIT",2,0,0);
+ assert(send(0,worker,0xfffb,0,0)==0);yield();assert(task_current_id()==worker);
+ cooperate_switch=1;tasks_terminal_wait(100);assert(task_current_id()==0);
+ unsigned scans=tasks_waiter_scans();
+ assert(get(worker,&info)==worker&&info[4]==0xff&&r32(info+112)==100);
+ for(unsigned i=0;i<99;++i)tasks_clock_tick();
+ assert(get(worker,&info)==worker&&info[4]==0xff&&r32(info+112)==1);
+ tasks_clock_tick();yield();assert(task_current_id()==worker);
+ assert(tasks_waiter_scans()-scans<4); /* Preserve deadline without 100 full scans. */
+ cooperate_switch=0;
+}
+static void test_terminal_signal_preserves_sleep(void)
+{
+ unsigned char *info;setup(1);unsigned worker=open_worker(1,"SIGNAL",2,0,0);
+ assert(send(0,worker,0xfffb,0,0)==0);yield();assert(task_current_id()==worker);
+ cooperate_switch=1;tasks_terminal_wait(1000);assert(task_current_id()==0);
+ tasks_terminal_signal(worker);assert(get(worker,&info)==worker&&info[4]==0);
+ yield();assert(task_current_id()==worker);
+ tasks_terminal_wait(1000);assert(task_current_id()==0);
+ {unsigned char target[2];p16(target,worker);assert(call(0xfffb,target)==0);}
+ tasks_terminal_signal(worker);assert(get(worker,&info)==worker&&info[4]==0xff);
+ assert(send(0,worker,0xfffb,0,0)==0);
+ yield();assert(task_current_id()==worker);
+ sleep_now(1000);assert(task_current_id()==0);
+ tasks_terminal_signal(worker);assert(get(worker,&info)==worker&&info[4]==0xff);
+ assert(send(0,worker,0xfffb,0,0)==0);yield();assert(task_current_id()==worker);
+ cooperate_switch=0;
 }
 static void test_lifecycle_and_rollback(void)
 {
@@ -244,6 +276,6 @@ static void test_lifecycle_and_rollback(void)
 int main(void)
 {
     test_config_registration_query();test_missing_id_and_self_suspend();test_ipc_bounds();test_switch_and_safe_boundaries();
-    test_timeout_and_forced_wake();test_nested_timer_during_runtime_copy();test_terminal_wait_and_all_wait_wake();test_lifecycle_and_rollback();
+    test_timeout_and_forced_wake();test_nested_timer_during_runtime_copy();test_terminal_wait_and_all_wait_wake();test_terminal_long_idle_is_wakeable();test_terminal_signal_preserves_sleep();test_lifecycle_and_rollback();
     puts("PASS task registration/query, IPC guards, frame switching, timeout/forced wake and lifecycle");return 0;
 }

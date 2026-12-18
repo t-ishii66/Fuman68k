@@ -44,6 +44,18 @@ void fxd_damage(struct fxd_display *d,const struct fxw_rect *rectangle)
  if(d->damage_count==FXD_DAMAGE_LIMIT){d->damage[0]=screen;d->damage_count=1;return;}
  d->damage[d->damage_count++]=r;
 }
+/* A browser opening/closing changes its own surface, not the desktop palette. */
+void fxd_browser_window(struct fxd_display *d,const struct fxw_manager *m,fx_handle h)
+{
+ fxw_handle order[FXW_MAX_WINDOWS];unsigned n;
+ if(!d||!m||d->browser_terminal==h)return;
+ n=fxw_order(m,order,FXW_MAX_WINDOWS);
+ for(unsigned i=0;i<n;++i){
+  const struct fxw_window *w=fxw_view(m,order[i]);
+  if(w&&((h&&w->client==h)||(d->browser_terminal&&w->client==d->browser_terminal)))fxd_damage(d,&w->rect);
+ }
+ d->browser_terminal=h;d->cache_valid=0;
+}
 /* Subtract one opaque upper window. All inputs have bounded screen endpoints.
  * Pieces are disjoint; if fragmentation exceeds the cap, retain the original
  * damage instead of silently dropping any visible pixels. */
@@ -218,6 +230,15 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
  for(y=y0;y<y1;++y){
   int first=x0;
   if(first>0 && first<cols && t->cells[y*FX_MAX_COLS+first].wide==FX_WIDE_TAIL)--first;
+  /* Fill a colored run once, rather than rendering every padding space as
+   * a separate 8x16 bitmap/fill (notably the selected Files row). */
+  for(x=first;x<x1;){
+   unsigned bg=t->cells[y*FX_MAX_COLS+x].color>>4;
+   int end=x+1;
+   while(end<x1&&(t->cells[y*FX_MAX_COLS+end].color>>4)==bg)++end;
+   if(bg!=base_bg)fill(d,&client_clip,p.client.x+x*8,p.client.y+y*16,(end-x)*8,16,bg);
+   x=end;
+  }
   for(x=first;x<x1;++x){
    const struct fx_cell *c=&t->cells[y*FX_MAX_COLS+x];unsigned code=c->glyph?c->glyph:' ';
    int wide=c->wide==FX_WIDE_LEAD;
@@ -225,7 +246,7 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
    if(wide && (x+1>=cols || c[1].wide!=FX_WIDE_TAIL || c[1].glyph!=c->glyph)){wide=0;code='?';}
    /* The clipped client background was already cleared above. Most shell
     * cells are blank: do not clear their sixteen scanlines a second time. */
-   if(!wide&&code==' '&&(c->color>>4)==base_bg)continue;
+   if(!wide&&code==' ')continue;
    glyph(d,&client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
   }
  }

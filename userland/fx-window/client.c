@@ -40,6 +40,11 @@ int fxc_unbind(unsigned task)
 {
  struct terminal_request r;fxc_request(&r,FXT_UNBIND_TASK);r.target=task;return fxc_control(&r);
 }
+int fxc_signal(unsigned session,unsigned generation,unsigned task)
+{
+ struct terminal_request r;fxc_request(&r,FXT_SIGNAL_TASK);r.session=session;
+ r.generation=generation;r.target=task;return fxc_control(&r);
+}
 static unsigned lock(void)
 {
  unsigned short sr,masked;

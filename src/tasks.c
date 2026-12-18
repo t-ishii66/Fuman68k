@@ -5,7 +5,8 @@
 #endif
 enum { T_UNUSED,T_READY,T_WAIT,T_DEAD };
 struct task {
-    unsigned state,owner,process,count,max_count,forced,wait_call,has_deadline;
+    unsigned char state,count,max_count,forced,wait_call,has_deadline,terminal_wait;
+    unsigned owner,process;
     uint32_t start,duration,mailbox;
     unsigned char *frame;
     char name[16];
@@ -17,6 +18,11 @@ unsigned tasks_enabled;
 static unsigned requested,limit,level,slice,current,quantum,need_switch;
 static volatile unsigned in_scheduler,copying_context;
 static uint32_t milliseconds,ram_limit;
+static volatile uint32_t next_wait=UINT32_MAX;
+#ifdef FUMAN_TASK_HOST
+static unsigned waiter_scans;
+unsigned tasks_waiter_scans(void){return waiter_scans;}
+#endif
 static uint32_t rd32(const unsigned char *p)
 {return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];}
 static unsigned rd16(const unsigned char *p){return ((unsigned)p[0]<<8)|p[1];}
@@ -31,6 +37,21 @@ static int same(const char *a,const char *b)
 static uint32_t elapsed(const struct task *t){return (milliseconds-t->start)&0x7fffffffUL;}
 static unsigned remaining(const struct task *t)
 {uint32_t e=elapsed(t);return !t->has_deadline?0:e>=t->duration?0:t->duration-e;}
+/* Deadline ordering is a countdown, so the 31-bit public clock can wrap.
+ * Only a newly registered earlier timeout can shorten the next scan. */
+static void register_timeout(const struct task *t)
+{
+#ifndef FUMAN_TASK_HOST
+ unsigned short sr;
+ __asm__ volatile("move.w %%sr,%0\n\tori.w #0x0700,%%sr":"=d"(sr)::"cc","memory");
+#endif
+ if(t->state==T_WAIT&&!t->forced&&t->has_deadline){
+  unsigned left=remaining(t);if(left<next_wait)next_wait=left;
+ }
+#ifndef FUMAN_TASK_HOST
+ __asm__ volatile("move.w %0,%%sr"::"d"(sr):"cc","memory");
+#endif
+}
 unsigned task_ram_end(void){return ram_limit;}
 unsigned task_current_id(void){return enabled?current:0;}
 int task_id_valid(unsigned id)
@@ -46,7 +67,11 @@ void tasks_initialize(unsigned end)
 {
     if(enabled)task_timer_stop();
     zero(threads,sizeof threads);enabled=requested=current=need_switch=in_scheduler=0;
-    milliseconds=quantum=0;ram_limit=end;limit=TASK_LIMIT;level=2;slice=10;
+    milliseconds=quantum=0;next_wait=UINT32_MAX;
+#ifdef FUMAN_TASK_HOST
+    waiter_scans=0;
+#endif
+    ram_limit=end;limit=TASK_LIMIT;level=2;slice=10;
 }
 int tasks_config_line(const unsigned char *line,unsigned bytes)
 {
@@ -89,17 +114,27 @@ static void wake(struct task *t)
         if(t->has_deadline&&!result)result=(unsigned)-2;
         if(t->frame)wr32(t->frame+TASK_SWITCH_D0_OFFSET,result);
     }
-    t->state=T_READY;t->forced=t->wait_call=t->has_deadline=0;
+    t->state=T_READY;t->forced=t->wait_call=t->has_deadline=t->terminal_wait=0;
 }
 void tasks_clock_tick(void)
 {
     unsigned i;if(!enabled)return;
     milliseconds=(milliseconds+1)&0x7fffffffUL;
+    if(next_wait!=UINT32_MAX&&next_wait)--next_wait;
     if(copying_context)return; /* Time still advances during an interruptible copy. */
-    for(i=0;i<limit;++i){struct task *t=&threads[i];
-        if(t->state==T_WAIT&&!t->forced&&t->has_deadline&&!remaining(t)){
-            if(t->wait_call&&t->frame)wr32(t->frame+TASK_SWITCH_D0_OFFSET,(unsigned)-1);
-            t->state=T_READY;t->wait_call=t->has_deadline=0;
+    if(!next_wait){
+#ifdef FUMAN_TASK_HOST
+        ++waiter_scans;
+#endif
+        next_wait=UINT32_MAX;
+        for(i=0;i<limit;++i){struct task *t=&threads[i];
+            if(t->state==T_WAIT&&!t->forced&&t->has_deadline){
+                unsigned left=remaining(t);
+                if(!left){
+                    if(t->wait_call&&t->frame)wr32(t->frame+TASK_SWITCH_D0_OFFSET,(unsigned)-1);
+                    t->state=T_READY;t->wait_call=t->has_deadline=t->terminal_wait=0;
+                }else if(left<next_wait)next_wait=left;
+            }
         }
     }
     if(++quantum>=slice){quantum=0;
@@ -130,6 +165,7 @@ static unsigned open_task(const unsigned char *a)
     threads[id].count=threads[id].max_count=count<2?2:count;threads[id].frame=frame;
     threads[id].start=milliseconds;threads[id].duration=delay;threads[id].has_deadline=delay!=0;
     for(j=0;j<16;++j)threads[id].name[j]=name[j];
+    register_timeout(threads+id);
     task_runtime_new(id,owner);
 #ifndef FUMAN_TASK_HOST
     memory_task_inherit(id,current);
@@ -217,7 +253,7 @@ unsigned dos_tasks(unsigned opcode,const unsigned char *args,unsigned char *node
         {const unsigned char *box=task_address(t->mailbox,12,0);
          if(box&&rd16(box+10)!=0xffff)return time;}
         t->start=milliseconds;t->duration=time;t->has_deadline=time!=0;t->wait_call=1;
-        t->forced=0;t->state=T_WAIT;need_switch=1;return 0;
+        t->forced=t->terminal_wait=0;t->state=T_WAIT;register_timeout(t);need_switch=1;return 0;
     case 0xfd:return send_task(args);
     case 0xfe:return milliseconds;
     case 0xff:need_switch=1;return node?rd32(node+8):0; /* D0 is not specified. */
@@ -254,21 +290,26 @@ static unsigned char *schedule(unsigned char *frame,int irq)
         if(i<=limit)break;
         task_runtime_idle();
     }
-    if(next!=current){copying_context=1;task_runtime_save(current);current=next;task_runtime_load(current);copying_context=0;}
+    if(next!=current){copying_context=1;task_runtime_switch(current,next);current=next;copying_context=0;}
     need_switch=0;threads[current].count=threads[current].max_count;in_scheduler=0;return threads[current].frame?threads[current].frame:frame;
 }
 unsigned char *tasks_return(unsigned char *frame){return schedule(frame,0);}
 unsigned char *tasks_return_irq(unsigned char *frame){tasks_clock_tick();return schedule(frame,1);}
-/* A terminal reader is blocked, not runnable work for another empty reader.
- * A bounded wait also covers userland's direct shared-queue publication: the
- * producer need not make a wake syscall. No mailbox/D0 wait result is used. */
-void tasks_terminal_wait(void)
+/* A terminal waiter is blocked rather than polling another empty reader.
+ * Input uses a longer idle timeout than output backpressure. Direct shared
+ * queue publication is still observed within the bounded timeout; no mailbox
+ * or DOS SLEEP return value is used. */
+void tasks_terminal_wait(unsigned delay)
 {
     struct task *t;
     if(!enabled||in_scheduler)return;
-    t=threads+current;t->start=milliseconds;t->duration=10;
-    t->has_deadline=1;t->wait_call=t->forced=0;t->state=T_WAIT;
+    t=threads+current;t->start=milliseconds;t->duration=delay;
+    t->has_deadline=1;t->terminal_wait=1;t->wait_call=t->forced=0;t->state=T_WAIT;register_timeout(t);
     need_switch=1;task_runtime_cooperate();
+}
+void tasks_terminal_signal(unsigned id)
+{
+ if(id<limit&&threads[id].state==T_WAIT&&threads[id].terminal_wait&&!threads[id].forced&&!threads[id].wait_call)wake(threads+id);
 }
 void tasks_poll_idle(void)
 {unsigned i;if(!enabled||in_scheduler)return;for(i=0;i<limit;++i)if(i!=current&&threads[i].state==T_READY){

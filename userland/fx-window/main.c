@@ -177,8 +177,15 @@ static void open_terminal(void){open_terminal_program(NULL);}
 static void close_files(void)
 {
  if(!files_window)return;
- fxfiles_close(&files);fxd_browser(&display,0);(void)fxw_close(&windows,files_window);
+ fxfiles_close(&files);fxd_browser_window(&display,&windows,0);(void)fxw_close(&windows,files_window);
  (void)fx_close(&terminals,files_terminal);files_window=0;files_terminal=0;
+}
+static void update_files(void)
+{
+ if(files.scanning){
+  for(unsigned batch=0;batch<32&&files.scanning;++batch)fxfiles_step(&files);
+ }else fxfiles_step(&files);
+ fxfiles_render(&files,&terminals,files_terminal);
 }
 static void open_files(void)
 {
@@ -187,7 +194,7 @@ static void open_files(void)
  if(!files_terminal){status_text("No free file-browser surface");return;}
  files_window=fxw_open(&windows,(struct fxw_rect){220,70,FXL_TERMINAL_WIDTH,344},"Files",files_terminal);
  if(!files_window){(void)fx_close(&terminals,files_terminal);files_terminal=0;return;}
- fxd_browser(&display,files_terminal);fxfiles_init(&files);status_text("Files | Double-click / Open | Up parent | F5 Files");
+ fxd_browser_window(&display,&windows,files_terminal);fxfiles_init(&files);update_files();status_text("Files | Double-click / Open | Up parent | F5 Files");
 }
 static void service_workers(void)
 {
@@ -200,6 +207,7 @@ static void service_workers(void)
   for(batch=0;batch<4;++batch){
    n=fxc_output(&channel,w->session,w->generation,bytes,sizeof(bytes));
    if(n<=0)break;
+   (void)fxc_signal(w->session,w->generation,(unsigned)w->id);
    FXP_COUNT(3,(unsigned)n);(void)fx_write(&terminals,w->terminal,bytes,(unsigned)n);
   }
   if(w->done){
@@ -276,7 +284,7 @@ static void controller(void)
   struct fxw_rect damage;struct fx_damage td;int dirty=0;
   FXP_MARK(100);FXP_COUNT(0,1);
   FXP_MARK(110);service_workers();
-  if(files_window){fxfiles_step(&files);fxfiles_render(&files,&terminals,files_terminal);}
+  if(files_window)update_files();
   FXP_MARK(1110);
   FXP_MARK(120);
   /* Drain bounded input bursts before painting. A redraw must not limit
@@ -286,7 +294,12 @@ static void controller(void)
    unsigned count=pending_count-pending_offset;int result;
    if(count>256)count=256;
    result=fxc_input(&channel,pending_session,pending_generation,pending+pending_offset,count);
-   if(result>0){FXP_COUNT(2,(unsigned)result);pending_offset+=(unsigned)result;if(pending_offset==pending_count)pending_count=pending_offset=0;}
+   if(result>0){
+    for(unsigned index=0;index<WORKERS;++index){struct worker *target=&workers[index];
+     if(target->terminal&&target->session==pending_session&&target->generation==pending_generation)
+      (void)fxc_signal(pending_session,pending_generation,(unsigned)target->id);
+    }
+    FXP_COUNT(2,(unsigned)result);pending_offset+=(unsigned)result;if(pending_offset==pending_count)pending_count=pending_offset=0;}
    else if(result!=FXT_FULL){pending_count=pending_offset=0;status_result("input endpoint closed",result);}
   }
   if(pending_count)break;
@@ -449,7 +462,10 @@ static void controller(void)
   (void)dirty;if(!drag.active&&!selection_window)(void)fxd_render(&display,&windows,&terminals);FXP_MARK(1140);
   FXP_MARK(1100);
   if(quitting && !active())break;
-  FXP_MARK(160);if(mouse_events.read==mouse_events.write)(void)_dos_sleep_pr(10);FXP_MARK(1160);
+  FXP_MARK(160);if(mouse_events.read==mouse_events.write&&
+     !(files_window&&(files.scanning||files.copying||(files.viewing&&files.input>=0))))
+      (void)_dos_sleep_pr(10);
+  FXP_MARK(1160);
  }
  /* Never free shared channel while a task/process route remains. */
  while(fxc_detach()==FXT_BUSY)(void)_dos_sleep_pr(10);

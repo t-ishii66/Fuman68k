@@ -6,29 +6,30 @@
 struct fxm_event { struct fxp_mouse mouse;uint32_t tick; };
 struct fxm_queue {
  struct fxm_event events[FXM_EVENTS];
- volatile struct fxm_event latest;
+ volatile struct fxm_event latest[2];
  volatile unsigned short read,write,lost,version;
 };
 static inline void fxm_sample(struct fxm_queue *q,struct fxp_mouse mouse,uint32_t tick)
 {
  unsigned next=(q->write+1U)%FXM_EVENTS;
- unsigned changed=mouse.buttons!=q->latest.mouse.buttons;
- ++q->version;
- __asm__ volatile("":::"memory");
- q->latest.mouse=mouse;q->latest.tick=tick;
- __asm__ volatile("":::"memory");++q->version;
+ unsigned version=q->version,slot=(version+1U)&1U;
+ unsigned changed=mouse.buttons!=q->latest[version&1U].mouse.buttons;
+ /* Publish an inactive snapshot. A preempted producer must never leave the
+  * GUI spinning on an odd seqlock version while that producer is asleep. */
+ q->latest[slot].mouse=mouse;q->latest[slot].tick=tick;
+ __asm__ volatile("":::"memory");q->version=(unsigned short)(version+1U);
  if(!changed)return;
  if(next==q->read){q->lost=1;return;}
- q->events[q->write]=q->latest;
+ q->events[q->write]=q->latest[slot];
  __asm__ volatile("":::"memory");q->write=(unsigned short)next;
 }
 static inline void fxm_latest(struct fxm_queue *q,struct fxm_event *event)
 {
  unsigned version;
  do{
-  version=q->version;if(version&1U)continue;
-  *event=q->latest;__asm__ volatile("":::"memory");
- }while((version&1U)||version!=q->version);
+  version=q->version;
+  *event=q->latest[version&1U];__asm__ volatile("":::"memory");
+ }while(version!=q->version);
 }
 /* -1 resynchronizes overflow, 1 queued edge, 0 latest pointer motion. */
 static inline int fxm_next(struct fxm_queue *q,struct fxm_event *event)

@@ -42,8 +42,9 @@ static void erase_cell(struct fx_terminal *t,unsigned x,unsigned y)
 }
 static void clear(struct fx_terminal *t)
 {
- unsigned x,y;
- for(y=0;y<t->rows;++y)for(x=0;x<t->cols;++x)blank(t,x,y);
+ unsigned x,y;struct fx_cell empty={' ',t->color,0};
+ for(y=0;y<t->rows;++y)for(x=0;x<t->cols;++x)t->cells[y*FX_MAX_COLS+x]=empty;
+ damage(t,0,0,t->cols,t->rows);
 }
 static void reset_display(struct fx_terminal *t)
 {
@@ -218,6 +219,33 @@ static void feed(struct fx_terminal *t,unsigned b)
  if((b>=0x81&&b<=0x9f)||(b>=0xe0&&b<=0xfc))t->pending=b;
  else if(b>=0xfd||b==0x80||b==0xa0)glyph(t,'?',1);
  else glyph(t,b,1);
+}
+int fx_surface_clear(struct fx_system *s,fx_handle h,unsigned color)
+{
+ struct fx_slot *p=lookup(s,h);if(!p||color>255)return FX_INVALID;
+ struct fx_terminal *t=&p->terminal;
+ t->color=(uint8_t)color;t->cursor=0;t->x=t->y=t->wrap=t->pending=t->escape=0;
+ t->param_count=t->private_mode=t->bad=0;clear(t);return FX_OK;
+}
+int fx_surface_row(struct fx_system *s,fx_handle h,unsigned row,const uint8_t *text,unsigned bytes,unsigned width,unsigned color)
+{
+ struct fx_slot *p=lookup(s,h);unsigned at=0,col=0,changed=width;
+ if(!p||(!text&&bytes)||bytes>512||row>=p->terminal.rows||width>p->terminal.cols||color>255)return FX_INVALID;
+ if(!width)return FX_OK;
+ struct fx_terminal *t=&p->terminal;struct fx_cell *out=t->cells+row*FX_MAX_COLS;
+ struct fx_cell empty={' ',(uint8_t)color,0};
+ if(width<t->cols&&out[width].wide==FX_WIDE_TAIL){out[width]=empty;++changed;}
+ for(unsigned i=0;i<width;++i)out[i]=empty;
+ while(at<bytes&&col<width){
+  unsigned code=text[at++],wide=(code>=0x81&&code<=0x9f)||(code>=0xe0&&code<=0xfc);
+  if(wide){
+   if(at==bytes||text[at]<0x40||text[at]>0xfc||text[at]==0x7f){code='?';wide=0;}
+   else{if(col+2>width)break;code=(code<<8)|text[at++];}
+  }else if(code<32||code==127)code='.';
+  out[col].glyph=(uint16_t)code;out[col].wide=wide?FX_WIDE_LEAD:0;++col;
+  if(wide){out[col].glyph=(uint16_t)code;out[col].wide=FX_WIDE_TAIL;++col;}
+ }
+ damage(t,0,row,changed,1);return FX_OK;
 }
 int fx_write(struct fx_system *s,fx_handle h,const uint8_t *data,unsigned length)
 {

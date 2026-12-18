@@ -35,6 +35,10 @@ static void enter_text(struct fxfiles *f,const char *s)
 int main(void)
 {
  struct fxm_queue queue={0};struct fxm_event event;
+ /* An unfinished inactive snapshot must not stall the GUI consumer. */
+ queue.latest[1].mouse.x=99;queue.latest[1].tick=50;
+ assert(!fxm_next(&queue,&event)&&event.mouse.x==0&&event.tick==0);
+ queue.version=1;assert(!fxm_next(&queue,&event)&&event.mouse.x==99&&event.tick==50);
  /* Draw delays must not collapse a complete click pair into one sample. */
  fxm_sample(&queue,(struct fxp_mouse){10,20,0x8000},100);
  fxm_sample(&queue,(struct fxp_mouse){10,20,0},105);
@@ -89,6 +93,17 @@ int main(void)
  const struct fx_terminal *screen=fx_view(&terminals,h);
  assert(screen->cells[(FXL_FILES_FIRST_ROW+1)*FX_MAX_COLS].color==0x1f);
  assert(screen->cells[0].color==0xf0);
+ /* A directory scan must not publish/repaint one full surface per entry. */
+ struct fxfiles loading;fxfiles_init(&loading);
+ struct fx_damage pending_damage;while(fx_take_damage(&terminals,h,&pending_damage)>0){}
+ for(unsigned i=0;i<3;++i){
+  fxfiles_step(&loading);assert(loading.scanning);
+  fxfiles_render(&loading,&terminals,h);assert(loading.dirty);
+  assert(!fx_take_damage(&terminals,h,&pending_damage));
+ }
+ fxfiles_step(&loading);assert(!loading.scanning);
+ fxfiles_render(&loading,&terminals,h);assert(!loading.dirty);
+ assert(fx_take_damage(&terminals,h,&pending_damage)>0);
  /* Selection updates must not invalidate the full browser between clicks. */
  struct fx_damage damage;while(fx_take_damage(&terminals,h,&damage)>0){}
  f.dirty=0;f.selected=1;f.offset=0;
@@ -103,6 +118,18 @@ int main(void)
  assert(!fxfiles_click(&f,1,1100,out,sizeof out));
  assert(!fxfiles_action(&f,7,out,sizeof out));scan(&f);
  fxfiles_render(&f,&terminals,h);assert(!f.selection_only);
+ /* Direct GUI rows preserve input and never execute text as ANSI control. */
+ assert(!fx_input(&terminals,h,(const uint8_t *)"K",1));
+ assert(!fx_surface_clear(&terminals,h,0xf0));
+ const uint8_t wide[]={'A',0x82,0xa0};
+ assert(!fx_surface_row(&terminals,h,0,wide,sizeof wide,3,0x1f));
+ assert(screen->cells[1].wide==FX_WIDE_LEAD&&screen->cells[2].wide==FX_WIDE_TAIL);
+ assert(!fx_surface_row(&terminals,h,0,(const uint8_t *)"B",1,2,0xf0));
+ assert(screen->cells[2].glyph==' '&&!screen->cells[2].wide);
+ assert(!fx_surface_row(&terminals,h,1,(const uint8_t *)"\033[2J",4,4,0xf0));
+ assert(screen->cells[FX_MAX_COLS].glyph=='.'&&screen->cells[0].glyph=='B');
+ assert(fx_surface_row(&terminals,h,20,wide,sizeof wide,3,0)==FX_INVALID);
+ uint8_t input;assert(fx_read_input(&terminals,h,&input,1)==1&&input=='K');
  puts("PASS mouse toolbar, double-click timing/wrap/reload, preview and selected row colors");
  puts("PASS Files: bounded scans, private absolute paths, SJIS parent/edit, preview, launch path, exclusive copy, partial failures, rename/mkdir, close");
  return 0;
