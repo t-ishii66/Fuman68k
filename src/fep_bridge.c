@@ -1,4 +1,6 @@
 #include "fep_bridge.h"
+#include "terminal_bridge.h"
+#pragma weak dos_terminal_control
 #include "tasks.h"
 #include "console.h"
 extern unsigned memory_block_end(unsigned process);
@@ -66,6 +68,7 @@ void fep_bridge_finish(unsigned process,int keep)
 int dos_fep_control(const unsigned char *args)
 {
     struct fep_request *request;struct fep_shared *p;unsigned address,owner,end;
+    if(read32(args)==FXT_MAGIC)return dos_terminal_control?dos_terminal_control(args):-1;
     if(read32(args)!=FEP_MAGIC)return -1; /* Old ABI has only this long. */
     address=read32(args+4);
     if(address&3U)return -1;

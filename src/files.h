@@ -65,4 +65,8 @@ int dos_diskred(unsigned char *destination, unsigned drive, unsigned long sector
 int dos_diskwrt(const unsigned char *source,unsigned drive,unsigned long sector,
     unsigned long count);
 int dos_dskfre(unsigned drive, unsigned char *buffer);
+int files_session_create(unsigned task);
+int files_session_destroy(unsigned task);
+int files_session_save(unsigned task);
+int files_session_load(unsigned task);
 #endif

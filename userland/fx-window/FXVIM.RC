@@ -1,0 +1,4 @@
+" SPDX-License-Identifier: MIT
+" Native Vim3 terminal keys for the FX ANSI input queue.
+set fc=0 kt=1 nobackup nowritebackup
+set t_ku=[A t_kd=[B t_kl=[D t_kr=[C

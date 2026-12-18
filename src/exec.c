@@ -13,10 +13,18 @@ extern void indos_resume(unsigned);
 #include "files.h"
 #include "console.h"
 #include "fep_bridge.h"
+#include "terminal_bridge.h"
+#pragma weak terminal_bridge_inherit
+#pragma weak terminal_bridge_finish
+static int exec_terminal_inherit(unsigned parent,unsigned child)
+{return terminal_bridge_inherit ? terminal_bridge_inherit(parent,child) : 0;}
+static void exec_terminal_finish(unsigned process,int keep)
+{if(terminal_bridge_finish)terminal_bridge_finish(process,keep);}
 #pragma weak fep_bridge_finish
 static void exec_fep_finish(unsigned process,int keep)
 {if(fep_bridge_finish)fep_bridge_finish(process,keep);}
 extern int memory_keep_pending(unsigned process);
+extern unsigned memory_block_end(unsigned);
 #include "memory_core.h"
 #include "program_image.h"
 #include "program_stream.h"
@@ -170,6 +178,7 @@ unsigned *exec_psp_exit(void)
     files_process_finish();
     console_hendsp_finish(process,memory_keep_pending(process));
     exec_fep_finish(process,memory_keep_pending(process));
+    exec_terminal_finish(process,memory_keep_pending(process));
     memory_finish();
     files_process_begin(parent);
     ENVIRONMENT=process_psp_read((const unsigned char *)parent+0x10);
@@ -245,7 +254,14 @@ close:
 extern unsigned exec_parent_usp(void);
 static struct preload_slot pending_programs[PRELOAD_SLOTS];
 void exec_forget_memory(unsigned body,unsigned owner)
-{ if(owner)exec_fep_finish(owner,0);preload_forget(pending_programs,body,owner); }
+{
+    if(owner){
+        exec_fep_finish(owner,0);
+        /* MFREE of ordinary data does not end its still-live process route. */
+        if(!memory_block_end(owner))exec_terminal_finish(owner,0);
+    }
+    preload_forget(pending_programs,body,owner);
+}
 static void preload_register_results(const struct preload_slot *slot)
 {
     unsigned node=*(volatile unsigned *)FUMAN_DOS_FRAME;
@@ -312,7 +328,6 @@ release:
     if(body) dos_mfree(body);
     return status;
 }
-extern unsigned memory_block_end(unsigned);
 static int exec_preloaded_run(unsigned entry)
 {
     struct preload_slot *slot=preload_find(pending_programs,entry);
@@ -329,6 +344,7 @@ static int exec_preloaded_run(unsigned entry)
     node=*(volatile unsigned *)FUMAN_DOS_FRAME;frame->parent_dos_node=node;
     frame->normal_return=node ? *(volatile unsigned *)(node+FUMAN_DOS_PC_OFFSET) : (unsigned)process_normal_return;
     frame->normal_callback=0;frame->parent_process=slot->parent;
+    if(exec_terminal_inherit(slot->parent,slot->psp)<0){exec_frame_release(frame);return -8;}
     memory_save(&frame->parent);memory_child_begin(slot->psp,end);
     files_process_begin(slot->psp);
     frame->start.psp=slot->psp;frame->start.end=slot->program_end;
@@ -352,6 +368,7 @@ static int exec_preloaded_run(unsigned entry)
     exec_record_result((unsigned)status);files_process_finish();
     console_hendsp_finish(files_process_id(),memory_keep_pending(files_process_id()));
     exec_fep_finish(files_process_id(),memory_keep_pending(files_process_id()));
+    exec_terminal_finish(files_process_id(),memory_keep_pending(files_process_id()));
     memory_finish();memory_restore(&frame->parent);files_process_begin(frame->parent_process);
     ENVIRONMENT=old_environment;ACTIVE=frame->context.previous;slot->state=0;
     if(frame->normal_callback && frame->parent_dos_node)
@@ -439,6 +456,7 @@ int dos_exec(unsigned mode, const char *name, const unsigned char *command,
     for(i=16;i<256;i++) ((unsigned char *)psp)[i]=0;
     status=process_name_set((unsigned char *)psp,program_name,program_drive);
     if(status<0) goto free_only;
+    if(exec_terminal_inherit(frame->parent_process,psp)<0){status=-8;goto free_only;}
     memory_save(&frame->parent);
     memory_child_begin(psp,end);
     put32((unsigned char *)(psp+0x30),psp+256+prepared.bss_start);
@@ -479,6 +497,7 @@ int dos_exec(unsigned mode, const char *name, const unsigned char *command,
     files_process_finish();
     console_hendsp_finish(files_process_id(),memory_keep_pending(files_process_id()));
     exec_fep_finish(files_process_id(),memory_keep_pending(files_process_id()));
+    exec_terminal_finish(files_process_id(),memory_keep_pending(files_process_id()));
     memory_finish();
     memory_restore(&frame->parent);
     files_process_begin(frame->parent_process);
@@ -541,6 +560,7 @@ void exec_task_abandon(unsigned active)
         if(!frame)break;previous=context->previous;
         for(i=0;i<PRELOAD_SLOTS;++i)if(pending_programs[i].state==2 && pending_programs[i].psp==frame->start.psp)
             pending_programs[i].state=0;
+        exec_terminal_finish(frame->start.psp,0);
         tasks_process_exiting(frame->start.psp,0);
         (void)memory_task_process_release(frame->start.psp);
         exec_forget_memory(0,frame->start.psp);exec_frame_release(frame);context=previous;

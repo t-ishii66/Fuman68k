@@ -122,6 +122,14 @@ resident FEP supports Japanese input in SHELL and compatible Vim builds;
 Vim settings, diagnostics, limits and licensing are covered together in the
 [Canna guide](docs/canna.md).
 
+## Experimental FX-WINDOW
+
+An optional [FX-WINDOW desktop build](docs/fx-window.md) provides
+graphical windows with two independent SHELL sessions and optional Canna
+Japanese input. A separate Vim disk and the supplied adapter allow the selected
+native Vim3 build to run inside a terminal. The guide describes setup, controls,
+tested configurations and current limits. It does not replace the default console.
+
 ## Scope
 
 The source includes the OS, a standalone shell, Canna integration, original disk-image tools,

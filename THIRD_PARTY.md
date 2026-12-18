@@ -2,11 +2,12 @@
 
 [日本語](THIRD_PARTY.ja.md)
 
-The original OS, standalone SHELL, disk packager and tests in this repository
+The original OS, standalone SHELL, FX-WINDOW, disk packager and tests in this repository
 are licensed under MIT. MIT does not replace another author's license.
 
 The kernel uses `-nostdlib` and its own linker specifications. The normal SHELL
-build uses the external elf2x68k SDK's startup code, DOS/IOCS wrappers, Newlib
+build and the optional FX-WINDOW launcher/server use the external elf2x68k
+SDK's startup code, DOS/IOCS wrappers, Newlib
 and compiler support. The original notices are retained in LICENSES/:
 
 | Component | Tested version | Notices |

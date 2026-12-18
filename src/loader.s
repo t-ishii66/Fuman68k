@@ -10,8 +10,7 @@
 	.globl read_disk
 	.globl run_x
 	.globl finish_x
-	.globl console_print
-	.globl console_puts
+	.globl console_physical_print
 	.globl console_getkey
 	.globl console_peekkey
 	.globl device_aux_input_sense
@@ -20,7 +19,7 @@
 	.globl device_prn_sense
 	.globl device_aux_putchar
 	.globl device_prn_putchar
-	.globl console_putchar
+	.globl console_physical_putchar
 	.extern ram_boot_initialize
 	.extern loader_main
 	.extern shell_main
@@ -85,8 +84,7 @@ bss_clear_end:
 halt:
 	bra.s halt
 
-console_print:
-console_puts:
+console_physical_print:
 	move.l 4(%sp),%a1
 	moveq #0x21,%d0
 	trap #15
@@ -117,15 +115,15 @@ console_peekkey:
 	moveq #1,%d0	| IOCS _B_KEYSNS, does not consume a buffered key
 	trap #15
 	rts
-console_putchar:
+console_physical_putchar:
 	move.l 4(%sp),%d1
 	moveq #0x20,%d0	| IOCS _B_PUTC
 	trap #15
 	rts
 
 | Public console IOCS adapter; preserve all C callee registers.
-	.globl console_control_iocs
-console_control_iocs:
+	.globl console_physical_control_iocs
+console_physical_control_iocs:
 	movem.l %d1-%d7/%a0-%a6,-(%sp)
 	move.l 60(%sp),%d0
 	move.l 64(%sp),%d1
@@ -136,8 +134,8 @@ console_control_iocs:
 	rts
 
 | Public B_PUTMES physical row output; length is count minus one.
-	.globl console_putmes
-console_putmes:
+	.globl console_physical_putmes
+console_physical_putmes:
 	movem.l %d1-%d7/%a0-%a6,-(%sp)
 	move.l 60(%sp),%d1
 	move.l 64(%sp),%d2
@@ -150,8 +148,8 @@ console_putmes:
 	rts
 
 | Public B_CONSOL query: only documented D2 size is returned to C.
-	.globl console_region_size
-console_region_size:
+	.globl console_physical_region_size
+console_physical_region_size:
 	movem.l %d1-%d7/%a0-%a6,-(%sp)
 	moveq #0x2e,%d0
 	moveq #-1,%d1

@@ -1,7 +1,14 @@
 extern unsigned tasks_enabled __attribute__((weak));
 extern void tasks_poll_idle(void) __attribute__((weak));
+extern void tasks_terminal_wait(void) __attribute__((weak));
 #include "console.h"
 #include "fep_bridge.h"
+#include "terminal_bridge.h"
+#pragma weak terminal_bridge_bound
+#pragma weak terminal_bridge_get
+#pragma weak terminal_bridge_peek
+#pragma weak terminal_bridge_write
+#pragma weak terminal_bridge_flush
 extern unsigned files_process_id(void);
 #include "monitor_input.h"
 #include "function_keys.h"
@@ -20,6 +27,69 @@ extern unsigned files_process_id(void);
 #pragma weak files_process_id
 static unsigned input_owner;
 static unsigned console_process(void){return files_process_id?files_process_id():0;}
+static int console_terminal(void)
+{return terminal_bridge_bound && terminal_bridge_bound(console_process());}
+#ifndef FEP_CONSOLE_TEST
+extern int console_physical_print(const char *text);
+extern int console_physical_putchar(unsigned character);
+extern int console_physical_control_iocs(unsigned call,unsigned first,unsigned second,const char *text);
+extern void console_physical_putmes(unsigned attribute,unsigned x,unsigned y,unsigned width_minus_one,const char *text);
+extern unsigned console_physical_region_size(void);
+int console_putchar(unsigned character)
+{
+    unsigned char bytes[2];unsigned n=0;int result;
+    if(!console_terminal())return console_physical_putchar(character);
+    if(character&0xff00U)bytes[n++]=(unsigned char)(character>>8);
+    bytes[n++]=(unsigned char)character;
+    do {
+        result=terminal_bridge_write(console_process(),bytes,n);
+        if(result==FXT_FULL){if(tasks_terminal_wait)tasks_terminal_wait();else if(tasks_poll_idle)tasks_poll_idle();}
+        else break;
+    } while(1);
+    return result<0?-13:0;
+}
+int console_print(const char *text)
+{
+    if(!console_terminal())return console_physical_print(text);
+    while(*text)if(console_putchar((unsigned char)*text++)<0)return -13;
+    return 0;
+}
+void console_puts(const char *text){(void)console_print(text);}
+static void terminal_number(unsigned n)
+{
+    unsigned place=10000U,digit;int started=0;
+    if(n>65535U)n=65535U;
+    do {
+        digit=0;while(n>=place){n-=place;++digit;}
+        if(digit || started || place==1U){console_putchar('0'+digit);started=1;}
+        /* Small unsigned-word divisions compile to the 68000 DIVU instruction. */
+        place=(unsigned short)place/10U;
+    }while(place);
+}
+static void terminal_locate(unsigned x,unsigned y)
+{
+    console_puts("\033[");terminal_number(y+1U);console_putchar(';');
+    terminal_number(x+1U);console_putchar('H');
+}
+int console_control_iocs(unsigned call,unsigned first,unsigned second,const char *text)
+{
+    if(!console_terminal())return console_physical_control_iocs(call,first,second,text);
+    if(call==0x20)return console_putchar(first);
+    if(call==0x21)return console_print(text);
+    if(call==0x23){terminal_locate(first,second);return 0;}
+    if(call==0xae || call==0xaf){console_puts(call==0xae?"\033[?25h":"\033[?25l");return 0;}
+    /* Geometry/cursor queries, global screen modes and FEP are not virtualized. */
+    return -1;
+}
+void console_putmes(unsigned attribute,unsigned x,unsigned y,unsigned width,const char *text)
+{
+    if(!console_terminal()){console_physical_putmes(attribute,x,y,width,text);return;}
+    terminal_locate(x,y);
+    do{if(!*text || console_putchar((unsigned char)*text++)<0)break;}while(width--);
+}
+unsigned console_region_size(void)
+{return console_terminal()?0:console_physical_region_size();}
+#endif
 static int console_fep_attached(void){return fep_bridge_attached?fep_bridge_attached():0;}
 static int console_fep_pop(unsigned owner){return fep_bridge_pop?fep_bridge_pop(owner):-1;}
 static int console_fep_space(unsigned owner){return fep_bridge_space?fep_bridge_space(owner):1;}
@@ -108,15 +178,18 @@ static const struct hendsp_ops conversion_ops={conversion_save,conversion_restor
     conversion_text,conversion_function_keys};
 int console_hendsp_control(unsigned mode,unsigned position,const unsigned char *text,unsigned process)
 {
+    if(console_terminal())return -1;
     return hendsp_control(&conversion_row,mode,position,text,process,
         function_columns,&conversion_ops);
 }
 void console_hendsp_finish(unsigned process,int keep)
-{ hendsp_finish(&conversion_row,process,keep,&conversion_ops); }
+{ if(!console_terminal())hendsp_finish(&conversion_row,process,keep,&conversion_ops); }
 static int console_read_key(int blocking);
 int dos_fnckey(unsigned mode, unsigned char *buffer)
 {
-    int result=function_keys_transfer(mode, buffer, function_key_definitions);
+    int result;
+    if(console_terminal())return -1;
+    result=function_keys_transfer(mode, buffer, function_key_definitions);
     if(!result && ((mode>>8)&255U)==1 && function_mode<2)function_row_redraw();
     return result;
 }
@@ -136,7 +209,9 @@ int dos_console_read_raw(unsigned char *buffer, unsigned count)
 {
     unsigned i;
     if (count > 0x7fffffffU) return -12;
-    for (i = 0; i < count; ++i) buffer[i] = (unsigned char)dos_console_fgetc();
+    for (i = 0; i < count; ++i) {
+        int c=dos_console_fgetc();if(c<0)return i?(int)i:c;buffer[i]=(unsigned char)c;
+    }
     return (int)count;
 }
 
@@ -147,6 +222,7 @@ void console_read_reset(struct console_read_state *state)
 void console_flush_input(struct console_read_state *state)
 {
     console_read_reset(state);
+    if(console_terminal()){terminal_bridge_flush(console_process());return;}
     function_queue_clear(&function_input);
     key_lookahead_valid=0;
     if(fep_bridge_flush)fep_bridge_flush(console_process());
@@ -160,7 +236,10 @@ int dos_console_read(struct console_read_state *state, unsigned char *buffer, un
     if (count > 0x7fffffffU) return -12;
     if (state->length > 257 || state->position > state->length) return -13;
     if (state->position == state->length) {
-        unsigned n = (unsigned)console_read_line((char *)state->line, 255, CONSOLE_LINE_READ);
+        int length=console_read_line((char *)state->line,255,CONSOLE_LINE_READ);
+        unsigned n;
+        if(length<0)return length;
+        n=(unsigned)length;
         state->line[n++] = '\r';
         state->line[n++] = '\n';
         state->position = 0; state->length = (unsigned short)n;
@@ -178,13 +257,16 @@ int dos_console_write(const unsigned char *buffer, unsigned count)
 {
     unsigned i;
     if (count > 0x7fffffffU) return -12;
-    for (i = 0; i < count; ++i) console_putchar(buffer[i]);
+    for (i = 0; i < count; ++i) {
+        int result=console_putchar(buffer[i]);if(result<0)return i?(int)i:result;
+    }
     return (int)count;
 }
 
 int console_pending(void)
 {
     int c;
+    if(console_terminal())return terminal_bridge_peek(console_process())>=0;
     if(!console_fep_attached())return key_lookahead_valid || function_queue_peek(&function_input)>=0 || console_peekkey()!=0;
     c=console_read_key(0);
     if(c<0)return 0;
@@ -220,6 +302,15 @@ int dos_console_inpout(unsigned int mode)
 static int console_read_key(int blocking)
 {
     unsigned process=console_process();
+    if(console_terminal()) {
+        int c;
+        do {
+            c=terminal_bridge_get(process);
+            if(c!=FXT_EMPTY)return c<0?-13:c;
+            if(!blocking)return -1;
+            if(tasks_terminal_wait)tasks_terminal_wait();else if(tasks_poll_idle)tasks_poll_idle();else return -13;
+        }while(1);
+    }
     if(console_fep_attached() && input_owner!=process) {
         input_owner=process;key_lookahead_valid=0;function_queue_clear(&function_input);
     }
@@ -270,7 +361,7 @@ int console_read_raw(void)
 int console_read_echo(void)
 {
     int character = console_read_raw();
-    console_putchar((unsigned)character);
+    if(character>=0)console_putchar((unsigned)character);
     return character;
 }
 
@@ -282,7 +373,10 @@ int console_read_line(char *line, unsigned limit, int allow_cancel)
         unsigned before = length;
         int monitor = allow_cancel == CONSOLE_LINE_SHELL;
         int pending_before = monitor_line_pending(line,length);
-        unsigned char key = (unsigned char)console_read_raw();
+        int input=console_read_raw();
+        unsigned char key;
+        if(input<0)return input;
+        key=(unsigned char)input;
         /* Public GETS and CON READ terminate through the process Ctrl-C vector.
            Raw FGETC and shell line cancellation retain separate contracts. */
         if ((allow_cancel == CONSOLE_LINE_GETS || allow_cancel == CONSOLE_LINE_READ) && key == 3) {
@@ -324,6 +418,7 @@ int dos_console_gets(unsigned char *buffer)
     buffer[1] = 0;
     /* Public GETS stages partial input until Return, including capacity zero. */
     length = console_read_line(line, limit, CONSOLE_LINE_GETS);
+    if(length<0)return length;
     for (i = 0; i <= (unsigned)length; ++i) buffer[2 + i] = (unsigned char)line[i];
     buffer[1] = (unsigned char)length;
     /* Observed short ASCII lines return to column zero without line feed. */
@@ -334,12 +429,14 @@ int dos_console_gets(unsigned char *buffer)
 unsigned console_function_mode(void){return function_mode;}
 void console_function_screen(unsigned columns)
 {
+    if(console_terminal())return;
     function_columns=columns;
     if(function_mode<3)function_row_redraw();
 }
 int console_function_control(unsigned requested)
 {
     unsigned previous=function_mode,size;
+    if(console_terminal())return -1;
     requested&=65535U;
     if(requested>3 || (requested==3&&previous==3))return (int)previous;
     function_mode=requested;
@@ -359,6 +456,11 @@ void console_initialize(void)
 
 int dos_keyctrl(unsigned mode,unsigned argument)
 {
+    if(console_terminal()) {
+        int c;if(!mode)return console_read_raw();
+        if(mode!=1)return -1;
+        c=terminal_bridge_peek(console_process());return c>=0?c:0;
+    }
     if(mode==0)return console_read_raw();
     if(mode==1){
         if(key_lookahead_valid){
