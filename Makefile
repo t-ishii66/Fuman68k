@@ -475,6 +475,19 @@ test-base-tools:
 	$(MAKE) -C userland/base-tools OUTPUT=../../build/base-tools test HOST_CC="$(HOST_CC)"
 
 .PHONY: test-vim-entry
+test: test-storage
+.PHONY: test-storage
+test-storage:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/storage_block.c tests/test_storage_block.c -o build/tests/test_storage_block
+	./build/tests/test_storage_block
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/storage_block.c src/scsi_block.c tests/test_scsi_block.c -o build/tests/test_scsi_block
+	./build/tests/test_scsi_block
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/sasi_pio.c tests/test_sasi_pio.c -o build/tests/test_sasi_pio
+	./build/tests/test_sasi_pio
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/scsi_spc_pio.c tests/test_scsi_spc_pio.c -o build/tests/test_scsi_spc_pio
+	./build/tests/test_scsi_spc_pio
+
 test: test-vim-entry
 test-vim-entry:
 	mkdir -p build/tests
