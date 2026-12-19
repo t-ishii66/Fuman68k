@@ -68,7 +68,9 @@ references include *Inside X68000* (SASI, printed pages 438–439) and the Fujit
 [MB87030 manual](https://ftpmirror.your.org/pub/misc/bitsavers/components/fujitsu/scsi/MB87030scsiUserMan_May86.pdf)
 (manual initiator transfer and TEMP register, printed pages 29 and 35).
 
-The SASI path has been exercised on ix68k with 256-byte test sectors. Direct
-SCSI remains unverified on a working controller: the tested ix68k build omits
-the BSY signal during connected phases, so this diagnostic rejects the transfer
-as disconnected. Do not remove the bus-state checks to bypass that failure.
+The SASI path has been checked with 256-byte sectors, and the direct SCSI path
+with 512-byte sectors, using disposable 4 MiB images on a locally corrected
+ix68k build. The SCSI path requires BSY throughout connected phases and ACK
+release on Reset ACK/REQ. ix68k commit `6c58924` needs emulator corrections for
+those signals; unmodified builds are not a supported direct-SCSI test target.
+Physical hardware, MAME and MPX68K remain unverified for these new transports.
