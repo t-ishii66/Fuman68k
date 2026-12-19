@@ -3,9 +3,9 @@
 [English](storage.md)
 
 実験段階のストレージモジュールと、読取り用の診断コマンド`STORCHK.X`を用意しています。
-**まだCONFIG.SYSから常駐させるブロックドライバではありません。**
-パーティションのマウントやDOSドライブの追加は行わず、既存のHDDファイルシステムの
-制限も変わりません。試験用媒体のコピーだけを使ってください。
+実験版の`SCSIDRV.X`は、CONFIG.SYSから明示指定したFAT12領域を読取り専用ドライブとして
+登録できます。一般的なHDDのパーティション自動認識や大容量FAT16には未対応です。
+SASI経路は引き続き診断用の転送処理のみです。試験用媒体のコピーだけを使ってください。
 
 ## ビルドと試験媒体の準備
 
@@ -38,6 +38,57 @@ STORCHK scsi 2
 先頭・連続・中間・末尾のセクターを読み、既知の内容と比較します。
 不一致や転送エラーは失敗として終了します。フォーマット、書込みコマンド、バスリセット、
 自動再試行は行いません。試験後は元の媒体のハッシュも比較してください。
+
+## CONFIG.SYSからのSCSIドライバ組込み
+
+UbuntuでSDKを準備した後、追加ドライバをビルドします。
+
+```sh
+make -C userland/storage-driver
+mkdir -p build/storage-driver/tree/SYS build/storage-driver/files
+cp build/storage-driver/SCSIDRV.X build/storage-driver/tree/SYS/
+printf 'DEVICE=\\SYS\\SCSIDRV.X 2 64 1232\r\n' > build/storage-driver/tree/CONFIG.SYS
+printf 'Hello from the SCSI volume\r\n' > build/storage-driver/files/HELLO.TXT
+```
+
+上記の検査パターンだけの媒体とは別に、1232セクターのFAT12領域を置いた4MiBの
+試験用HDDを新規作成します。リポジトリのルートで実行してください。
+
+```sh
+python3 - <<'PYCODE'
+from pathlib import Path
+import sys
+sys.path.insert(0, 'tools')
+from data_image import render
+volume, _ = render(Path('build/storage-driver/files'))
+hdd = bytearray(8192 * 512)
+hdd[:8] = b'X68SCSI1'
+hdd[8:10] = (512).to_bytes(2, 'big')
+hdd[10:14] = (8192).to_bytes(4, 'big')
+hdd[64 * 512:64 * 512 + len(volume)] = volume
+with Path('build/storage-driver/test.hds').open('xb') as out:
+    out.write(hdd)
+PYCODE
+make WITH_CANNA=0 TREE=build/storage-driver/tree OUTPUT=build/storage-driver/console.xdf
+```
+
+
+後述する修正版ix68kのSCSI ID 2へ`test.hds`を接続し、FD0から`console.xdf`を
+起動します。最初に登録された外部ユニットはE:です。シェルから`ls E:/`、
+`cat E:/HELLO.TXT`で確認できます。外部ユニットを追加すると後続のドライブ文字を使います。
+CONFIG.SYSの引数は、十進数のターゲットID（0～6）、開始位置（物理**512バイト**
+セクター単位）、領域の大きさ（論理**1024バイト**セクター単位）です。
+この例では32768バイト位置から1232論理セクターを指定します。
+パーティションテーブルの走査やHDDからの起動方式の変更は行いません。
+
+対応形式は、物理512バイトのSCSI媒体、FAT12、論理1024バイト/セクター、
+1セクター/クラスター、最大1232セクター、FAT数1～2、FATあたり最大2セクター、
+ルート最大192項目です。それ以外はINITで拒否し、利用可能なドライブを作りません。
+一般的なHuman68k用HDDへの互換性を意味しません。固定媒体専用で、HDDを交換したら
+エミュレーターを再起動してください。ドライバは書込み要求を拒否します。
+DOSの書込みキャッシュによりWRITEが成功しても、CLOSE/flushでI/Oエラーとなる
+場合があります。編集・コンパイル結果の保存先には使わないでください。
+標準のディスクビルドでは、この追加ドライバは自動導入されません。
 
 ## 転送経路と制限
 

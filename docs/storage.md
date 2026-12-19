@@ -3,9 +3,10 @@
 [日本語](storage.ja.md)
 
 The experimental storage modules provide bounded block reads and a `STORCHK.X`
-diagnostic. They are **not yet resident CONFIG.SYS block drivers** and do not
-mount partitions or add DOS drive letters. Existing HDD filesystem restrictions
-still apply. Use disposable test images only.
+diagnostic. An experimental `SCSIDRV.X` can also register a read-only,
+explicitly selected FAT12 slice through CONFIG.SYS. General HDD partition
+recognition and large FAT16 volumes are not supported by this driver. The SASI
+path is still a diagnostic transport only. Use disposable test images only.
 
 ## Build and prepare a test disk
 
@@ -39,6 +40,57 @@ The diagnostic compares the first, adjacent, middle and final sectors with the
 known fixture bytes. A mismatch or transfer error returns failure. No format,
 write command, bus reset or automatic retry is issued. Retain the original
 images and compare their hashes after testing.
+
+## CONFIG.SYS SCSI driver
+
+Build the optional driver after the Ubuntu SDK setup:
+
+```sh
+make -C userland/storage-driver
+mkdir -p build/storage-driver/tree/SYS build/storage-driver/files
+cp build/storage-driver/SCSIDRV.X build/storage-driver/tree/SYS/
+printf 'DEVICE=\\SYS\\SCSIDRV.X 2 64 1232\r\n' > build/storage-driver/tree/CONFIG.SYS
+printf 'Hello from the SCSI volume\r\n' > build/storage-driver/files/HELLO.TXT
+```
+
+Create a new 4 MiB test HDD containing a 1232-sector FAT12 slice, rather than
+using the raw pattern fixtures above. Run this from the repository root:
+
+```sh
+python3 - <<'PYCODE'
+from pathlib import Path
+import sys
+sys.path.insert(0, 'tools')
+from data_image import render
+volume, _ = render(Path('build/storage-driver/files'))
+hdd = bytearray(8192 * 512)
+hdd[:8] = b'X68SCSI1'
+hdd[8:10] = (512).to_bytes(2, 'big')
+hdd[10:14] = (8192).to_bytes(4, 'big')
+hdd[64 * 512:64 * 512 + len(volume)] = volume
+with Path('build/storage-driver/test.hds').open('xb') as out:
+    out.write(hdd)
+PYCODE
+make WITH_CANNA=0 TREE=build/storage-driver/tree OUTPUT=build/storage-driver/console.xdf
+```
+
+Attach `test.hds` as SCSI ID 2 on the corrected ix68k build described below,
+and boot `console.xdf` from FD0. The first successfully registered external unit
+is E:; use `ls E:/` and `cat E:/HELLO.TXT` from the shell. Additional external
+units consume subsequent letters. The CONFIG.SYS arguments are decimal target
+ID (0–6), starting physical **512-byte** sector, and number of logical
+**1024-byte** sectors. The example selects offset 32768 bytes and 1232 logical
+sectors. It does not scan a partition table or change the HDD boot path.
+
+The driver accepts only 512-byte SCSI media and the current external-volume
+profile: FAT12, 1024 bytes/sector, one sector/cluster, at most 1232 sectors,
+one or two FATs, at most two sectors/FAT and 192 root entries. Other layouts
+fail INIT instead of creating a usable drive. This is not general Human68k
+HDD compatibility. Only fixed, nonremovable media are supported; restart the
+emulator after replacing a fixed HDD. Write requests are rejected by the
+driver. Buffered DOS writes can report success before CLOSE/flush reports an
+I/O error; do not use this volume for editing, compiling or saving files.
+The default disk build does not automatically install this optional driver.
 
 ## Transfer paths and limits
 

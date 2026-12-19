@@ -479,6 +479,8 @@ test: test-storage
 .PHONY: test-storage
 test-storage:
 	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_storage_driver.c -o build/tests/test_storage_driver
+	./build/tests/test_storage_driver
 	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/storage_block.c tests/test_storage_block.c -o build/tests/test_storage_block
 	./build/tests/test_storage_block
 	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/storage_block.c src/scsi_block.c tests/test_scsi_block.c -o build/tests/test_scsi_block

@@ -42,7 +42,7 @@ in one English document. Use its language link for the Japanese edition.
 | [SHELL](docs/shell.md) | Commands, environment, AUTOEXEC.SH and scripts |
 | [Background tasks](docs/tasks.md) | PROCESS settings, task interfaces and limits |
 | [FX-WINDOW](docs/fx-window.md) | Experimental 16-level grayscale desktop, two terminals, clipboard and Files browser |
-| [SASI/SCSI transport checks](docs/storage.md) | Experimental read-only block access and diagnostic media; not resident drivers |
+| [SASI/SCSI transport checks](docs/storage.md) | Experimental read-only SCSI CONFIG.SYS driver, SASI transport and test media |
 | [Canna and Japanese input](docs/canna.md) | Installation, FEP, Vim, diagnostics and distribution terms |
 | [C development (reference)](docs/DEVTOOLS.md) | Not publicly reproducible; the complete reference tool set currently does not fit two XDFs with its notices. Layout, Hello World and licenses |
 | [Compatibility and limits](docs/LIMITATIONS.md) | Supported scope and restrictions |
