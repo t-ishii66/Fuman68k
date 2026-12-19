@@ -8,6 +8,10 @@ FX-WINDOWはFuman68k用の**768×512、16階調グレーのピクセルGUI**で�
 ASCIIは8×16、Shift-JIS全角文字は16×16ピクセルです。開発中のため、
 動作や本書の手順は変更される可能性があります。試験用媒体のコピーを使ってください。
 
+![SHELL.Xの端末とFilesブラウザーを表示したFX-WINDOW](images/fx-window.png)
+
+ix68k上で動作する実験版のグレースケールデスクトップです。
+
 ## Ubuntuでのビルド
 
 [UbuntuのSDK準備](BUILD.ja.md)を済ませ、リポジトリのルートで実行します。
@@ -15,6 +19,19 @@ ASCIIは8×16、Shift-JIS全角文字は16×16ピクセルです。開発中の�
 ```sh
 make -C userland/fx-window image
 ```
+
+初回は公開されているVimのソースアーカイブを取得します。DockerやHuman68kの
+システムファイルは不要です。最初の試用には、生成したイメージをコピーします。
+
+```sh
+cp build/fx-window/fxwin.xdf build/fx-window/fxwin-run.xdf
+```
+
+`fxwin-run.xdf`をエミュレーターの**フロッピードライブ0（A:）**へ入れ、
+そのドライブから起動します。まずはX68000/68000、**RAM 4MiB**の構成にすると、
+Vimも試せます。ファームウェアは別途用意してください。同梱していません。
+デスクトップは自動起動します。F5でFilesを開き、端末で`ls BIN`や
+`vim NOTES.TXT`を入力すると、同梱ツールを試せます。
 
 `build/fx-window/fxwin.xdf`で起動します。`/FXWIN.X`（起動用）、
 `/BIN/FXSRV.X`（常駐デスクトップ）、`/BIN/SHELL.X`、`/BIN/VIMFX.SH`、

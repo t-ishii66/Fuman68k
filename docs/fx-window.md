@@ -8,6 +8,10 @@ clipboard and a small Files browser. Terminal windows use 60×20 cells with
 8×16 ASCII and 16×16 Shift-JIS glyphs. It is under development; behavior and
 these instructions may change. Use disposable writable disk copies.
 
+![FX-WINDOW with a SHELL.X terminal and the Files browser](images/fx-window.png)
+
+The experimental grayscale desktop running on ix68k.
+
 ## Build on Ubuntu
 
 Follow the [Ubuntu SDK setup](BUILD.md), then run from the repository root:
@@ -15,6 +19,19 @@ Follow the [Ubuntu SDK setup](BUILD.md), then run from the repository root:
 ```sh
 make -C userland/fx-window image
 ```
+
+The first build downloads the public Vim source archives. Docker and Human68k
+system files are not required. For a first run, copy the generated image:
+
+```sh
+cp build/fx-window/fxwin.xdf build/fx-window/fxwin-run.xdf
+```
+
+Insert `fxwin-run.xdf` into the emulator's **floppy drive 0 (A:)** and boot from
+that drive. Start with an X68000/68000 configuration and **4 MiB RAM** so that
+Vim can also run. Firmware must be supplied separately; it is not included.
+The desktop starts automatically. F5 opens Files; enter `ls BIN` or
+`vim NOTES.TXT` in the terminal to try the bundled tools.
 
 Boot `build/fx-window/fxwin.xdf`. This includes `/FXWIN.X` (launcher),
 `/BIN/FXSRV.X` (resident desktop), `/BIN/SHELL.X`, `/BIN/VIMFX.SH`,
