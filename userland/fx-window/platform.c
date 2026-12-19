@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * The single physical-display/input owner. All font rendering stays in IOCS. */
+ * Physical display and IOCS input access for the FX owner task group. */
 #include "platform.h"
 #include "grayscale.h"
 #include "graphics.h"
@@ -165,6 +165,17 @@ void fxp_glyph(int x,int y,uint16_t glyph,unsigned fg,unsigned bg,int wide)
  /* ANSI normal white remains readable against a black terminal. */
  if(fg==7U&&bg==0U)fg=15U;
  fxg_bitmap(x,y,bits,wide?16U:8U,16,fg,bg);
+}
+void fxp_glyph_pair(int x,int y,unsigned first,unsigned second,unsigned fg,unsigned bg)
+{
+ unsigned char bits[32];
+ if(first>255||second>255||!ascii_valid[first]||!ascii_valid[second]){
+  fxp_glyph(x,y,(uint16_t)first,fg,bg,0);
+  fxp_glyph(x+8,y,(uint16_t)second,fg,bg,0);return;
+ }
+ for(unsigned row=0;row<16;++row){bits[row*2]=ascii_bits[first][row];bits[row*2+1]=ascii_bits[second][row];}
+ if(fg==7U&&bg==0U)fg=15U;
+ fxg_bitmap(x,y,bits,16,16,fg,bg);
 }
 void fxp_putrun(unsigned x,unsigned y,unsigned width,unsigned attr,const char *text)
 {

@@ -36,6 +36,12 @@ static struct file_session *file_session_find(struct file_session_pool *p,unsign
         if(file_session_at(p,i)->active&&file_session_at(p,i)->task==task)return file_session_at(p,i);
     return p->context;
 }
+/* Tasks without an independent terminal session share the live base state.
+ * Leave it live until a switch to a different session actually needs a copy. */
+static int file_session_is_current(struct file_session_pool *p,unsigned task)
+{
+ return !p->count || file_session_find(p,task)==p->current;
+}
 static int file_session_reserved(struct file_session_pool *p,unsigned fd)
 {
     unsigned i,j;

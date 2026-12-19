@@ -1,6 +1,6 @@
 extern unsigned tasks_enabled __attribute__((weak));
 extern void tasks_poll_idle(void) __attribute__((weak));
-extern void tasks_terminal_wait(void) __attribute__((weak));
+extern void tasks_terminal_wait(unsigned delay) __attribute__((weak));
 #include "console.h"
 #include "fep_bridge.h"
 #include "terminal_bridge.h"
@@ -43,7 +43,7 @@ int console_putchar(unsigned character)
     bytes[n++]=(unsigned char)character;
     do {
         result=terminal_bridge_write(console_process(),bytes,n);
-        if(result==FXT_FULL){if(tasks_terminal_wait)tasks_terminal_wait();else if(tasks_poll_idle)tasks_poll_idle();}
+        if(result==FXT_FULL){if(tasks_terminal_wait)tasks_terminal_wait(10);else if(tasks_poll_idle)tasks_poll_idle();}
         else break;
     } while(1);
     return result<0?-13:0;
@@ -308,7 +308,7 @@ static int console_read_key(int blocking)
             c=terminal_bridge_get(process);
             if(c!=FXT_EMPTY)return c<0?-13:c;
             if(!blocking)return -1;
-            if(tasks_terminal_wait)tasks_terminal_wait();else if(tasks_poll_idle)tasks_poll_idle();else return -13;
+            if(tasks_terminal_wait)tasks_terminal_wait(1000);else if(tasks_poll_idle)tasks_poll_idle();else return -13;
         }while(1);
     }
     if(console_fep_attached() && input_owner!=process) {

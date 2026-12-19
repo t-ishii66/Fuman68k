@@ -44,6 +44,18 @@ void fxd_damage(struct fxd_display *d,const struct fxw_rect *rectangle)
  if(d->damage_count==FXD_DAMAGE_LIMIT){d->damage[0]=screen;d->damage_count=1;return;}
  d->damage[d->damage_count++]=r;
 }
+/* A browser opening/closing changes its own surface, not the desktop palette. */
+void fxd_browser_window(struct fxd_display *d,const struct fxw_manager *m,fx_handle h)
+{
+ fxw_handle order[FXW_MAX_WINDOWS];unsigned n;
+ if(!d||!m||d->browser_terminal==h)return;
+ n=fxw_order(m,order,FXW_MAX_WINDOWS);
+ for(unsigned i=0;i<n;++i){
+  const struct fxw_window *w=fxw_view(m,order[i]);
+  if(w&&((h&&w->client==h)||(d->browser_terminal&&w->client==d->browser_terminal)))fxd_damage(d,&w->rect);
+ }
+ d->browser_terminal=h;d->cache_valid=0;
+}
 /* Subtract one opaque upper window. All inputs have bounded screen endpoints.
  * Pieces are disjoint; if fragmentation exceeds the cap, retain the original
  * damage instead of silently dropping any visible pixels. */
@@ -182,8 +194,10 @@ static void button(struct fxd_display *d,const struct fxw_rect *clip,const struc
 static void browser_toolbar(struct fxd_display *d,const struct fxw_rect *clip,struct fxw_rect client)
 {
  static const char *const labels[FXL_FILES_BUTTONS]={"Open","Up","A:","B:","Copy","Rename","Mkdir","Reload","^","v"};
+ if(clip->y>=client.y+64||clip->y+clip->h<=client.y+18)return;
  for(unsigned i=0;i<FXL_FILES_BUTTONS;++i){
-  struct fxw_rect r=fxl_files_button(client,i);
+  struct fxw_rect r=fxl_files_button(client,i),hit;
+  if(!intersect(&r,clip,&hit))continue;
   bevel(d,clip,&r,12);text(d,clip,r.x+4,r.y+(r.h==16?0:2),(r.w-8)/8,labels[i],0,12);
  }
 }
@@ -218,6 +232,15 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
  for(y=y0;y<y1;++y){
   int first=x0;
   if(first>0 && first<cols && t->cells[y*FX_MAX_COLS+first].wide==FX_WIDE_TAIL)--first;
+  /* Fill a colored run once, rather than rendering every padding space as
+   * a separate 8x16 bitmap/fill (notably the selected Files row). */
+  for(x=first;x<x1;){
+   unsigned bg=t->cells[y*FX_MAX_COLS+x].color>>4;
+   int end=x+1;
+   while(end<x1&&(t->cells[y*FX_MAX_COLS+end].color>>4)==bg)++end;
+   if(bg!=base_bg)fill(d,&client_clip,p.client.x+x*8,p.client.y+y*16,(end-x)*8,16,bg);
+   x=end;
+  }
   for(x=first;x<x1;++x){
    const struct fx_cell *c=&t->cells[y*FX_MAX_COLS+x];unsigned code=c->glyph?c->glyph:' ';
    int wide=c->wide==FX_WIDE_LEAD;
@@ -225,7 +248,11 @@ static void paint_window(struct fxd_display *d,const struct fxw_rect *damage,con
    if(wide && (x+1>=cols || c[1].wide!=FX_WIDE_TAIL || c[1].glyph!=c->glyph)){wide=0;code='?';}
    /* The clipped client background was already cleared above. Most shell
     * cells are blank: do not clear their sixteen scanlines a second time. */
-   if(!wide&&code==' '&&(c->color>>4)==base_bg)continue;
+   if(!wide&&code==' ')continue;
+   if(!wide&&code<128&&x+1<x1&&!c[1].wide&&c[1].glyph>32&&c[1].glyph<128&&c[1].color==c->color){
+    fxp_glyph_pair(p.client.x+x*8,p.client.y+y*16,code,c[1].glyph,c->color&15U,c->color>>4);
+    ++d->calls;++x;continue;
+   }
    glyph(d,&client_clip,p.client.x+x*8,p.client.y+y*16,code,c->color&15U,(c->color>>4)&15U,wide);
   }
  }
@@ -382,6 +409,35 @@ int fxd_move_window(struct fxd_display *d,struct fxw_manager *m,const struct fx_
  for(row=0;row<count;++row)fxd_damage(d,exposed+row);
  snapshot_cache(d,m,s);return FXW_OK;
 }
+#if !defined(__m68k__)
+/* Host pixel tests compare visibility culling with the original painter. */
+static int cull_hidden=1;
+void fxd_test_cull_hidden(int enabled){cull_hidden=enabled;}
+#else
+#define cull_hidden 1
+#endif
+static void paint_visible(struct fxd_display *d,struct fxw_rect clip,
+    const struct fxw_manager *m,const struct fx_system *s,const fxw_handle *order,unsigned n,unsigned layer)
+{
+ struct fxw_rect visible[FXD_DAMAGE_LIMIT],next[FXD_DAMAGE_LIMIT];unsigned count=1;
+ const struct fxw_rect workspace={0,0,FXL_SCREEN_WIDTH,FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT};
+ visible[0]=clip;
+ for(unsigned i=layer;i<n&&count;++i){
+  const struct fxw_window *upper=fxw_view(m,order[i]);struct fxw_rect cover;struct fxl_parts parts;unsigned next_count=0;
+  if(!upper||!fxl_layout(upper->rect,&parts)||!intersect(&parts.outer,&workspace,&cover))continue;
+  for(unsigned j=0;j<count;++j)if(!subtract_rect(visible[j],cover,next,&next_count)){
+   /* Bound fragmentation without dropping any pixels. The old painter is
+    * always a correct fallback, including partially covered frames. */
+   count=1;visible[0]=clip;goto paint;
+  }
+  count=next_count;for(unsigned j=0;j<count;++j)visible[j]=next[j];
+ }
+paint:
+ for(unsigned i=0;i<count;++i){
+  struct fxw_rect *r=visible+i;fxp_clip(r->x,r->y,r->w,r->h);
+  if(layer)paint_window(d,r,m,s,order[layer-1],0);else desktop(d,r);
+ }
+}
 unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const struct fx_system *s)
 {
  struct fxw_rect clip;fxw_handle order[FXW_MAX_WINDOWS];unsigned i,j,n;
@@ -411,7 +467,9 @@ unsigned fxd_render(struct fxd_display *d,const struct fxw_manager *m,const stru
      clip.y+clip.h<=top_parts.client.y+top_parts.client.h&&
      clip.y+clip.h<=FXL_SCREEN_HEIGHT-FXL_STATUS_HEIGHT)
    paint_window(d,&clip,m,s,order[n-1],1);
-  else{
+  else if(cull_hidden){
+   for(i=0;i<=n;++i)paint_visible(d,clip,m,s,order,n,i);
+  }else{
    desktop(d,&clip);
    for(i=0;i<n;++i)paint_window(d,&clip,m,s,order[i],0);
   }

@@ -19,6 +19,7 @@
 #define FXT_UNBIND_PROCESS 7U
 #define FXT_BIND_TASK 8U
 #define FXT_UNBIND_TASK 9U
+#define FXT_SIGNAL_TASK 10U
 #define FXT_UNBOUND (-1)
 #define FXT_INVALID (-2)
 #define FXT_FULL (-3)
@@ -49,6 +50,11 @@ struct terminal_shared {
  * BIND require that exact pair. BIND_PROCESS target=live process MCB/PSP address;
  * BIND_TASK target=server-owned worker ID 1..TASK_LIMIT-1. Main GUI task is not
  * implicitly bound. UNBIND takes target and removes that explicit binding.
+ * SIGNAL_TASK takes the bound session/generation and worker target; it wakes
+ * only a terminal I/O wait, preserving explicit DOS sleeps and suspension.
+ * Servers publishing shared queues directly must signal after input delivery
+ * or output consumption. Input has a one-second fallback recheck; output uses
+ * a short fallback for older producers.
  * Child EXEC on a bound worker inherits via current-task fallback. Explicit
  * process bindings take precedence. finish()/task_release() must be wired into
  * lifecycle cleanup; raw task-ID reuse without task_release() is unsupported.

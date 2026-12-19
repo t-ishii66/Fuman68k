@@ -31,7 +31,13 @@ int main(void)
  assert(file_session_save_bindings(base,h)==0);
  assert(file_session_reserve(a,h,&ownership,1)==0&&file_session_save_bindings(a,h)==0);
  assert(file_session_reserve(b,h,&ownership,2)==0&&file_session_save_bindings(b,h)==0);
- pool.count=2;
+ pool.count=2;pool.current=base;
+ assert(file_session_is_current(&pool,31));
+ assert(!file_session_is_current(&pool,1));
+ assert(!file_session_is_current(&pool,2));
+ pool.current=a;assert(file_session_is_current(&pool,1));
+ assert(!file_session_is_current(&pool,31)); /* stale context cannot skip copy */
+ pool.current=base;
  for(i=0;i<5;++i){assert(file_session_reserved(&pool,a->saved[i]));assert(ownership.descriptor[a->saved[i]]==0);}
  assert(!file_session_reserved(&pool,1));
  assert(file_session_find(&pool,1)==a&&file_session_find(&pool,2)==b&&file_session_find(&pool,31)==base);

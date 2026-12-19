@@ -8,6 +8,10 @@ clipboard and a small Files browser. Terminal windows use 60×20 cells with
 8×16 ASCII and 16×16 Shift-JIS glyphs. It is under development; behavior and
 these instructions may change. Use disposable writable disk copies.
 
+![FX-WINDOW with a SHELL.X terminal and the Files browser](images/fx-window.png)
+
+The experimental grayscale desktop running on ix68k.
+
 ## Build on Ubuntu
 
 Follow the [Ubuntu SDK setup](BUILD.md), then run from the repository root:
@@ -16,13 +20,27 @@ Follow the [Ubuntu SDK setup](BUILD.md), then run from the repository root:
 make -C userland/fx-window image
 ```
 
+The first build downloads the public Vim source archives. Docker and Human68k
+system files are not required. For a first run, copy the generated image:
+
+```sh
+cp build/fx-window/fxwin.xdf build/fx-window/fxwin-run.xdf
+```
+
+Insert `fxwin-run.xdf` into the emulator's **floppy drive 0 (A:)** and boot from
+that drive. Start with an X68000/68000 configuration and **4 MiB RAM** so that
+Vim can also run. Firmware must be supplied separately; it is not included.
+The desktop starts automatically. F5 opens Files; enter `ls BIN` or
+`vim NOTES.TXT` in the terminal to try the bundled tools.
+
 Boot `build/fx-window/fxwin.xdf`. This includes `/FXWIN.X` (launcher),
 `/BIN/FXSRV.X` (resident desktop), `/BIN/SHELL.X`, `/BIN/VIMFX.SH`,
 `/BIN/LS.X`, `/BIN/CAT.X`, `/BIN/VIM.X`, Vim help/configuration, licenses and
 `CONFIG.SYS` with `PROCESS=8 2 10`. The default is one bootable A disk without Canna.
 The build automatically obtains and rebuilds the selected Vim port from pinned
 public sources; a separate Vim disk is not required.
-The launcher currently expects drive A. It manages applications and sessions;
+Build the kernel and FX components together; avoid mixing components from
+different development snapshots. The launcher currently expects drive A. It manages applications and sessions;
 Fuman supplies task scheduling, EXEC lifecycle and supported console routing.
 
 To build the optional local Canna engine and dictionaries instead:
@@ -48,11 +66,14 @@ output may require additional storage.
 - F5 or the Files icon: open or restore the Files browser.
 - F10: request shutdown. Close editors normally, then type `exit` in each SHELL.
 - Both desktop icon pictures and their labels are clickable.
-  Click to focus; drag the title bar's outline and release to move. Esc cancels.
+  Clicking an exposed part of a background window focuses it and raises it to
+  the front on button press. Drag the title bar's outline and release to move. Esc cancels.
   Horizontal dragging uses two-pixel steps. Minimize and close buttons are in
   the title bar. A terminal close requests cooperative exit, without killing it.
 
-Workers run real DOS applications. Only supported console I/O is redirected.
+Idle terminal reads sleep until input readiness wakes them; output readiness
+wakes a blocked writer. These notifications do not cancel explicit DOS sleeps
+or task suspension. Workers run real DOS applications. Only supported console I/O is redirected.
 Applications accessing physical IOCS input, graphics or VRAM can disturb the
 whole desktop. This is not general Human68k GUI compatibility or a Unix process
 security boundary. Working directories are separate for the terminal sessions;
@@ -80,7 +101,10 @@ scrollback selection and copying from the Files window are not implemented.
 
 ## Files browser
 
-Files maintains its own absolute path and search record without changing any
+Directory entries are read in bounded batches and the completed list is drawn
+once, rather than repainting it for every entry. Browser rows update the cell
+surface directly and only changed cells request repainting; an identical listing
+does not clear the surface. They do not pass through the ANSI terminal parser. Files maintains its own absolute path and search record without changing any
 terminal's working directory. The first 128 entries are shown; larger lists
 are explicitly marked as truncated. Up/Down select and scroll; clicking a row
 selects it. Enter opens a directory; Backspace goes to its parent. F9 switches
@@ -89,7 +113,11 @@ between floppy drives A and B. HDD browsing is not certified.
 The graphical toolbar provides **Open, Up, A:, B:, Copy, Rename, Mkdir and
 Reload**. The small up/down buttons move the selection. Click a row to select
 it (the row is highlighted); double-click the same row within 600 ms, or press
-Open, to open it. Up returns from preview or goes to the parent directory.
+Open, to open it. A directory opens in the Files window; an `.X` or `.R`
+launches in a free application worker. Selection changes redraw only the old
+and new rows. A dedicated mouse task records button transitions and their
+timestamps while the desktop draws, retaining short double-clicks.
+Up returns from preview or goes to the parent directory.
 Open accepts a destination prompt and Up cancels it.
 
 Enter on `.X`/`.R` starts it directly in a **free** application worker, leaving
@@ -144,7 +172,9 @@ applications are not restored. The legacy `FX_TVRAM=0` backend clears GVRAM;
 do not combine it with a RAM-disk driver using that memory.
 
 Dirty cells, occlusion, retained scrolling and clean top-window image reuse
-reduce repainting. Large repaints remain synchronous and visibly progressive
+reduce repainting. Opaque windows hide lower windows and desktop areas from
+drawing; highly fragmented regions use a bounded fallback to preserve all pixels.
+Large repaints remain synchronous and visibly progressive
 on a 10 MHz MC68000. The terminal supports selected ANSI/CSI and Human68k/Vim
 controls, not complete VT100 behavior. Arbitrary Vim ports are not certified.
 

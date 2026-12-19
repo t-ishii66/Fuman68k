@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+- Skip desktop and window pixels hidden by opaque upper windows; update Files surfaces without clearing unchanged cells.
+
+- Draw cached adjacent ASCII cells together and skip Files toolbar buttons outside the repaint area.
+
+- Batch Files directory scans and publish completed listings directly to GUI cells; repaint only the affected window. Reduce shared file-session copies and timer deadline scans, and notify blocked terminal readers and writers when I/O becomes ready.
+
+- Retain mouse button edges and timestamps in an independent FX input task, and repaint only changed Files selection rows so short double-clicks can open folders and applications during drawing.
+
+
 - Include external CP, MV, RM, MKDIR and RMDIR in minimum command disks.
 
 

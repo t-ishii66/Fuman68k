@@ -20,6 +20,7 @@ struct fxfiles {
  int input,output;
  unsigned copying,viewing,preview_bytes,revision;
  unsigned click_valid,click_index,click_revision;
+ unsigned selection_only,selection_before;
  uint32_t click_tick;
  unsigned char preview[2048];
 };

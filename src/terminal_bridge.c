@@ -211,6 +211,11 @@ int dos_terminal_control(const unsigned char *args)
         ep->owner=target;ep->active=1;r->session=i;r->generation=ep->generation;return 0;
     }
     status=endpoint(r->session,r->generation,&ep);if(status)return status;
+    if(r->operation==FXT_SIGNAL_TASK){
+        if(!target||target>=TASK_LIMIT||!task_owned_by(target,server_owner)||
+           task_routes[target].session!=r->session||task_routes[target].generation!=r->generation)return FXT_INVALID;
+        tasks_terminal_signal(target);return 0;
+    }
     if(r->operation==FXT_CLOSE){ep->active=0;endpoints[r->session-1].active=0;return 0;}
     if(r->operation==FXT_BIND_PROCESS)return bind_process(target,r->session,r->generation);
     if(r->operation==FXT_BIND_TASK){

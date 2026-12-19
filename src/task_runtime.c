@@ -39,7 +39,7 @@ uint32_t task_current_usp(void)
 {unsigned value;__asm__ volatile("move.l %%usp,%0":"=a"(value));return value;}
 unsigned task_runtime_process(void){return files_process_id();}
 unsigned task_runtime_dos_level(void){return indos_level();}
-void task_runtime_save(unsigned id)
+static void save_runtime(unsigned id,int files)
 {
     unsigned i;for(i=0;i<4;++i)saved[id].arena[i]=((volatile unsigned *)0x3040UL)[i];
     saved[id].active=*(volatile unsigned *)0x3074UL;
@@ -47,9 +47,9 @@ void task_runtime_save(unsigned id)
     saved[id].root_stack=*(volatile unsigned *)0x3010UL;
     saved[id].root_process=*(volatile unsigned *)0x3014UL;
     saved[id].owner=files_process_id();
-    {unsigned sr=session_interrupts();(void)files_session_save(id);session_interrupts_restore(sr);}
+    if(files){unsigned sr=session_interrupts();(void)files_session_save(id);session_interrupts_restore(sr);}
 }
-void task_runtime_load(unsigned id)
+static void load_runtime(unsigned id,int files)
 {
     unsigned i;for(i=0;i<4;++i)((volatile unsigned *)0x3040UL)[i]=saved[id].arena[i];
     *(volatile unsigned *)0x3074UL=saved[id].active;
@@ -57,7 +57,14 @@ void task_runtime_load(unsigned id)
     *(volatile unsigned *)0x3010UL=saved[id].root_stack;
     *(volatile unsigned *)0x3014UL=saved[id].root_process;
     files_task_process_select(saved[id].owner);
-    {unsigned sr=session_interrupts();(void)files_session_load(id);session_interrupts_restore(sr);}
+    if(files){unsigned sr=session_interrupts();(void)files_session_load(id);session_interrupts_restore(sr);}
+}
+void task_runtime_save(unsigned id){save_runtime(id,1);}
+void task_runtime_load(unsigned id){load_runtime(id,1);}
+void task_runtime_switch(unsigned from,unsigned to)
+{
+ int copy_files=!files_session_is_current(to);
+ save_runtime(from,copy_files);load_runtime(to,copy_files);
 }
 void task_runtime_new(unsigned id,unsigned owner)
 {task_runtime_save(id);saved[id].active=0;saved[id].owner=owner;}

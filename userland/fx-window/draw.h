@@ -23,6 +23,7 @@ struct fxd_display {
 void fxd_initialize(struct fxd_display *);
 void fxd_invalidate(struct fxd_display *);
 void fxd_browser(struct fxd_display *,fx_handle);
+void fxd_browser_window(struct fxd_display *,const struct fxw_manager *,fx_handle);
 /* All damage coordinates are screen pixels. Up to 16 separate clipped regions;
  * overflow conservatively repaints the screen. Model/exposure damage is kept. */
 void fxd_damage(struct fxd_display *,const struct fxw_rect *);
