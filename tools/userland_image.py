@@ -18,6 +18,9 @@ import image_target
 import mkxdf128
 
 
+REQUIRED_BASE_COMMANDS = ('LS', 'CAT', 'CP', 'MV', 'RM', 'MKDIR', 'RMDIR', 'DIR', 'TYPE', 'COPY', 'DEL', 'REN', 'RENAME', 'MD', 'RD', 'ATTRIB', 'CLS', 'VER', 'MOVE', 'FC', 'FIND', 'SORT', 'MORE', 'TREE', 'WHERE', 'DRIVE', 'COPYALL')
+
+
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -163,9 +166,7 @@ def update(boot, loader, program, output, base_package, vim_package,
         raise ValueError('WITH_FEP=1 requires Canna')
     roots = [base_package, vim_package] + ([canna_package] if canna_package else []) + (tree or [])
     stage = protected_paths(boot, loader, program, output, roots, bool(canna_package))
-    require_program(base_package, 'BIN/LS.X')
-    require_program(base_package, 'BIN/CAT.X')
-    for command in ('CP', 'MV', 'RM', 'MKDIR', 'RMDIR'):
+    for command in REQUIRED_BASE_COMMANDS:
         require_program(base_package, 'BIN/' + command + '.X')
     require_program(vim_package, 'BIN/VIM.X')
     helpfile = vim_package / 'BIN/VIM.HLP'
@@ -199,7 +200,7 @@ def update(boot, loader, program, output, base_package, vim_package,
                 os.replace(candidate, target)
             os.replace(state, target_state)
         record = {'boot': str(output), 'dictionary': str(companion_path(output)) if canna_package else None,
-                  'required_commands': ['A:\\BIN\\LS.X', 'A:\\BIN\\CAT.X', 'A:\\BIN\\VIM.X'] + ['A:\\BIN\\' + command + '.X' for command in ('CP', 'MV', 'RM', 'MKDIR', 'RMDIR')],
+                  'required_commands': ['A:\\BIN\\LS.X', 'A:\\BIN\\CAT.X', 'A:\\BIN\\VIM.X'] + ['A:\\BIN\\' + command + '.X' for command in REQUIRED_BASE_COMMANDS if command not in ('LS', 'CAT')],
                   'dictionary_home': 'B:\\SHARE\\IME' if canna_package else None}
         output.with_name(output.name + '.set.json').write_text(json.dumps(record, indent=2) + '\n')
         print(f'{output}: minimum commands and file-management tools installed')

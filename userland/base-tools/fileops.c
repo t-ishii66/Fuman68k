@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MIT. Original bounded file-management commands. */
 #include "common.h"
 #include <string.h>
+#if !defined(FBT_TEST) && !defined(FBT_LIBRARY)
 unsigned int _stack_size=8192;
 unsigned int _heap_size=8192;
+#endif
 static int operation(const char *command,const char *path)
 {
  if(!strcmp(command,"rm"))return _dos_delete(path);
@@ -65,6 +67,6 @@ int fbt_fileops(const char *command,int argc,char **argv)
  }
  return status;
 }
-#ifndef FBT_TEST
+#if !defined(FBT_TEST) && !defined(FBT_LIBRARY)
 int main(int argc,char **argv){return fbt_fileops(FBT_COMMAND,argc,argv);}
 #endif

@@ -66,6 +66,7 @@ The minimum/default result is **one bootable XDF**, `build/fuman68k.xdf`
 | `BIN/VIM.X`, `BIN/VIM.HLP` | Editing and Vim help |
 | `BIN/CP.X`, `BIN/MV.X`, `BIN/RM.X` | Copy, rename/move and delete files |
 | `BIN/MKDIR.X`, `BIN/RMDIR.X` | Create and remove directories |
+| Human68k-style external tools | [Command list, supported operations and limits](shell.md#human68k-style-commands) |
 | `BIN/SHELL.X` | Script execution from any working directory |
 
 Vim 3.0/x68.7 is rebuilt with the SDK from pinned public source archives,

@@ -5,6 +5,9 @@ folder, after [SDK setup](BUILD.md). Guest commands run inside Fuman.
 
 This documentation describes the current development version. Future versions may change the implementation, specifications, controls or build procedures described here.
 
+The minimum also includes [Human68k-style commands](shell.md#human68k-style-commands).
+See that guide for the exact operations, limits and remaining standard commands.
+
 ## Choose a configuration
 
 | Build | Startup program | Included tools |

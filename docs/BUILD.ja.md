@@ -61,6 +61,7 @@ Fuman・SHELLと、次の実際の外部コマンドが入ります。
 | `BIN/VIM.X`・`BIN/VIM.HLP` | 編集とVimのヘルプ |
 | `BIN/CP.X`・`BIN/MV.X`・`BIN/RM.X` | コピー・名前変更／移動・ファイル削除 |
 | `BIN/MKDIR.X`・`BIN/RMDIR.X` | ディレクトリの作成・削除 |
+| Human68k形式の外部コマンド | [一覧・対応操作・制限](shell.ja.md#human68k形式のコマンド) |
 | `BIN/SHELL.X` | 作業ディレクトリに関係なくスクリプトを実行 |
 
 Vim 3.0/x68.7は、固定した公開ソースを自動取得・チェックサム検証し、同じSDKで再ビルドします。

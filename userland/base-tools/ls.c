@@ -155,7 +155,7 @@ int fbt_ls(int argc,char **argv)
  if(first==argc)operand(".",0);else for(int at=first;at<argc;++at)operand(argv[at],argc-first>1);
  if(fbt_flush()<0){fbt_error("ls",NULL,"output failed",0);status=1;}return status;
 }
-#ifndef FBT_TEST
+#if !defined(FBT_TEST) && !defined(FBT_LIBRARY)
 unsigned int _stack_size=32768;
 unsigned int _heap_size=262144;
 int main(int argc,char **argv){return fbt_ls(argc,argv);}

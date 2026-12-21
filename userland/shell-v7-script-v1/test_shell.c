@@ -57,6 +57,9 @@ int main(void){
  reset();cd_expected="B:\\WORK\\HELLO";assert(shell_main(3,cdback)==0&&cd_count==1&&exec_calls==0);
  reset();cd_expected="B:\\MISSING";cd_status=-3;assert(shell_main(3,badcd)==1&&cd_count==1&&strstr(output,"SHELL: directory error FFFFFFFD"));
  reset();assert(shell_main(3,rawargs)==42&&!strcmp(lookedup,"B:\\CHILD.X \"Two/Words\" /Keep")&&strstr(lookedup,"Two/Words")&&strstr(lookedup,"/Keep"));}
+ {char *upper[]={"SHELL.X","-c","ChDiR B:/WORK/HELLO",0};char *parent[]={"SHELL.X","-c","CD..",0};
+ reset();cd_expected="B:\\WORK\\HELLO";assert(shell_main(3,upper)==0&&cd_count==1&&exec_calls==0);
+ reset();cd_expected="..";assert(shell_main(3,parent)==0&&cd_count==1&&exec_calls==0);}
  {char *pathslash[]={"SHELL.X","-c","path B:/BIN",0};
   reset();assert(shell_main(3,pathslash)==0&&path_count==1);}
  {char *ls[]={"SHELL.X","-c"," ls ",0};char *args[]={"SHELL.X","-c","ls -l",0};char *explicit[]={"SHELL.X","-c","A:\\BIN\\LS.X",0};
@@ -88,6 +91,8 @@ int main(void){
  {static char oversized[16386];memset(oversized,'a',sizeof oversized-1);oversized[sizeof oversized-1]=0;reset();profile_data=oversized;assert(shell_main(2,scriptv)==127&&strstr(output,"read/size/NUL"));}
  reset();profile_data="[ \"$1\" = yes ]\n";assert(shell_main(3,scriptv)==0&&exec_calls==0);
  reset();profile_data="echo okay\n";assert(shell_main(2,scriptv)==0&&!strcmp(output,"okay\r\n"));
+ reset();profile_data="ECHO 'quoted \"text\"'\n";assert(shell_main(2,scriptv)==0&&!strcmp(output,"quoted \"text\"\r\n"));
+ reset();profile_data="EXIT\necho never\n";assert(shell_main(2,scriptv)==2&&!strstr(output,"never"));
  }
  reset();profile_data="# boot\r\nFLAG=YES\r\npath B:\\BIN\ncd B:\\WORK\necho $0\nexit 9\necho never\n";
  assert(shell_main(1,one)==0&&set_count==1&&path_count==1&&cd_count==1&&gets_count==2);

@@ -112,7 +112,7 @@ static int dispatch(const char *line,int command_mode,int *leave,int *fatal)
  switch(kind){
  case FSH_EMPTY:return 0;
  case FSH_EXIT:*leave=1;return 0;
- case FSH_HELP:_dos_print("help  exit  pwd  test/[  export (scripts only)  : (scripts only)  SHELL script [args]  echo [-n] [words]  cd [path]  path [dirs]  set [name[=value]]  B:  program [args]\r\n");return 0;
+ case FSH_HELP:_dos_print("help  exit  pwd  test/[  export (scripts only)  : (scripts only)  SHELL script [args]  echo [-n] [words]  cd/chdir [path]  path [dirs]  set [name[=value]]  B:  program [args]\r\n");return 0;
  case FSH_DRIVE:status=_dos_chgdrv((int)request.drive);if(status<0){print_result("SHELL: drive error ",status);return 1;}return 0;
  case FSH_ECHO:return fsh_echo_run(request.text);
  case FSH_PWD:if(request.text[0]){_dos_print("Usage: pwd\r\n");return 2;}return print_directory();
@@ -147,7 +147,7 @@ static int script_assignment(char *word)
 static int script_command_run(struct ss_words *w,void *ctx)
 {
  unsigned used=0,i,j;int leave=0,fatal=0,status,plain;const char *name=w->s[0];(void)ctx;
- if(!strcmp(name,"exit")||!strcmp(name,"!"))return -1;
+ if(fsh_keyword(name,(unsigned)strlen(name),"exit")||!strcmp(name,"!"))return -1;
  if(!strcmp(name,":"))return w->n==1?0:-1;
  if(strchr(name,'='))return w->n==1?script_assignment(w->s[0]):-1;
  if(!strcmp(name,"export")){
@@ -159,15 +159,15 @@ static int script_command_run(struct ss_words *w,void *ctx)
  if(!strcmp(name,"test")||!strcmp(name,"[")){
   status=fsh_test_words(w);if(status==2)_dos_print("test: invalid or unsupported expression\r\n");return status;
  }
- plain=!strcmp(name,"cd")||!strcmp(name,"path")||!strcmp(name,"set");
+ plain=fsh_keyword(name,(unsigned)strlen(name),"cd")||fsh_keyword(name,(unsigned)strlen(name),"chdir")||fsh_keyword(name,(unsigned)strlen(name),"path")||fsh_keyword(name,(unsigned)strlen(name),"set");
  if(plain&&w->n>2)return -1;
  for(i=0;i<(unsigned)w->n;++i){
   int quoted=i&&!plain;
   if(i){if(used>=FSH_LINE_BYTES)return -1;script_command[used++]=' ';}
   if(quoted){if(used>=FSH_LINE_BYTES)return -1;script_command[used++]='"';}
   for(j=0;w->s[i][j];++j){char c=w->s[i][j];
-   if((!i&&(c==' '||c=='\t'||c=='"'))||(c=='"'&&strcmp(name,"echo")))return -1;
-   if(quoted&&!strcmp(name,"echo")&&(c=='"'||c=='\\')){if(used>=FSH_LINE_BYTES)return -1;script_command[used++]='\\';}
+   if((!i&&(c==' '||c=='\t'||c=='"'))||(c=='"'&&!fsh_keyword(name,(unsigned)strlen(name),"echo")))return -1;
+   if(quoted&&fsh_keyword(name,(unsigned)strlen(name),"echo")&&(c=='"'||c=='\\')){if(used>=FSH_LINE_BYTES)return -1;script_command[used++]='\\';}
    if(used>=FSH_LINE_BYTES)return -1;
    script_command[used++]=c;
   }

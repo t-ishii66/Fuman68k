@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MIT. Original external CAT.X; binary-safe DOS IO. */
 #include "common.h"
 #include <string.h>
+#if !defined(FBT_TEST) && !defined(FBT_LIBRARY)
 unsigned int _stack_size=8192;
 unsigned int _heap_size=8192;
+#endif
 int fbt_cat(int argc,char **argv)
 {
  char buffer[4096];int first=1,status=0,number=0,start=1;uint32_t line=1;
@@ -34,6 +36,6 @@ int fbt_cat(int argc,char **argv)
  }
  if(fbt_flush()<0){fbt_error("cat",NULL,"output failed",0);status=1;}return status;
 }
-#ifndef FBT_TEST
+#if !defined(FBT_TEST) && !defined(FBT_LIBRARY)
 int main(int argc,char **argv){return fbt_cat(argc,argv);}
 #endif
