@@ -37,7 +37,7 @@ class UserlandImageTests(unittest.TestCase):
             (folder / 'BIN').mkdir(parents=True)
             (folder / 'LICENSES').mkdir()
             (folder / 'MANIFEST.TXT').write_text('different package marker: ' + folder.name)
-        for name in ('LS.X', 'CAT.X', 'CP.X', 'MV.X', 'RM.X', 'MKDIR.X', 'RMDIR.X'):
+        for name in ('LS.X', 'CAT.X', 'CP.X', 'MV.X', 'RM.X', 'MKDIR.X', 'RMDIR.X', 'DIR.X', 'TYPE.X', 'COPY.X', 'DEL.X', 'REN.X', 'RENAME.X', 'MD.X', 'RD.X', 'ATTRIB.X', 'CLS.X', 'VER.X', 'MOVE.X', 'FC.X', 'FIND.X', 'SORT.X', 'MORE.X', 'TREE.X', 'WHERE.X', 'DRIVE.X', 'COPYALL.X'):
             (self.base / 'BIN' / name).write_bytes(executable(name.encode()))
         (self.vim / 'BIN/VIM.X').write_bytes(executable(b'Vim fixture'))
         (self.vim / 'BIN/VIM.HLP').write_bytes(b'original help fixture')
@@ -83,6 +83,8 @@ class UserlandImageTests(unittest.TestCase):
         image = self.output.read_bytes()
         for name, package in (('LS.X', self.base), ('CAT.X', self.base), ('CP.X', self.base), ('MV.X', self.base), ('RM.X', self.base), ('MKDIR.X', self.base), ('RMDIR.X', self.base), ('VIM.X', self.vim)):
             self.assertEqual(self.contents(image, 'BIN/' + name), (package / 'BIN' / name).read_bytes())
+        for name in ('DIR', 'TYPE', 'COPY', 'DEL', 'REN', 'RENAME', 'MD', 'RD', 'ATTRIB', 'CLS', 'VER', 'MOVE', 'FC', 'FIND', 'SORT', 'MORE', 'TREE', 'WHERE', 'DRIVE', 'COPYALL'):
+            self.assertEqual(self.contents(image, 'BIN/' + name + '.X'), (self.base / 'BIN' / (name + '.X')).read_bytes())
         self.assertEqual(self.contents(image, 'BIN/SHELL.X'), self.program.read_bytes())
         self.assertEqual(self.contents(image, 'BIN/VIM.HLP'), b'original help fixture')
         self.assertEqual(self.contents(image, 'LICENSES/VIM-PD.TXT'), b'own fake notice fixture')
@@ -92,6 +94,19 @@ class UserlandImageTests(unittest.TestCase):
         self.assertIsNone(record['dictionary'])
         for name, source in mkxdf128.notice_sources().items():
             self.assertEqual(self.contents(image, 'LICENSES/' + name), source.read_bytes())
+
+    def test_missing_human_command_preserves_existing_image(self):
+        for name in ('COPY', 'FIND', 'COPYALL'):
+            with self.subTest(command=name):
+                self.update()
+                previous = self.output.read_bytes()
+                path = self.base / ('BIN/' + name + '.X')
+                original = path.read_bytes()
+                path.unlink()
+                with self.assertRaisesRegex(ValueError, 'required minimum command is missing'):
+                    self.update()
+                self.assertEqual(self.output.read_bytes(), previous)
+                path.write_bytes(original)
 
     def test_optional_dictionary_data_disk_and_fep(self):
         self.update(canna=True, with_fep=True)

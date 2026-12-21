@@ -257,3 +257,83 @@ Cross-drive moves, recursive copying and timestamp preservation are unsupported.
 `rmdir` removes empty directories only. Wildcards and recursive deletion are not
 supported. `--help` shows usage; `--` allows a path beginning with `-`.
 All commands report errors in English and return a nonzero status on failure.
+
+## Human68k-style commands
+
+The normal `make` disk includes the original MIT-licensed commands below in
+`A:\BIN`, alongside the Unix-style tools and Vim. Rebuild the disk to obtain
+these executables. They are Fuman implementations using public DOS calls, not
+copies of Sharp's COMMAND.X or utilities. Existing user-supplied Human68k
+executables remain a separate binary-compatibility case; the presence of a name
+below does not establish compatibility with every original option or output.
+
+| Command | Implemented operation and limits |
+| --- | --- |
+| `DIR [PATH]` | Sorted detailed directory/file-pattern listing; `/P` and `/W` are not implemented |
+| `TYPE FILE [FILE ...]` | Display file bytes; no implicit wildcard expansion |
+| `COPY SOURCE DESTINATION` | Copy one file to a new name or existing directory; a final-component source pattern requires an existing destination directory |
+| `COPYALL [/A] SOURCE DIRECTORY` | Recursively copy directory contents or final-component file matches; `/A` includes hidden/system entries |
+| `DEL FILE_OR_PATTERN` | Delete files only; wildcard matches omit hidden/system files and directories; no confirmation prompt, `/Y`, `/Q` or recursion |
+| `REN`, `RENAME SOURCE NEWNAME` | Rename on the same drive; a bare new name stays in the source directory; no wildcard rename |
+| `MOVE SOURCE DESTINATION` | Same-drive rename; an existing directory receives the original source name; no wildcard or cross-drive moves |
+| `MD DIRECTORY`, `RD DIRECTORY` | Create one directory or remove one empty directory |
+| `ATTRIB [FLAGS] [PATTERN]` | List attributes or change separate `+R/-R`, `+A/-A`, `+H/-H`, `+S/-S` flags; no directory changes or recursive `/S` |
+| `FC [/B] FILE1 FILE2` | Binary comparison; status 0 equal, 1 different, 2 error; reports the first differing byte |
+| `FIND [/I][/V][/N][/C] TEXT [FILE ...]` | Literal line filter; ASCII case folding, inversion, line numbers or total count; stdin if no file; status 1 means no match |
+| `SORT [/R] [/+COLUMN] [FILE]` | ASCII case-insensitive line sort, optional reverse/byte column; stdin if no file |
+| `MORE [FILE]` | Page console output after 23 newline-terminated lines; Space next page, Enter next line, Q/Esc stop, Ctrl+C status 130; redirected output is not paged |
+| `TREE [/A] [/F] [DIRECTORY]` | Recursive directory tree; `/F` includes files; `/A` includes hidden/system entries |
+| `WHERE [/A] PATTERN [DIRECTORY]` | Recursive file search, with pattern and start directory as separate arguments; status 1 means no match |
+| `DRIVE` | List successful DOS GETDPB metadata queries; `*` marks the current drive; this does not establish media readiness or change mappings |
+| `CLS`, `VER` | Clear console / show Fuman version |
+
+`/?` or `--help` shows each executable's syntax. Human-style switches are
+command-specific: unsupported switches produce an error. Use a drive-qualified
+path such as `A:/FILE` where `/FILE` could be interpreted as a switch. Display
+formats, status values and supported flags are Fuman's documented subset.
+
+COPY and COPYALL never replace existing files. COPY preflights all matching
+destinations before its first copy. COPYALL builds a complete bounded plan before
+creating directories or files and rejects destinations inside its source tree.
+Both permit at most 256 matched/planned entries; COPYALL permits depth 16.
+On a later I/O failure, earlier completed copies can remain; incomplete new files
+are removed when possible. They do not preserve timestamps/attributes, concatenate
+files, translate destination masks or transfer an operating system.
+
+TREE and WHERE permit 256 entries per directory, depth 16 and 4096 collected
+entries. Paths are limited to 255 bytes. FIND rejects NUL and lines over 4096
+bytes. SORT accepts at most 64 KiB and 4096 lines and rejects NUL before output.
+FIND and SORT write CRLF lines. MORE does not account for screen rows caused by
+line wrapping or tabs. These are bounded utilities for small Human68k files, not
+full GNU equivalents.
+
+SHELL built-ins `HELP`, `EXIT`, `ECHO`, `PWD`, `CD`/`CHDIR`, `PATH` and `SET`
+accept ASCII upper/lowercase command names; arguments and environment names keep
+their case. `CD..` and `CHDIR..` are accepted. Unix script control words remain
+lowercase. AUTOEXEC.SH is the startup format; this does not add a COMMAND.X
+batch interpreter or promise execution of existing `.BAT` files, pipe syntax or
+all Human68k shell metacharacters.
+
+### Standard Human68k command coverage
+
+The reference is the **Human68k 3.02 distribution**, not every OEM/version or
+third-party tool collection. Its BIN directory contains 30 commands. The following
+table tracks the names against the bundled Fuman replacements; it is not a
+percentage of DOS-call or original-binary compatibility.
+
+| Standard BIN commands | Bundled replacement |
+| --- | --- |
+| ATTRIB, COPYALL, DRIVE, FC, FIND, MORE, MOVE, SORT, TREE, WHERE | Basic operations described above; original options are not all implemented |
+| ED | No ED replacement; the minimum disk supplies Vim with different editor commands |
+| BACKUP, CHKDSK, COPY2, DISKCOPY, FORMAT, RECOVER, RESTORE, SYS | Not implemented as Fuman utilities; no claim of compatible backup formats, disk repair or system transfer |
+| BIND, CACHE, HDID, KEY, PR, PROCESS, SPEED, SUBST, SWITCH, TIMER, USKCGM | No bundled Fuman replacement |
+
+The [Human68k 3.0 user manual](https://archive.org/details/X68000Human68k3.0)
+also documents COMMAND.X operations outside BIN, including BREAK, CTTY, DATE,
+DUMP, HIS, MEMFREE, PROMPT, SCREEN, TEMP, TIME, VERIFY and VOL, and batch commands
+such as FOR, GOTO, IF, PAUSE, REM and SHIFT. Those Human command interfaces are
+not provided by this addition. SHELL's existing Unix-style scripts and history
+have their own syntax. COMMAND.X itself is not bundled.
+
+References: [common Human68k command examples](https://ameblo.jp/alicemev/entry-12736326771.html),
+[Human68k 3.02 distribution](http://retropc.net/x68000/software/sharp/human302/).

@@ -15,4 +15,10 @@ int _dos_delete(const char *);
 int _dos_rename(const char *,const char *);
 int _dos_mkdir(const char *);
 int _dos_rmdir(const char *);
+struct dos_dpbptr {unsigned char drive,unit;unsigned short byte;unsigned char sec;};
+int _dos_getdpb(int,struct dos_dpbptr *);
+int _dos_curdrv(void);
+int _dos_curdir(int,char *);
+int _dos_ioctrlgt(int);
+int _dos_inpout(int);
 #endif

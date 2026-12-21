@@ -21,6 +21,11 @@ static inline int fsh_word(const char *p,unsigned n,const char *word)
     for(i=0;i<n;++i) if(!word[i] || p[i]!=word[i]) return 0;
     return !word[n];
 }
+/* Human command keywords ignore ASCII case; path/argument bytes never do. */
+static inline int fsh_keyword(const char *p,unsigned n,const char *word)
+{
+ unsigned i;for(i=0;i<n;++i){unsigned c=(unsigned char)p[i];if(c>='A'&&c<='Z')c+=32;if(!word[i]||c!=(unsigned char)word[i])return 0;}return !word[n];
+}
 static inline enum fsh_kind fsh_parse(const char *line,struct fsh_request *out)
 {
     unsigned n=0,start,end,argument,last,i;
@@ -44,13 +49,21 @@ static inline enum fsh_kind fsh_parse(const char *line,struct fsh_request *out)
         out->drive=(unsigned)((unsigned char)line[start] & 0xdfU)-'A';
         out->kind=FSH_DRIVE;return out->kind;
     }
-    if(fsh_word(line+start,end-start,"help")) kind=FSH_HELP;
-    else if(fsh_word(line+start,end-start,"exit")) kind=FSH_EXIT;
-    else if(fsh_word(line+start,end-start,"echo")) kind=FSH_ECHO;
-    else if(fsh_word(line+start,end-start,"pwd")) kind=FSH_PWD;
-    else if(fsh_word(line+start,end-start,"cd")) kind=FSH_CD;
-    else if(fsh_word(line+start,end-start,"path")) kind=FSH_PATH;
-    else if(fsh_word(line+start,end-start,"set")) kind=FSH_SET;
+    /* COMMAND-style CD.. / CD\ / CHDIR.., without changing cd.x lookup. */
+    for(i=0;i<2;++i){unsigned length=i?5U:2U;const char *word=i?"chdir":"cd";
+        if(end-start>length&&fsh_keyword(line+start,length,word)&&
+           (line[start+length]=='\\'||line[start+length]=='/'||
+            (end-start==length+2&&line[start+length]=='.'&&line[start+length+1]=='.'))){
+            argument=start+length;end=argument;break;
+        }
+    }
+    if(fsh_keyword(line+start,end-start,"help")) kind=FSH_HELP;
+    else if(fsh_keyword(line+start,end-start,"exit")) kind=FSH_EXIT;
+    else if(fsh_keyword(line+start,end-start,"echo")) kind=FSH_ECHO;
+    else if(fsh_keyword(line+start,end-start,"pwd")) kind=FSH_PWD;
+    else if(fsh_keyword(line+start,end-start,"cd")||fsh_keyword(line+start,end-start,"chdir")) kind=FSH_CD;
+    else if(fsh_keyword(line+start,end-start,"path")) kind=FSH_PATH;
+    else if(fsh_keyword(line+start,end-start,"set")) kind=FSH_SET;
     else kind=FSH_EXTERNAL;
     if((kind==FSH_HELP || kind==FSH_EXIT) && argument!=n) return FSH_INVALID;
     if(kind==FSH_EXTERNAL) {

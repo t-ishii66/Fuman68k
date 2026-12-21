@@ -59,7 +59,7 @@ SDKはelf2x68k **20260602**（GCC 13.4.0、binutils 2.44、Newlib 4.5.0.20241231
 標準の出力`build/fuman68k.xdf`は、Aドライブ用のXDF 1枚です。
 Fuman68k、SHELL、外部コマンド`BIN/LS.X`・`BIN/CAT.X`・`BIN/VIM.X`、
 Vimのヘルプと設定、ファイル操作用の`CP.X`・`MV.X`・`RM.X`・`MKDIR.X`・`RMDIR.X`、
-ライセンス文書が入ります。Cannaは任意で、既定では入りません。
+[Human68k形式のコマンド](docs/shell.ja.md#human68k形式のコマンド)、ライセンス文書が入ります。Cannaは任意で、既定では入りません。
 
 SDKと版を固定した公開Vimソースは外部のビルド依存です。
 ビルド時にVimソースを取得・検証し、エディタを再ビルドします。

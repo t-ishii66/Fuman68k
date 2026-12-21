@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Add original Human-style file, directory, search, comparison and text commands to the standard disk. Accept case-insensitive SHELL built-in names and CHDIR/CD..; document the supported Human68k command subset.
+
 - Skip desktop and window pixels hidden by opaque upper windows; update Files surfaces without clearing unchanged cells.
 
 - Draw cached adjacent ASCII cells together and skip Files toolbar buttons outside the repaint area.

@@ -61,6 +61,8 @@ Fuman・SHELLと、次の実際の外部コマンドが入ります。
 | `BIN/VIM.X`・`BIN/VIM.HLP` | 編集とVimのヘルプ |
 | `BIN/CP.X`・`BIN/MV.X`・`BIN/RM.X` | コピー・名前変更／移動・ファイル削除 |
 | `BIN/MKDIR.X`・`BIN/RMDIR.X` | ディレクトリの作成・削除 |
+| `BIN/COPY.X`・`BIN/DEL.X`・`BIN/DIR.X`・`BIN/TYPE.X` | Human形式のコピー・削除・一覧・内容表示 |
+| その他のHuman68k形式の外部コマンド | [一覧・対応操作・制限](shell.ja.md#human68k形式のコマンド) |
 | `BIN/SHELL.X` | 作業ディレクトリに関係なくスクリプトを実行 |
 
 Vim 3.0/x68.7は、固定した公開ソースを自動取得・チェックサム検証し、同じSDKで再ビルドします。
@@ -74,6 +76,9 @@ XDFをドライブ0へ入れて起動します。必要なfirmwareは別途用�
 ls BIN
 ls -lF BIN
 cat LICENSES/FUMAN.TXT
+COPY LICENSES/FUMAN.TXT NOTICE.TXT
+TYPE NOTICE.TXT
+DEL NOTICE.TXT
 vim NOTES.TXT
 ```
 
@@ -114,7 +119,7 @@ make PROGRAM=/absolute/path/DEMO.X OUTPUT=/absolute/path/demo.xdf
 ## 部品だけのビルドと既存イメージの保持
 
 `make parts`はboot.bin・loader.bin・SHELL.Xだけを作り、ディスクを生成しません。
-`make base-tools-package`はLS・CAT、`make vim-package`はVimだけを作ります。
+`make base-tools-package`は独自の基本コマンド27本、`make vim-package`はVimだけを作ります。
 通常の`make`は、入力が同じならゲスト編集を含めて既存のイメージを保持します。
 入力が変わったときは、未編集の生成媒体だけを再生成し、編集済み媒体は上書き前に拒否します。
 Canna構成ではA/B両方を事前検査してから候補を配置します。

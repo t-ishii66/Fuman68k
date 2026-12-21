@@ -23,7 +23,10 @@ int main(void)
     expect("B:\\BIN\\CAPP.X One Two",FSH_EXTERNAL,"B:\\BIN\\CAPP.X One Two",0);
     expect("CAPP.X/One",FSH_EXTERNAL,"CAPP.X/One",0);
     expect("APP.X \"Two Words\" | x",FSH_EXTERNAL,"APP.X \"Two Words\" | x",0);
-    expect("HELP",FSH_EXTERNAL,"HELP",0);
+    expect("HELP",FSH_HELP,"",0);
+    expect("CD A:\\MiXeD",FSH_CD,"A:\\MiXeD",0);
+    expect("ChDiR A:\\MiXeD",FSH_CD,"A:\\MiXeD",0);
+    expect("ECHO MiXeD",FSH_ECHO,"MiXeD",0);
     expect("PATH=B:\\BIN",FSH_EXTERNAL,"PATH=B:\\BIN",0);
     expect("help \t",FSH_HELP,"",0);
     expect("exit",FSH_EXIT,"",0);
@@ -43,6 +46,10 @@ int main(void)
     expect("pwd extra",FSH_PWD,"extra",0);
     expect("pwdish",FSH_EXTERNAL,"pwdish",0);
     expect("cd",FSH_CD,"",0);
+    expect("CD..",FSH_CD,"..",0);
+    expect("CHDIR..",FSH_CD,"..",0);
+    expect("CD\\",FSH_CD,"\\",0);
+    expect("CD.X",FSH_EXTERNAL,"CD.X",0);
     expect("cd \t B:\\MiXeD ",FSH_CD,"B:\\MiXeD",0);
     expect("path",FSH_PATH,"",0);
     expect("path B:\\BIN;B:\\Tools",FSH_PATH,"B:\\BIN;B:\\Tools",0);
