@@ -142,13 +142,13 @@ void loader_main(const char *requested) {
     boot_console_ready=0;
     if (!boot_banner_shown) {
         /* IOCS B_COLOR: bit2 emphasizes text; -1 queries without changing it.
-         * Restore the original attribute before the rest of the banner.
+         * Restore the original attribute before the version suffix.
          * https://datacrystal.tcrf.net/wiki/X68k/IOCS */
         unsigned attribute=(unsigned)console_control_iocs(0x22,0xffffU,0,0)&15U;
         console_control_iocs(0x22,attribute|4U,0,0);
-        print("Fuman68k");
+        print("Fuman68k for X680x0/X68000Z");
         console_control_iocs(0x22,attribute,0,0);
-        print(" for X680x0/X68000Z version 0.01 (development)\r\n");
+        print(" version 0.01 (development)\r\n");
         print("Free and Open Source | MIT License | 2026\r\n");
         device_runtime_report();
         files_device_report();
