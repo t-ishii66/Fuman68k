@@ -1,4 +1,4 @@
-# SASI/SCSI read-only transport checks
+# SASI/SCSI storage and native HDD boot
 
 [日本語](storage.ja.md)
 
@@ -7,6 +7,79 @@ diagnostic. An experimental `SCSIDRV.X` can also register a read-only,
 explicitly selected FAT12 slice through CONFIG.SYS. General HDD partition
 recognition and large FAT16 volumes are not supported by this driver. The SASI
 path is still a diagnostic transport only. Use disposable test images only.
+
+## Native SCSI HDD boot (experimental)
+
+This profile boots Fuman and SHELL directly from a generated HDD, without an
+OS floppy, Human68k boot sector or COMMAND.X. Firmware is not included: supply
+compatible external SCSI firmware and select **SCSI target ID 0** as its boot
+device. The diagnostic PIO transports described below are separate from this
+firmware-assisted boot path.
+
+The first supported layout is a **16 MiB HDS containing one 1,261,568-byte FAT12
+boot volume at offset 32 KiB**. The rest is unused, not additional filesystem
+capacity. General Human68k FAT16 HDDs, arbitrary partitions, other targets,
+other sector sizes and native SASI boot are unsupported.
+
+After the [Ubuntu build setup](BUILD.md), run:
+
+```sh
+make hdd-image HDD_OUTPUT=build/fuman68k.hds
+```
+
+The image includes the minimum external commands, rebuilt Vim and notices, and
+the original `SYS/FDD1.X` adapter. Canna is absent by default. The intermediate
+`build/hdd-volume.xdf` contains an HDD-only kernel: **do not boot it as a floppy**.
+It rejects that handoff before initializing filesystems. Use the `.hds` output.
+
+Existing output files and symlinks are refused. To rebuild, choose a new
+`HDD_OUTPUT` or retain/move the previous image yourself. The tool does not format
+an existing HDD. Normal `make` continues to create the standard XDF; switching
+profiles rebuilds kernel objects to prevent incompatible cached objects.
+
+Attach the HDS as a 512-byte-sector SCSI disk at ID 0, enable the external SCSI
+interface, and select HDD boot in the emulator/firmware settings. No floppy is
+needed to reach SHELL. The tested setup is MAME x68000, IPL 1.0, cz6bs1 external
+SCSI, with 4 MiB and 12 MiB RAM. Other emulator/firmware combinations are unverified.
+
+| Drive | Native HDD boot |
+| --- | --- |
+| A: | Generated HDD boot volume |
+| B: | Physical floppy 0 |
+| C: | Physical floppy 1 through the bundled DEVICE adapter |
+
+The generator prepends `DEVICE=\SYS\FDD1.X` to CONFIG.SYS; retain it as the first
+DEVICE line. Physical IOCS floppy numbers are unchanged. B/C admit supported
+2HD XDF media, including first insertion after HDD boot. Replacing an already
+mounted C: with different media requires a reboot in this initial adapter;
+automatic C: remount with live handles is unsupported.
+
+For example, after inserting writable data floppies:
+
+```text
+pwd
+ls -lF A:/BIN
+COPY A:/LICENSES/FUMAN.TXT B:/NOTICE.TXT
+COPY B:/NOTICE.TXT C:/NOTICE.TXT
+```
+
+To add CONFIG.SYS settings, AUTOEXEC.SH or programs using a fresh
+[extra-file tree](XDF-GUIDE.md):
+
+```sh
+make hdd-image TREE=build/my-root HDD_OUTPUT=build/custom.hds
+```
+
+`SYS/FDD1.X` is reserved. Use uppercase SYS and CONFIG.SYS names in the tree.
+This native profile replaces the older fixed-C: FAT16 Linux-data bridge; that
+bridge remains in the floppy-boot profile. CUI commands and scripts are tested;
+FX-WINDOW task file sessions and resident FEP integration are unsupported in
+this first native boot profile.
+
+The IPL, transport, generator and FDD1 adapter are original MIT code. Included
+Vim and SDK runtimes retain their own notices in LICENSES; see
+[third-party terms](../THIRD_PARTY.md). Firmware remains a separate dependency
+and is never packaged in the HDS.
 
 ## Build and prepare a test disk
 

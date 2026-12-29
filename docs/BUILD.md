@@ -92,6 +92,8 @@ In Vim, `i` enters Insert mode, Esc returns to Normal mode, and `:wq` followed b
 Enter saves and quits. Files default to Shift-JIS. Use writable disposable image
 copies. A successful build does not certify all Human68k applications.
 
+For the separate experimental HDD boot image, see the [native SCSI HDD guide](storage.md#native-scsi-hdd-boot-experimental). Normal `make` remains the one-XDF minimum configuration.
+
 ## Optional: Canna Japanese input
 
 ```sh

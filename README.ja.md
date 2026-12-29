@@ -41,7 +41,7 @@ MAME上でのFuman68k 0.01の起動画面（MC68000、10MHz、RAM 2MiB）。
 | [SHELL](docs/shell.ja.md) | コマンド、環境変数、AUTOEXEC.SHとスクリプト |
 | [バックグラウンド処理](docs/tasks.ja.md) | PROCESS設定、タスクAPIと制限 |
 | [FX-WINDOW](docs/fx-window.ja.md) | 実験版16階調グレーGUI、2端末、クリップボード、Filesブラウザー |
-| [SASI/SCSI転送試験](docs/storage.ja.md) | 実験版のCONFIG.SYS用読取り専用SCSIドライバ、SASI転送と試験媒体 |
+| [SASI/SCSIとHDD起動](docs/storage.ja.md) | 実験版のSCSI HDD直接起動、CONFIG.SYSドライバと転送試験 |
 | [Cannaと日本語入力](docs/canna.ja.md) | 導入、FEP、Vim、診断、配布条件 |
 | [C開発環境（参考）](docs/DEVTOOLS.ja.md) | 公開資材のみでは再現不可。現ツール一式は通知込みのXDF 2枚に収容不可。配置・Hello World・ライセンス |
 | [互換性と制限](docs/LIMITATIONS.ja.md) | 対応範囲と未対応事項 |

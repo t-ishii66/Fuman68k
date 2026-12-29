@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Add an experimental generated SCSI-ID0 HDD boot profile with a bounded FAT12 volume, native IPL, protected image creation and HDD-A/FD0-B/FD1-C drive assignments.
+
 - Assign the boot floppy to A: and the other floppy to B:, including physical-drive-1 startup. Keep physical media identities stable and use logical letters in the startup PSP.
 
 - Add original Human-style file, directory, search, comparison and text commands to the standard disk. Accept case-insensitive SHELL built-in names and CHDIR/CD..; document the supported Human68k command subset.

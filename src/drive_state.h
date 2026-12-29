@@ -1,11 +1,14 @@
 /* Independent logical drive selection and mounted-volume identity.
  * The boot volume is logical A; remaining physical units retain their order.
- * Stage 1 currently supports floppy boot only. */
+ * A native-HDD profile reserves its FD1 adapter as the third logical drive. */
 #ifndef FUMAN_DRIVE_STATE_H
 #define FUMAN_DRIVE_STATE_H
 struct drive_state { unsigned current, mounted; unsigned char physical[26]; };
 static inline unsigned drive_default_physical(const struct drive_state *s,unsigned logical)
 {
+#ifdef FUMAN_HDD_BOOT
+    if(s->mounted==2){if(logical==2)return 4;if(logical==4)return 1;}
+#endif
     return !logical ? s->mounted : logical<=s->mounted ? logical-1U : logical;
 }
 static void drive_initialize(struct drive_state *s, unsigned boot)

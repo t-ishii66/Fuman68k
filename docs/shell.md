@@ -350,7 +350,6 @@ which physical drive supplied the boot image:
 
 File paths and the startup process name use logical letters; physical media
 identities stay unchanged. Resetting a drive-letter exchange restores this boot
-order. The current startup loader supports floppy boot only. Direct HDD boot
-and the resulting HDD-as-A assignment are not implemented. An attached HDD
-volume is separate from the boot floppy; this change does not add an HDD loader
-or guarantee automatic enumeration of arbitrary partitions.
+order. The [experimental native SCSI HDD profile](storage.md#native-scsi-hdd-boot-experimental)
+assigns the generated HDD volume to A: and physical floppies0/1 to B:/C:.
+General HDD formats, SASI boot and arbitrary partition enumeration are unsupported.

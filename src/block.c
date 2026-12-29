@@ -37,6 +37,9 @@ int disk_read_sectors(unsigned long lba, unsigned long count, unsigned char *des
     if (*(volatile unsigned *)0x3080 &&
         --*(volatile unsigned *)0x3080 == 0) return -1;
 #endif
+#ifdef FUMAN_HDD_BOOT
+    if(boot_hdd_active())return boot_hdd_read(lba,count,destination);
+#endif
     chs = sector_chs(lba);
     /* Normalize positive FDC errors before exposing data to FAT callers. */
     return disk_write_status((unsigned long)(unsigned int)
@@ -48,6 +51,9 @@ int disk_write_sectors(unsigned long lba, unsigned long count, const unsigned ch
     unsigned long i;
     int result;
     if (!source || !request_valid(lba, count)) return DISK_WRITE_INVALID;
+#ifdef FUMAN_HDD_BOOT
+    if(boot_hdd_active())return boot_hdd_write(lba,count,source);
+#endif
     /* Single-sector calls bound the failure point. A preceding sector may
      * already be on disk; callers must not interpret an error as rollback. */
     for (i = 0; i < count; ++i) {

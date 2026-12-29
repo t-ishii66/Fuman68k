@@ -10,6 +10,7 @@
 #include "raw_file_extent.h"
 #include "layout.h"
 #include "block.h"
+#include "boot_hdd.h"
 #include "raw_read.h"
 #include "raw_write.h"
 #include "console.h"
@@ -617,7 +618,11 @@ void files_initialize(void) {
     for(i=0;i<FILE_SESSION_CONTEXTS;++i)file_session_at(&file_sessions,i)->active=0;
     for(i=0;i<DEVICE_RUNTIME_UNITS;++i){external_devices[i]=0;external_attached[i]=external_status[i]=0;}
     hdd_attempted=0;hdd_volume.mounted=0;hdd_volume.write=0;
+#ifdef FUMAN_HDD_BOOT
+    drive_initialize(&drives,boot_hdd_active()?FUMAN_HDD_UNIT:(*(volatile const unsigned short *)0x3000>>8)&3);
+#else
     drive_initialize(&drives, (*(volatile const unsigned short *)0x3000 >> 8) & 3);
+#endif
     block_driver_initialize();
     disk_media_initialize(drives.mounted);
     (void)disk_media_claim(drives.mounted);
@@ -1772,7 +1777,7 @@ int dos_getdpb(unsigned drive,unsigned char *out)
         return status;
     }
     if(unit>=4) return -15;
-    if(unit>=2) {
+    if(unit>=2 && unit!=drives.mounted) {
         /* Registered empty C/D units expose initial public metadata only. */
         status=dpb_encode(out,unit,"",65535U,(unsigned long)fuman_block_header,
             builtin_dpb_next(unit));
@@ -1811,7 +1816,7 @@ int dos_getdpb(unsigned drive,unsigned char *out)
 }
 int files_block_media(unsigned unit)
 {
-    if(unit>=2 || !disk_media_known(unit) || disk_media_lost(unit)) return -13;
+    if((unit>=2 && unit!=drives.mounted) || !disk_media_known(unit) || disk_media_lost(unit)) return -13;
     if(disk_media_check(unit)) {
         if(unit==drives.mounted) write_session_fail_io(WRITER,&FILES->volume,-13);
         else secondary_write_invalidate();
@@ -1821,7 +1826,7 @@ int files_block_media(unsigned unit)
 }
 static int block_raw_prepare(unsigned unit)
 {
-    if(unit>=2) return -13;
+    if(unit>=2 && unit!=drives.mounted) return -13;
     if(!disk_media_known(unit)) return disk_media_claim_raw(unit);
     if(!disk_media_lost(unit) && !files_block_media(unit)) return 0;
     if(!disk_media_lost(unit)) return -13;
@@ -1838,7 +1843,7 @@ static int block_raw_prepare(unsigned unit)
 int files_block_read(unsigned unit,unsigned long sector,unsigned long count,unsigned char *out)
 {
     unsigned long i;
-    if(unit>=2) return -15;
+    if(unit>=2 && unit!=drives.mounted) return -15;
     if(block_raw_prepare(unit)) return -13;
     if(!disk_media_fs_flags(unit)) return dos_diskred(out,drive_logical(&drives,unit)+1U,sector,count);
     /* Raw diagnostics/formatting survive FS invalidation, without flushing

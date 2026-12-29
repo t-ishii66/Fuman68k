@@ -23,5 +23,8 @@ int main(void)
   assert(drive_requested(&s,"?:bad")==26&&drive_request_number(&s,27)==27);
  }
  struct drive_state s;drive_initialize(&s,1);assert(s.physical[0]==1&&s.physical[1]==0&&s.physical[2]==2&&s.physical[3]==3);
+#ifdef FUMAN_HDD_BOOT
+ drive_initialize(&s,2);assert(s.physical[0]==2&&s.physical[1]==0&&s.physical[2]==4&&s.physical[4]==1);
+#endif
  puts("PASS boot-first letters: A boot identity, ordered remainder, physical IO, exchange/reset and invalid requests");
 }

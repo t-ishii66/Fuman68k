@@ -37,6 +37,9 @@ static int hdd_equal(const unsigned char *p,const char *s,unsigned n)
 {unsigned i;for(i=0;i<n;i++)if(p[i]!=(unsigned char)s[i])return 0;return 1;}
 static int hdd_prepare(void)
 {
+#ifdef FUMAN_HDD_BOOT
+ return -13; /* The native boot volume replaces this legacy C: data profile. */
+#else
  unsigned char *p=hdd_volume.data;unsigned capacity,start,length,last;
  if(hdd_volume.mounted)return 0;
 #ifdef __m68k__
@@ -57,9 +60,16 @@ static int hdd_prepare(void)
  start=(start&0xffffffU)*2;length*=2;
  if(hdd_fat16_mount(&hdd_volume,hdd_read_sector,0,capacity,start,length))return -13;
  hdd_fat16_enable_inplace(&hdd_volume,hdd_write_sector);return 0;
+#endif
 }
 static int hdd_file(const struct file_handle *f)
-{return f && f->first!=FILE_DEVICE && volume_identity_of(&volume_identity,f)==2;}
+{
+#ifdef FUMAN_HDD_BOOT
+ (void)f;return 0;
+#else
+ return f && f->first!=FILE_DEVICE && volume_identity_of(&volume_identity,f)==2;
+#endif
+}
 static int hdd_path(const char *name)
 {return drive_requested(&drives,name)==2 && !hdd_prepare();}
 static const char *hdd_leaf(const char *name)

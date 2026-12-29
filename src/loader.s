@@ -32,6 +32,20 @@
 	.extern files_initialize
 	.extern files_finish
 _start:
+	.ifdef FUMAN_HDD_BOOT
+	cmpi.w #0xa070,0x3000
+	beq.s hdd_handoff_valid
+	lea FUMAN_OS_STACK_TOP,%sp
+	lea hdd_handoff_error(%pc),%a1
+	moveq #0x21,%d0
+	trap #15
+hdd_handoff_halt:
+	bra.s hdd_handoff_halt
+hdd_handoff_error:
+	.asciz "Fuman68k: HDD kernel requires native HDD boot; reset required\r\n"
+	.balign 2
+hdd_handoff_valid:
+	.endif
 	.ifdef IO_FAULT_PROBE
 	clr.l 0x3080	| test-only one-shot disk fault countdown
 	.endif
