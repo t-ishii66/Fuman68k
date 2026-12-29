@@ -3,6 +3,7 @@
 #define FUMAN_BOOTPOLICY_H
 
 #include "layout.h"
+#include "boot_hdd.h"
 #include "human_name.h"
 #define FUMAN_RAM_CAP 0xc00000UL
 #define FUMAN_TOP_RESERVE 0x10000UL
@@ -10,8 +11,12 @@
 
 static int boot_device_valid(unsigned long device)
 {
+#ifdef FUMAN_HDD_BOOT
+    return device==FUMAN_HDD_HANDOFF;
+#else
     return device >= 0x9070UL && device <= 0x9370UL &&
            (device & 0xffUL) == 0x70UL;
+#endif
 }
 
 static unsigned long boot_memory_end(unsigned long configured_ram)

@@ -337,3 +337,19 @@ have their own syntax. COMMAND.X itself is not bundled.
 
 References: [common Human68k command examples](https://ameblo.jp/alicemev/entry-12736326771.html),
 [Human68k 3.02 distribution](http://retropc.net/x68000/software/sharp/human302/).
+
+## Boot drive letters
+
+The boot floppy is assigned `A:`. The other floppy is `B:`, independently of
+which physical drive supplied the boot image:
+
+| Boot source | A: | B: |
+| --- | --- | --- |
+| Floppy 0 | Floppy 0 | Floppy 1 |
+| Floppy 1 | Floppy 1 | Floppy 0 |
+
+File paths and the startup process name use logical letters; physical media
+identities stay unchanged. Resetting a drive-letter exchange restores this boot
+order. The [experimental native SCSI HDD profile](storage.md#native-scsi-hdd-boot-experimental)
+assigns the generated HDD volume to A: and physical floppies0/1 to B:/C:.
+General HDD formats, SASI boot and arbitrary partition enumeration are unsupported.

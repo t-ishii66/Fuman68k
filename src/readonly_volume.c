@@ -1,5 +1,6 @@
 #include "readonly_volume.h"
 #include "block.h"
+#include "boot_hdd.h"
 #include "secondary_writer.h"
 #include "disk_media.h"
 #include "floppy_geometry.h"
@@ -84,6 +85,9 @@ void readonly_volume_initialize(unsigned boot_unit)
     /* First two-volume profile: built-in A/B pair only. External units retain
      * explicit block I/O but are not assigned this one filesystem slot. */
     readonly_volume.unit = boot_unit < 2 ? boot_unit ^ 1U : 4U;
+#ifdef FUMAN_HDD_BOOT
+    if(boot_hdd_active())readonly_volume.unit=0;
+#endif
     readonly_volume.cursor = readonly_volume.reserved = 0;
     readonly_volume.current[0] = readonly_volume.physical[0] = 0;
 }

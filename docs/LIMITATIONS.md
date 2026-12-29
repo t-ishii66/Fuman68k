@@ -27,6 +27,7 @@ application interfaces. Full Human68k application compatibility is not guarantee
   program plus attached options. Missing explicit paths are not retried as a
   different program.
 - General HDD filesystem write/create support is incomplete.
+- Native HDD boot supports only the [generated SCSI-ID0 FAT12 profile](storage.md#native-scsi-hdd-boot-experimental); general HDD formats and SASI boot remain unsupported.
 - The standard interactive image includes external LS.X, CAT.X and Vim; SHELL
   has no built-in `ls`. Its default command path is `A:\BIN` when unset. LS.X is
   a bounded DOS utility, not all of GNU ls; see [options](shell.md).

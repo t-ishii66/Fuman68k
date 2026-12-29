@@ -28,7 +28,15 @@ static unsigned char external_status[DEVICE_RUNTIME_UNITS];
 static unsigned external_index(unsigned unit)
 {unsigned i;if(device_runtime_drive)for(i=0;i<DEVICE_RUNTIME_UNITS;++i)if(external_attached[i]&&device_runtime_drive(i)==unit)return i;return DEVICE_RUNTIME_UNITS;}
 static struct external_volume *external_by_unit(unsigned unit)
-{unsigned i=external_index(unit);return i<DEVICE_RUNTIME_UNITS?external_devices[i]:0;}
+{
+ unsigned i=external_index(unit);
+#ifdef FUMAN_HDD_BOOT
+ if(i==DEVICE_RUNTIME_UNITS && device_runtime_count && device_runtime_drive && device_runtime_count() && unit==device_runtime_drive(0)) {
+  files_device_attach();i=external_index(unit); /* First insertion of the own FD1 adapter. */
+ }
+#endif
+ return i<DEVICE_RUNTIME_UNITS?external_devices[i]:0;
+}
 static struct external_volume *external_by_id(unsigned id)
 {unsigned i=id-EXTERNAL_VOLUME_FIRST_ID;return id>=EXTERNAL_VOLUME_FIRST_ID&&i<DEVICE_RUNTIME_UNITS&&external_attached[i]?external_devices[i]:0;}
 static unsigned external_id_unit(unsigned id)
@@ -88,12 +96,18 @@ void files_device_attach(void)
  for(i=0;i<count;++i){
   const unsigned char *b=device_runtime_bpb(i);struct external_volume_geometry g;
   struct external_volume *v;
+#ifdef FUMAN_HDD_BOOT
+  if(external_attached[i])continue;
+#else
   if(external_devices[i])continue;
+#endif
   if(!b){external_status[i]=3;continue;}
   if(((unsigned)b[0]<<8|b[1])!=1024 || b[2]!=1){external_status[i]=1;continue;}
   g.total_sectors=((unsigned)b[8]<<8)|b[9];g.fat_lba=((unsigned)b[4]<<8)|b[5];
   g.root_entries=(unsigned short)(((unsigned)b[6]<<8)|b[7]);g.fat_count=b[3];g.media=b[10];g.fat_sectors=b[11];
-  v=device_runtime_alloc(sizeof(*v));if(!v){external_status[i]=2;continue;}external_devices[i]=v;external_volume_initialize(v);
+  v=external_devices[i];
+  if(!v){v=device_runtime_alloc(sizeof(*v));if(!v){external_status[i]=2;continue;}external_devices[i]=v;}
+  external_volume_initialize(v);
   if(external_volume_mount(v,&g,&ops,(void *)(unsigned long)i,read_shims[i],write_shims[i],cached_shims[i])){external_status[i]=3;continue;}
   external_status[i]=0;external_attached[i]=1;(void)external_dpb(i,device_runtime_dpb(i),"",0);
  }
@@ -108,8 +122,11 @@ void files_device_report(void)
  if(!console_puts)return;
  if(count>DEVICE_RUNTIME_UNITS)count=DEVICE_RUNTIME_UNITS;
  for(i=0;i<count;++i)if(external_status[i]){
+#ifdef FUMAN_HDD_BOOT
+  if(boot_hdd_active() && i==0 && external_status[i]==3 && device_runtime_check && device_runtime_check(i))continue;
+#endif
   const unsigned char *b=device_runtime_bpb(i);char drive[3];
-  drive[0]=(char)('A'+device_runtime_drive(i));drive[1]=':';drive[2]=0;
+  drive[0]=(char)('A'+drive_logical(&drives,device_runtime_drive(i)));drive[1]=':';drive[2]=0;
   console_puts("DEVICE ");console_puts(drive);
   console_puts(external_status[i]==1?" unsupported sector/cluster size":external_status[i]==2?" workspace allocation failed":" FAT layout or I/O error");
   if(b){

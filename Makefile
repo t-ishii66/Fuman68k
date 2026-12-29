@@ -19,6 +19,17 @@ LD := m68k-xelf-ld
 KERNEL_LTO ?= -flto
 # Development tools nest SHELL/make/compiler and preserve standard descriptors.
 KERNEL_CAPACITY := -DFUMAN_FILE_HANDLE_COUNT=59
+HDD_BOOT ?= 0
+ifneq ($(HDD_BOOT),0)
+ifneq ($(HDD_BOOT),1)
+$(error HDD_BOOT must be 0 or 1)
+endif
+endif
+ifeq ($(HDD_BOOT),1)
+KERNEL_CAPACITY += -DFUMAN_HDD_BOOT=1
+WRITEBACK_OBJECTS += build/boot-hdd.o build/freestanding-copy.o
+build/loader.bin: build/boot-hdd.o build/freestanding-copy.o
+endif
 KERNEL_LD = m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -nostdlib -specs=src/kernel.specs -Wl,--gc-sections,-e,_start,-T,src/kernel.ld
 OBJCOPY := m68k-xelf-objcopy
 
@@ -141,7 +152,7 @@ build/loader.bin: $(KERNEL_OBJECTS) src/kernel.ld src/kernel.specs tools/check_k
 
 build/loader.o: src/loader.s Makefile $(wildcard src/*.h) src/layout.inc
 	mkdir -p build
-	$(TOOL) $(AS) -m68000 -o build/loader.o src/loader.s
+	$(TOOL) $(AS) -m68000 $(if $(filter 1,$(HDD_BOOT)),--defsym FUMAN_HDD_BOOT=1,) -o build/loader.o src/loader.s
 
 build/cpu-error-ui.o: src/cpu_error.c Makefile $(wildcard src/*.h)
 	mkdir -p build
@@ -475,9 +486,69 @@ test-base-tools:
 	$(MAKE) -C userland/base-tools OUTPUT=../../build/base-tools test HOST_CC="$(HOST_CC)"
 
 .PHONY: test-vim-entry
+test: test-storage
+.PHONY: test-storage
+test-storage:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_storage_driver.c -o build/tests/test_storage_driver
+	./build/tests/test_storage_driver
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/storage_block.c tests/test_storage_block.c -o build/tests/test_storage_block
+	./build/tests/test_storage_block
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/storage_block.c src/scsi_block.c tests/test_scsi_block.c -o build/tests/test_scsi_block
+	./build/tests/test_scsi_block
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/sasi_pio.c tests/test_sasi_pio.c -o build/tests/test_sasi_pio
+	./build/tests/test_sasi_pio
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc src/scsi_spc_pio.c tests/test_scsi_spc_pio.c -o build/tests/test_scsi_spc_pio
+	./build/tests/test_scsi_spc_pio
+
 test: test-vim-entry
 test-vim-entry:
 	mkdir -p build/tests
 	$(HOST_CC) $(HOST_TEST_FLAGS) -Dmain=fuman_vim_entry -c userland/vim/entry.c -o build/tests/vim-entry.o
 	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_vim_entry.c build/tests/vim-entry.o -o build/tests/test_vim_entry
 	./build/tests/test_vim_entry
+
+.PHONY: test-boot-drive-letters
+test: test-boot-drive-letters
+test-boot-drive-letters:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_boot_drive_letters.c -o build/tests/test_boot_drive_letters
+	./build/tests/test_boot_drive_letters
+
+
+# Kernel flags must never silently reuse objects from the other boot profile.
+.PHONY: FORCE_KERNEL_PROFILE
+FORCE_KERNEL_PROFILE:
+build/kernel-profile: FORCE_KERNEL_PROFILE
+	mkdir -p build
+	python3 -c 'from pathlib import Path; p=Path("$@"); value="HDD_BOOT=$(HDD_BOOT)\n"; p.write_text(value) if not p.exists() or p.read_text()!=value else None'
+$(sort $(KERNEL_OBJECTS) $(WRITEBACK_OBJECTS) $(INDOS_OBJECTS) build/block-driver-entry.o build/block-units.o build/readonly-volume.o build/secondary-write.o build/disk-media.o build/block-driver.o build/verify.o build/common.o build/tasks.o build/task-runtime.o build/task-memory.o build/task-switch.o build/fep-bridge.o build/terminal-bridge.o): build/kernel-profile
+build/boot-hdd.o: src/boot_hdd.c src/boot_hdd_core.h src/boot_hdd.h Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os $(KERNEL_LTO) $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<
+build/boot-hdd.bin: src/boot_hdd.s Makefile
+	mkdir -p build
+	$(TOOL) $(AS) -m68000 -o build/boot-hdd-ipl.o $<
+	$(TOOL) $(LD) -Ttext=0x2000 -e _start -o build/boot-hdd-ipl.elf build/boot-hdd-ipl.o
+	$(TOOL) $(OBJCOPY) -O binary -j .text build/boot-hdd-ipl.elf $@
+.PHONY: test-boot-hdd
+test: test-boot-hdd
+test-boot-hdd:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) -Isrc tests/test_boot_hdd.c -o build/tests/test_boot_hdd
+	./build/tests/test_boot_hdd
+	$(HOST_CC) $(HOST_TEST_FLAGS) -DFUMAN_HDD_BOOT=1 tests/test_boot_drive_letters.c -o build/tests/test_hdd_drive_letters
+	./build/tests/test_hdd_drive_letters
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_hdd_boot_policy.c -o build/tests/test_hdd_boot_policy
+	./build/tests/test_hdd_boot_policy
+	python3 -B tests/test_hdd_boot_image.py
+
+HDD_OUTPUT ?= build/fuman68k.hds
+.PHONY: hdd-image
+hdd-image:
+	$(TOOL) python3 -B tools/build_hdd.py --output "$(HDD_OUTPUT)" $(if $(strip $(TREE)),--tree "$(TREE)")
+
+# Compiler-generated aggregate calls appear after LTO's symbol pruning.
+build/freestanding-copy.o: src/freestanding_copy.c src/copy_forward.h Makefile
+	mkdir -p build
+	$(TOOL) m68k-xelf-gcc -m68000 -Os -fno-lto $(KERNEL_CAPACITY) -ffunction-sections -fdata-sections -ffreestanding -fno-builtin -c -o $@ $<

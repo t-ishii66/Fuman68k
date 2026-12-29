@@ -1,14 +1,22 @@
 /* Independent logical drive selection and mounted-volume identity.
- * Four floppy logical units in the current boot profile; other devices remain
- * an explicit future volume/driver registry task. */
+ * The boot volume is logical A; remaining physical units retain their order.
+ * A native-HDD profile reserves its FD1 adapter as the third logical drive. */
 #ifndef FUMAN_DRIVE_STATE_H
 #define FUMAN_DRIVE_STATE_H
 struct drive_state { unsigned current, mounted; unsigned char physical[26]; };
+static inline unsigned drive_default_physical(const struct drive_state *s,unsigned logical)
+{
+#ifdef FUMAN_HDD_BOOT
+    if(s->mounted==2){if(logical==2)return 4;if(logical==4)return 1;}
+#endif
+    return !logical ? s->mounted : logical<=s->mounted ? logical-1U : logical;
+}
 static void drive_initialize(struct drive_state *s, unsigned boot)
 {
     unsigned i;
-    s->current = s->mounted = boot & 3U;
-    for(i=0;i<26U;++i) s->physical[i]=(unsigned char)i;
+    s->current=0;
+    s->mounted=boot&3U;
+    for(i=0;i<26U;++i) s->physical[i]=(unsigned char)drive_default_physical(s,i);
 }
 static int drive_change(struct drive_state *s, unsigned argument)
 {
@@ -29,7 +37,7 @@ static inline int drive_exchange(struct drive_state *s,unsigned old,unsigned nex
     old&=65535U;next&=65535U;
     if(old==65535U && next==65535U) {
         a=s->physical[s->current];
-        for(i=0;i<26U;++i) s->physical[i]=(unsigned char)i;
+        for(i=0;i<26U;++i) s->physical[i]=(unsigned char)drive_default_physical(s,i);
         return (int)a;
     }
     if(old>26U || next>26U) return -15;
