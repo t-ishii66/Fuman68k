@@ -481,3 +481,10 @@ test-vim-entry:
 	$(HOST_CC) $(HOST_TEST_FLAGS) -Dmain=fuman_vim_entry -c userland/vim/entry.c -o build/tests/vim-entry.o
 	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_vim_entry.c build/tests/vim-entry.o -o build/tests/test_vim_entry
 	./build/tests/test_vim_entry
+
+.PHONY: test-boot-drive-letters
+test: test-boot-drive-letters
+test-boot-drive-letters:
+	mkdir -p build/tests
+	$(HOST_CC) $(HOST_TEST_FLAGS) tests/test_boot_drive_letters.c -o build/tests/test_boot_drive_letters
+	./build/tests/test_boot_drive_letters

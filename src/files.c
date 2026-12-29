@@ -537,7 +537,7 @@ static void sharing_ignore(void)
     sharing_prompt_active = 0;
     console_puts("\r\n");
 }
-/* FX sessions are deliberately limited to unmapped A/B paths and canonical
+/* FX sessions are deliberately limited to boot-order A/B paths and canonical
  * CTTY. Stable FCBs and descriptor ownership remain shared, never copied. */
 static int files_session_snapshot(struct file_session *s,int restore)
 {
@@ -582,7 +582,7 @@ int files_session_create(unsigned task)
     if(file_session_find(&file_sessions,task)!=file_sessions.context)return -4;
     if(drives.current>=2||drives.mounted>=2||readonly_volume.unit>=2||
         !file_session_canonical_defaults(FILES->handles))return -1;
-    for(i=0;i<26;++i)if(drives.physical[i]!=i||assignments.entry[i].active)return -1;
+    for(i=0;i<26;++i)if(drives.physical[i]!=drive_default_physical(&drives,i)||assignments.entry[i].active)return -1;
     if(first){
         status=file_session_reserve(file_sessions.context,FILES->handles,&FILES->ownership,0);
         if(status<0)return status;
@@ -1625,6 +1625,8 @@ int dos_dskfre(unsigned drive, unsigned char *buffer)
     status=readonly_volume_prepare(drive-1);
     return status ? status : file_disk_space(&readonly_volume.volume,drive,drive-1,buffer);
 }
+unsigned files_boot_drive(void)
+{return drive_logical(&drives,drives.mounted);}
 int dos_curdrv(void)
 {
     return (int)drives.current;

@@ -27,6 +27,7 @@ application interfaces. Full Human68k application compatibility is not guarantee
   program plus attached options. Missing explicit paths are not retried as a
   different program.
 - General HDD filesystem write/create support is incomplete.
+- Direct HDD boot is not implemented; see [boot drive letters](shell.md#boot-drive-letters).
 - The standard interactive image includes external LS.X, CAT.X and Vim; SHELL
   has no built-in `ls`. Its default command path is `A:\BIN` when unset. LS.X is
   a bounded DOS utility, not all of GNU ls; see [options](shell.md).

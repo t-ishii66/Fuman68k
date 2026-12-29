@@ -8,6 +8,7 @@ void files_process_finish(void);
 int dos_hendsp(unsigned mode,unsigned position,const unsigned char *text);
 int dos_assign(unsigned mode,const char *name,char *output,unsigned flags);
 void files_initialize(void);
+unsigned files_boot_drive(void);
 void files_device_attach(void);
 void files_device_report(void);
 int files_prepare(void);

@@ -249,7 +249,7 @@ void loader_main(const char *requested) {
     }
     bss_start = image + prepared.bss_start;
     for (i = 16; i < 256; ++i) psp[i] = 0;
-    if (process_name_set_entry(psp, selected_name, (boot_device >> 8) & 3) < 0) {
+    if (process_name_set_entry(psp, selected_name, files_boot_drive()) < 0) {
         print("Fuman68k: invalid process filename\r\n"); goto load_failed;
     }
     files_process_begin((unsigned)psp);

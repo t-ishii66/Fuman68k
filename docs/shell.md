@@ -337,3 +337,20 @@ have their own syntax. COMMAND.X itself is not bundled.
 
 References: [common Human68k command examples](https://ameblo.jp/alicemev/entry-12736326771.html),
 [Human68k 3.02 distribution](http://retropc.net/x68000/software/sharp/human302/).
+
+## Boot drive letters
+
+The boot floppy is assigned `A:`. The other floppy is `B:`, independently of
+which physical drive supplied the boot image:
+
+| Boot source | A: | B: |
+| --- | --- | --- |
+| Floppy 0 | Floppy 0 | Floppy 1 |
+| Floppy 1 | Floppy 1 | Floppy 0 |
+
+File paths and the startup process name use logical letters; physical media
+identities stay unchanged. Resetting a drive-letter exchange restores this boot
+order. The current startup loader supports floppy boot only. Direct HDD boot
+and the resulting HDD-as-A assignment are not implemented. An attached HDD
+volume is separate from the boot floppy; this change does not add an HDD loader
+or guarantee automatic enumeration of arbitrary partitions.
